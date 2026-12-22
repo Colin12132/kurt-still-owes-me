@@ -1,0 +1,15 @@
+## Interface: 120107, 120200
+## Title: Benjamin's Gambling Extravaganza
+## Notes: Guild, raid, and party high-low gold rolling game hosted by Benjamin the goblin.
+## Author: Colin OShea
+## Version: 1.0.0
+## SavedVariables: BenjaminsGamblingExtravaganzaDB
+## IconTexture: Interface\Icons\INV_Misc_Head_Goblin_01
+## DefaultState: enabled
+
+Core\Compat.lua
+Core\Engine.lua
+Core\Database.lua
+Core\Announcer.lua
+UI\MainFrame.lua
+Init.lua

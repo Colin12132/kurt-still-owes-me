@@ -1,0 +1,22 @@
+name: Test
+
+on:
+  push:
+    branches:
+      - main
+      - "cursor/**"
+  pull_request:
+
+jobs:
+  lua:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Lua
+        run: sudo apt-get update && sudo apt-get install -y lua5.1
+      - name: Run engine tests
+        run: lua5.1 tests/engine_spec.lua
+      - name: Syntax-check addon Lua
+        run: |
+          set -euo pipefail
+          find BenjaminsGamblingExtravaganza -name '*.lua' -print0 | xargs -0 -n1 luac5.1 -p

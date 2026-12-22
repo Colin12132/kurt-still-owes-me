@@ -1,0 +1,10 @@
+package-as: BenjaminsGamblingExtravaganza
+
+move-folders:
+  BenjaminsGamblingExtravaganza/BenjaminsGamblingExtravaganza: BenjaminsGamblingExtravaganza
+
+ignore:
+  - tests
+  - .github
+  - .gitignore
+  - .pkgmeta

@@ -1,0 +1,199 @@
+-- Retail / Classic API wrappers. Keep game-facing calls here so Engine.lua stays pure.
+
+local addonName, ns = ...
+ns = ns or {}
+
+local Compat = {}
+ns.Compat = Compat
+
+local ADDON_FOLDER = "BenjaminsGamblingExtravaganza"
+local DEFAULT_PORTRAIT = "Interface\\Icons\\INV_Misc_Head_Goblin_01"
+local CUSTOM_PORTRAIT = "Interface\\AddOns\\" .. ADDON_FOLDER .. "\\Media\\benjamin"
+
+function Compat.IsSecret(value)
+  return issecretvalue and issecretvalue(value) or false
+end
+
+function Compat.CanUse(value)
+  if Compat.IsSecret(value) then
+    return false
+  end
+  if canaccessvalue and not canaccessvalue(value) then
+    return false
+  end
+  return true
+end
+
+function Compat.Print(message)
+  if DEFAULT_CHAT_FRAME and DEFAULT_CHAT_FRAME.AddMessage then
+    DEFAULT_CHAT_FRAME:AddMessage("|cff00ff98[BGE]|r " .. tostring(message))
+  elseif print then
+    print("[BGE] " .. tostring(message))
+  end
+end
+
+function Compat.Ambiguate(fullName, context)
+  if type(fullName) ~= "string" or fullName == "" then
+    return fullName
+  end
+  if not Compat.CanUse(fullName) then
+    return nil
+  end
+  if Ambiguate then
+    local ok, result = pcall(Ambiguate, fullName, context or "none")
+    if ok and type(result) == "string" and result ~= "" then
+      return result
+    end
+  end
+  return fullName
+end
+
+function Compat.NormalizePlayerName(fullName)
+  return Compat.Ambiguate(fullName, "none")
+end
+
+function Compat.PlayerFullName()
+  if UnitFullName then
+    local name, realm = UnitFullName("player")
+    if name and name ~= "" then
+      if realm and realm ~= "" then
+        return name .. "-" .. realm
+      end
+      return name
+    end
+  end
+  if UnitName then
+    return UnitName("player")
+  end
+  return nil
+end
+
+function Compat.InChatLockdown()
+  if C_ChatInfo and C_ChatInfo.InChatMessagingLockdown then
+    local ok, locked = pcall(C_ChatInfo.InChatMessagingLockdown)
+    if ok then
+      return locked and true or false
+    end
+  end
+  return false
+end
+
+function Compat.SendChatMessage(message, chatType, target)
+  if type(message) ~= "string" or message == "" then
+    return false
+  end
+  if Compat.InChatLockdown() then
+    Compat.Print(message)
+    return false
+  end
+
+  chatType = chatType or "SAY"
+  if C_ChatInfo and C_ChatInfo.SendChatMessage then
+    local ok = pcall(C_ChatInfo.SendChatMessage, message, chatType, nil, target)
+    if ok then
+      return true
+    end
+  end
+  if SendChatMessage then
+    local ok = pcall(SendChatMessage, message, chatType, nil, target)
+    if ok then
+      return true
+    end
+  end
+
+  Compat.Print(message)
+  return false
+end
+
+function Compat.GetRollFormat()
+  if type(RANDOM_ROLL_RESULT) == "string" and RANDOM_ROLL_RESULT ~= "" then
+    return RANDOM_ROLL_RESULT
+  end
+  return "%s rolls %d (%d-%d)"
+end
+
+function Compat.After(delay, callback)
+  if C_Timer and C_Timer.After then
+    C_Timer.After(delay, callback)
+  elseif callback then
+    callback()
+  end
+end
+
+function Compat.ApplyBackdrop(frame, options)
+  if not frame then
+    return
+  end
+  options = options or {}
+  if frame.SetBackdrop then
+    frame:SetBackdrop({
+      bgFile = options.bgFile or "Interface\\Buttons\\WHITE8X8",
+      edgeFile = options.edgeFile or "Interface\\Buttons\\WHITE8X8",
+      edgeSize = options.edgeSize or 1,
+      insets = options.insets or { left = 1, right = 1, top = 1, bottom = 1 },
+    })
+    local bg = options.bgColor or { 0.05, 0.07, 0.06, 0.92 }
+    local border = options.borderColor or { 0.18, 0.55, 0.32, 1 }
+    frame:SetBackdropColor(bg[1], bg[2], bg[3], bg[4] or 1)
+    frame:SetBackdropBorderColor(border[1], border[2], border[3], border[4] or 1)
+  elseif frame.SetColorTexture then
+    -- Fallback for templates that already provide chrome.
+  end
+end
+
+local function textureExists(path)
+  if not UIParent or not UIParent.CreateTexture then
+    return false
+  end
+  if not Compat._probe then
+    Compat._probe = UIParent:CreateTexture(nil, "BACKGROUND")
+    Compat._probe:Hide()
+  end
+  local probe = Compat._probe
+  -- A missing file leaves the sentinel in place on modern clients.
+  probe:SetTexture("?")
+  probe:SetTexture(path)
+  local current = probe.GetTexture and probe:GetTexture()
+  return current ~= nil and current ~= "?"
+end
+
+local function customPortraitPath()
+  local candidates = {
+    CUSTOM_PORTRAIT .. ".tga",
+    CUSTOM_PORTRAIT .. ".blp",
+    CUSTOM_PORTRAIT .. ".png",
+    CUSTOM_PORTRAIT,
+  }
+  for i = 1, #candidates do
+    if textureExists(candidates[i]) then
+      return candidates[i]
+    end
+  end
+  return nil
+end
+
+function Compat.SetPortrait(texture)
+  if not texture then
+    return DEFAULT_PORTRAIT
+  end
+
+  local custom = customPortraitPath()
+  if custom then
+    texture:SetTexture(custom)
+    return custom
+  end
+
+  texture:SetTexture(DEFAULT_PORTRAIT)
+  return DEFAULT_PORTRAIT
+end
+
+function Compat.CreateBackdropFrame(frameType, name, parent)
+  local template = BackdropTemplateMixin and "BackdropTemplate" or nil
+  return CreateFrame(frameType or "Frame", name, parent, template)
+end
+
+Compat.DEFAULT_PORTRAIT = DEFAULT_PORTRAIT
+Compat.CUSTOM_PORTRAIT = CUSTOM_PORTRAIT
+Compat.ADDON_FOLDER = ADDON_FOLDER
+
+return Compat
