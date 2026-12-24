@@ -8,7 +8,7 @@ local Engine = ns.Engine
 local UI = {}
 ns.UI = UI
 
-local FRAME_WIDTH = 440
+local FRAME_WIDTH = 480
 local FRAME_HEIGHT = 520
 local ROW_HEIGHT = 20
 local VISIBLE_ROWS = 12
@@ -175,9 +175,9 @@ function UI.Create()
   frame:Hide()
 
   if frame.TitleText then
-    frame.TitleText:SetText("Kurt Still Owes Me")
+    frame.TitleText:SetText("Kurt Still Owes Me - Gambling WoW addon")
   elseif frame.title then
-    frame.title:SetText("Kurt Still Owes Me")
+    frame.title:SetText("Kurt Still Owes Me - Gambling WoW addon")
   end
 
   Database.RestorePosition(frame)

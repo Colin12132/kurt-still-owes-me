@@ -1,6 +1,6 @@
 ## Interface: 120107, 120200
-## Title: Kurt Still Owes Me
-## Notes: Guild, raid, and party high-low gold rolling game hosted by Kurt, the Undermine goblin dealer.
+## Title: Kurt Still Owes Me - Gambling WoW addon
+## Notes: Kurt Still Owes Me - Gambling WoW addon. Guild, raid, and party high-low gold rolls hosted by Kurt, the Undermine goblin dealer.
 ## Author: Colin OShea
 ## Version: 1.0.0
 ## SavedVariables: KurtStillOwesMeDB

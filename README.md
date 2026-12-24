@@ -1,4 +1,4 @@
-# Kurt Still Owes Me
+# Kurt Still Owes Me - Gambling WoW addon
 
 A Retail World of Warcraft addon for guild, raid, and party gold high-low rolls, hosted by **Kurt**, a cheeky Undermine goblin casino dealer.
 
@@ -40,7 +40,7 @@ Use **Remind** to call out entrants who still have not rolled. **Finish** settle
 
 ### CurseForge
 
-Once the project is published, install **Kurt Still Owes Me** from the CurseForge app. Tagged GitHub releases are packaged with [BigWigsMods/packager](https://github.com/BigWigsMods/packager).
+Once the project is published, install **Kurt Still Owes Me - Gambling WoW addon** from the CurseForge app. Tagged GitHub releases are packaged with [BigWigsMods/packager](https://github.com/BigWigsMods/packager).
 
 To enable CurseForge uploads, create the project, put its ID in the TOC as `## X-Curse-Project-ID: <id>`, and add a `CF_API_KEY` repository secret.
 
