@@ -23,8 +23,8 @@ local function ensureTable(value)
 end
 
 function Database.Init()
-  BenjaminsGamblingExtravaganzaDB = ensureTable(BenjaminsGamblingExtravaganzaDB)
-  local db = BenjaminsGamblingExtravaganzaDB
+  KurtStillOwesMeDB = ensureTable(KurtStillOwesMeDB)
+  local db = KurtStillOwesMeDB
 
   db.settings = ensureTable(db.settings)
   for key, value in pairs(DEFAULTS) do

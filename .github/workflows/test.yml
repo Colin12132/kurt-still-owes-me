@@ -19,4 +19,4 @@ jobs:
       - name: Syntax-check addon Lua
         run: |
           set -euo pipefail
-          find BenjaminsGamblingExtravaganza -name '*.lua' -print0 | xargs -0 -n1 luac5.1 -p
+          find KurtStillOwesMe -name '*.lua' -print0 | xargs -0 -n1 luac5.1 -p

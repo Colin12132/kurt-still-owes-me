@@ -1,9 +1,9 @@
 ## Interface: 120107, 120200
-## Title: Benjamin's Gambling Extravaganza
-## Notes: Guild, raid, and party high-low gold rolling game hosted by Benjamin the goblin.
+## Title: Kurt Still Owes Me
+## Notes: Guild, raid, and party high-low gold rolling game hosted by Kurt, the Undermine goblin dealer.
 ## Author: Colin OShea
 ## Version: 1.0.0
-## SavedVariables: BenjaminsGamblingExtravaganzaDB
+## SavedVariables: KurtStillOwesMeDB
 ## IconTexture: Interface\Icons\INV_Misc_Head_Goblin_01
 ## DefaultState: enabled
 

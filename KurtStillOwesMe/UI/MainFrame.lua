@@ -130,7 +130,7 @@ function UI.Refresh()
   elseif snapshot.state == "ACCEPTING_ENTRIES" then
     frame.footer:SetText(#entrants .. " entered. Type 1 in " .. (snapshot.channel or "chat") .. " to join.")
   else
-    frame.footer:SetText("Benjamin is ready to deal.")
+    frame.footer:SetText("Kurt is ready to deal.")
   end
 
   local idleOrDone = snapshot.state == "IDLE" or snapshot.state == "COMPLETE"
@@ -160,7 +160,7 @@ function UI.Create()
     return frame
   end
 
-  frame = CreateFrame("Frame", "BenjaminsGamblingExtravaganzaFrame", UIParent, "BasicFrameTemplateWithInset")
+  frame = CreateFrame("Frame", "KurtStillOwesMeFrame", UIParent, "BasicFrameTemplateWithInset")
   frame:SetSize(FRAME_WIDTH, FRAME_HEIGHT)
   frame:SetFrameStrata("DIALOG")
   frame:SetClampedToScreen(true)
@@ -175,9 +175,9 @@ function UI.Create()
   frame:Hide()
 
   if frame.TitleText then
-    frame.TitleText:SetText("Benjamin's Gambling Extravaganza")
+    frame.TitleText:SetText("Kurt Still Owes Me")
   elseif frame.title then
-    frame.title:SetText("Benjamin's Gambling Extravaganza")
+    frame.title:SetText("Kurt Still Owes Me")
   end
 
   Database.RestorePosition(frame)
@@ -191,7 +191,7 @@ function UI.Create()
 
   local subtitle = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
   subtitle:SetPoint("LEFT", portrait, "RIGHT", 8, 8)
-  subtitle:SetText("Goblin dealer  ·  high-low gold rolls")
+  subtitle:SetText("Kurt  ·  Undermine casino dealer")
 
   local stateText = frame:CreateFontString(nil, "OVERLAY", "GameFontNormal")
   stateText:SetPoint("LEFT", portrait, "RIGHT", 8, -10)
@@ -249,7 +249,7 @@ function UI.Create()
   end)
   local flavorLabel = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
   flavorLabel:SetPoint("LEFT", flavorCheck, "RIGHT", 2, 0)
-  flavorLabel:SetText("Benjamin's flavor lines")
+  flavorLabel:SetText("Kurt's flavor lines")
   frame.flavorCheck = flavorCheck
 
   local listTitle = frame:CreateFontString(nil, "OVERLAY", "GameFontNormal")
@@ -261,7 +261,7 @@ function UI.Create()
   listBg:SetSize(390, VISIBLE_ROWS * ROW_HEIGHT + 10)
   Compat.ApplyBackdrop(listBg)
 
-  local scroll = CreateFrame("ScrollFrame", "BenjaminsGamblingExtravaganzaScroll", listBg, "FauxScrollFrameTemplate")
+  local scroll = CreateFrame("ScrollFrame", "KurtStillOwesMeScroll", listBg, "FauxScrollFrameTemplate")
   scroll:SetPoint("TOPLEFT", 6, -4)
   scroll:SetPoint("BOTTOMRIGHT", -26, 4)
   scroll:SetScript("OnVerticalScroll", function(self, offset)

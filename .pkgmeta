@@ -1,7 +1,7 @@
-package-as: BenjaminsGamblingExtravaganza
+package-as: KurtStillOwesMe
 
 move-folders:
-  BenjaminsGamblingExtravaganza/BenjaminsGamblingExtravaganza: BenjaminsGamblingExtravaganza
+  KurtStillOwesMe/KurtStillOwesMe: KurtStillOwesMe
 
 ignore:
   - tests

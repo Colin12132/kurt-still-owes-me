@@ -1,4 +1,4 @@
--- Pure round logic for Benjamin's Gambling Extravaganza.
+-- Pure round logic for Kurt Still Owes Me.
 -- No WoW UI or event APIs: this file can be loaded and unit-tested outside the game.
 
 local Engine = {}
@@ -784,7 +784,7 @@ local addonName, ns = ...
 if type(ns) == "table" then
   ns.Engine = Engine
 else
-  _G.BGE_Engine = Engine
+  _G.KSOM_Engine = Engine
 end
 
 return Engine

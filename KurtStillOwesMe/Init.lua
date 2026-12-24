@@ -207,7 +207,7 @@ local function handleSlash(msg)
     return
   end
 
-  Compat.Print("Unknown command. Try /bge help.")
+  Compat.Print("Unknown command. Try /ksom help.")
 end
 
 local eventFrame = CreateFrame("Frame")
@@ -221,8 +221,9 @@ eventFrame:SetScript("OnEvent", function(_, event, ...)
     end
     Database.Init()
     ns.engine = Engine.new({ rollFormat = Compat.GetRollFormat() })
-    SLASH_BENJAMINSGAMBLINGEXTRAVAGANZA1 = "/bge"
-    SlashCmdList.BENJAMINSGAMBLINGEXTRAVAGANZA = handleSlash
+    SLASH_KURTSTILLOWESME1 = "/ksom"
+    SLASH_KURTSTILLOWESME2 = "/kurt"
+    SlashCmdList.KURTSTILLOWESME = handleSlash
     eventFrame:UnregisterEvent("ADDON_LOADED")
     return
   end
@@ -239,7 +240,7 @@ eventFrame:SetScript("OnEvent", function(_, event, ...)
       eventFrame:RegisterEvent(chatEvent)
     end
     eventFrame:RegisterEvent("CHAT_MSG_SYSTEM")
-    Compat.Print("Loaded. Type /bge to open Benjamin's table.")
+    Compat.Print("Loaded. Type /ksom to open Kurt's table.")
     return
   end
 

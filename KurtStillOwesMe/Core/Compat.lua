@@ -6,9 +6,9 @@ ns = ns or {}
 local Compat = {}
 ns.Compat = Compat
 
-local ADDON_FOLDER = "BenjaminsGamblingExtravaganza"
+local ADDON_FOLDER = "KurtStillOwesMe"
 local DEFAULT_PORTRAIT = "Interface\\Icons\\INV_Misc_Head_Goblin_01"
-local CUSTOM_PORTRAIT = "Interface\\AddOns\\" .. ADDON_FOLDER .. "\\Media\\benjamin"
+local CUSTOM_PORTRAIT = "Interface\\AddOns\\" .. ADDON_FOLDER .. "\\Media\\kurt"
 
 function Compat.IsSecret(value)
   return issecretvalue and issecretvalue(value) or false
@@ -26,9 +26,9 @@ end
 
 function Compat.Print(message)
   if DEFAULT_CHAT_FRAME and DEFAULT_CHAT_FRAME.AddMessage then
-    DEFAULT_CHAT_FRAME:AddMessage("|cff00ff98[BGE]|r " .. tostring(message))
+    DEFAULT_CHAT_FRAME:AddMessage("|cff00ff98[KSOM]|r " .. tostring(message))
   elseif print then
-    print("[BGE] " .. tostring(message))
+    print("[KSOM] " .. tostring(message))
   end
 end
 

@@ -1,4 +1,4 @@
--- Automated tests for Benjamin's Gambling Extravaganza engine.
+-- Automated tests for Kurt Still Owes Me engine.
 -- Run from the repository root: lua tests/engine_spec.lua
 
 local function scriptDir()
@@ -10,7 +10,7 @@ local function scriptDir()
 end
 
 local ROOT = scriptDir() .. "/.."
-local Engine = dofile(ROOT .. "/BenjaminsGamblingExtravaganza/Core/Engine.lua")
+local Engine = dofile(ROOT .. "/KurtStillOwesMe/Core/Engine.lua")
 
 local passed = 0
 local failed = 0

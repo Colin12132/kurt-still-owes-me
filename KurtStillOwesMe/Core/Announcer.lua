@@ -9,13 +9,13 @@ local Announcer = {}
 ns.Announcer = Announcer
 
 local FLAVOR = {
-  open = "Benjamin: Step right up!",
-  rolls = "Benjamin: Dice don't lie. Usually.",
-  remind = "Benjamin: The table is waiting.",
-  payout = "Benjamin: Pay up, and tip your dealer!",
-  push = "Benjamin: Dead even. Nobody pays.",
-  tie = "Benjamin: Tied dice! Roll again.",
-  cancel = "Benjamin: Table's closed.",
+  open = "Kurt: Step right up, the house is open!",
+  rolls = "Kurt: Dice don't lie. The vig does.",
+  remind = "Kurt: Somebody still owes the table a roll.",
+  payout = "Kurt: Pay up. Funny how that works.",
+  push = "Kurt: Dead even. Nobody pays. This time.",
+  tie = "Kurt: Tied dice! Roll again, hotshot.",
+  cancel = "Kurt: Table's closed. Come back flush.",
 }
 
 local function flavorEnabled()
@@ -48,7 +48,7 @@ end
 function Announcer.Open(engine)
   local gold = Engine.FormatGold(engine.wager)
   local message = string.format(
-    "[BGE] Benjamin's Gambling Extravaganza is open for %sg — type 1 to enter or -1 to opt out.",
+    "[KSOM] Kurt Still Owes Me is open for %sg — type 1 to enter or -1 to opt out.",
     gold
   )
   Announcer.Send(engine.channel, withFlavor(message, "open"))
@@ -57,7 +57,7 @@ end
 function Announcer.StartRolls(engine)
   local count = #engine:GetEntrantNames()
   local message = string.format(
-    "[BGE] %d players are in. Everyone roll /roll %d now!",
+    "[KSOM] %d players are in. Everyone roll /roll %d now!",
     count,
     engine.wager
   )
@@ -70,7 +70,7 @@ function Announcer.Remind(engine)
     Announcer.Local("Everyone expected has already rolled.")
     return
   end
-  local message = "[BGE] Still waiting on: " .. table.concat(pending, ", ")
+  local message = "[KSOM] Still waiting on: " .. table.concat(pending, ", ")
   Announcer.Send(engine.channel, withFlavor(message, "remind"))
 end
 
@@ -93,7 +93,7 @@ function Announcer.Tiebreaker(engine)
     add(snapshot.lowGroup)
   end
   local message = string.format(
-    "[BGE] Tie-breaker! %s — /roll %d again.",
+    "[KSOM] Tie-breaker! %s — /roll %d again.",
     table.concat(names, ", "),
     engine.wager
   )
@@ -108,7 +108,7 @@ function Announcer.Result(engine)
 
   if result.push then
     local message = string.format(
-      "[BGE] Everyone rolled %s. Push — nobody owes gold.",
+      "[KSOM] Everyone rolled %s. Push — nobody owes gold.",
       Engine.FormatGold(result.high or 0)
     )
     Announcer.Send(engine.channel, withFlavor(message, "push"))
@@ -116,7 +116,7 @@ function Announcer.Result(engine)
   end
 
   local message = string.format(
-    "[BGE] %s rolled %s, %s rolled %s. %s owes %s %sg!",
+    "[KSOM] %s rolled %s, %s rolled %s. %s owes %s %sg!",
     result.winner,
     Engine.FormatGold(result.high or 0),
     result.loser,
@@ -129,29 +129,29 @@ function Announcer.Result(engine)
 end
 
 function Announcer.Cancel(channel)
-  Announcer.Send(channel or "SAY", withFlavor("[BGE] Round cancelled.", "cancel"))
+  Announcer.Send(channel or "SAY", withFlavor("[KSOM] Round cancelled.", "cancel"))
 end
 
 function Announcer.Stats(channel)
   local lines = Database.FormatStatsLines("alltime")
-  Announcer.Send(channel or "SAY", "[BGE] " .. lines[1])
+  Announcer.Send(channel or "SAY", "[KSOM] " .. lines[1])
   for i = 2, #lines do
-    Announcer.Send(channel or "SAY", "[BGE] " .. lines[i]:gsub("^%s+", ""))
+    Announcer.Send(channel or "SAY", "[KSOM] " .. lines[i]:gsub("^%s+", ""))
   end
 end
 
 function Announcer.Help()
   local lines = {
-    "Benjamin's Gambling Extravaganza commands:",
-    "/bge — toggle the dealer window",
-    "/bge start <amount> — open entries",
-    "/bge roll — close entries and start rolls",
-    "/bge remind — list players who still need to roll",
-    "/bge finish — settle with the rolls recorded so far",
-    "/bge cancel — cancel the current round",
-    "/bge stats — post the all-time ledger",
-    "/bge resetstats — wipe session and all-time gold",
-    "/bge help — show this list",
+    "Kurt Still Owes Me commands:",
+    "/ksom or /kurt — toggle the dealer window",
+    "/ksom start <amount> — open entries",
+    "/ksom roll — close entries and start rolls",
+    "/ksom remind — list players who still need to roll",
+    "/ksom finish — settle with the rolls recorded so far",
+    "/ksom cancel — cancel the current round",
+    "/ksom stats — post the all-time ledger",
+    "/ksom resetstats — wipe session and all-time gold",
+    "/ksom help — show this list",
   }
   for i = 1, #lines do
     Compat.Print(lines[i])
