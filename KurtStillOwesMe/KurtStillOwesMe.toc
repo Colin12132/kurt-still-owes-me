@@ -4,7 +4,7 @@
 ## Author: Colin OShea
 ## Version: 1.0.0
 ## SavedVariables: KurtStillOwesMeDB
-## IconTexture: Interface\Icons\INV_Misc_Head_Goblin_01
+## IconTexture: Interface\AddOns\KurtStillOwesMe\Media\kurt
 ## DefaultState: enabled
 
 Core\Compat.lua

@@ -7,8 +7,9 @@ local Compat = {}
 ns.Compat = Compat
 
 local ADDON_FOLDER = "KurtStillOwesMe"
-local DEFAULT_PORTRAIT = "Interface\\Icons\\INV_Misc_Head_Goblin_01"
-local CUSTOM_PORTRAIT = "Interface\\AddOns\\" .. ADDON_FOLDER .. "\\Media\\kurt"
+local FALLBACK_PORTRAIT = "Interface\\Icons\\INV_Misc_Head_Goblin_01"
+local KURT_PORTRAIT = "Interface\\AddOns\\" .. ADDON_FOLDER .. "\\Media\\kurt.tga"
+local KURT_PORTRAIT_NO_EXT = "Interface\\AddOns\\" .. ADDON_FOLDER .. "\\Media\\kurt"
 
 function Compat.IsSecret(value)
   return issecretvalue and issecretvalue(value) or false
@@ -157,12 +158,11 @@ local function textureExists(path)
   return current ~= nil and current ~= "?"
 end
 
-local function customPortraitPath()
+local function kurtPortraitPath()
+  -- Prefer the explicit .tga path Colin drops in, then the extensionless TOC form.
   local candidates = {
-    CUSTOM_PORTRAIT .. ".tga",
-    CUSTOM_PORTRAIT .. ".blp",
-    CUSTOM_PORTRAIT .. ".png",
-    CUSTOM_PORTRAIT,
+    KURT_PORTRAIT,
+    KURT_PORTRAIT_NO_EXT,
   }
   for i = 1, #candidates do
     if textureExists(candidates[i]) then
@@ -174,17 +174,17 @@ end
 
 function Compat.SetPortrait(texture)
   if not texture then
-    return DEFAULT_PORTRAIT
+    return FALLBACK_PORTRAIT
   end
 
-  local custom = customPortraitPath()
-  if custom then
-    texture:SetTexture(custom)
-    return custom
+  local portrait = kurtPortraitPath()
+  if portrait then
+    texture:SetTexture(portrait)
+    return portrait
   end
 
-  texture:SetTexture(DEFAULT_PORTRAIT)
-  return DEFAULT_PORTRAIT
+  texture:SetTexture(FALLBACK_PORTRAIT)
+  return FALLBACK_PORTRAIT
 end
 
 function Compat.CreateBackdropFrame(frameType, name, parent)
@@ -192,8 +192,8 @@ function Compat.CreateBackdropFrame(frameType, name, parent)
   return CreateFrame(frameType or "Frame", name, parent, template)
 end
 
-Compat.DEFAULT_PORTRAIT = DEFAULT_PORTRAIT
-Compat.CUSTOM_PORTRAIT = CUSTOM_PORTRAIT
+Compat.FALLBACK_PORTRAIT = FALLBACK_PORTRAIT
+Compat.KURT_PORTRAIT = KURT_PORTRAIT
 Compat.ADDON_FOLDER = ADDON_FOLDER
 
 return Compat

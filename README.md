@@ -6,7 +6,7 @@ Players type `1` to enter a wager. Everyone `/roll`s that amount. The highest ro
 
 ## Features
 
-- Dealer window with Kurt's portrait, wager box, channel picker, and live entrant list
+- Dealer window with Kurt's photo (`Media/kurt.tga`), wager box, channel picker, and live entrant list
 - Chat entry tracking for Raid, Party, Guild, or Say
 - Cross-realm name handling (`Name-Realm`)
 - Localized `/roll` parsing from `RANDOM_ROLL_RESULT`
@@ -60,17 +60,17 @@ To enable CurseForge uploads, create the project, put its ID in the TOC as `## X
 
 `/kurt` accepts the same subcommands as `/ksom`. `Say` is useful for solo testing. Raid, Party, and Guild are the usual live channels.
 
-## Custom Kurt portrait
+## Kurt portrait
 
-The window uses the built-in goblin icon `Interface\Icons\INV_Misc_Head_Goblin_01` by default.
+The addon uses Kurt's photo as its picture in the dealer window and in WoW's AddOn list:
 
-To drop in custom mascot art:
+`KurtStillOwesMe/Media/kurt.tga`
 
-1. Create a `.tga` or `.blp` image, ideally 128x128 or 256x256.
-2. Save it as `KurtStillOwesMe/Media/kurt.tga` (`.blp` or `.png` also work).
+1. Save the photo as a power-of-two `.tga`, ideally 128x128 or 256x256.
+2. Place it at `KurtStillOwesMe/Media/kurt.tga`.
 3. `/reload`.
 
-The addon prefers that custom file when the client can load it.
+If that file is not present yet, the dealer window falls back to the built-in goblin icon `Interface\Icons\INV_Misc_Head_Goblin_01`.
 
 ## SavedVariables
 
@@ -95,7 +95,7 @@ find KurtStillOwesMe -name '*.lua' -exec luac5.1 -p {} \;
 
 - Classic Era support, including the planned **WoW Forever** client
 - Optional CurseForge / Wago / WoWInterface project IDs
-- Custom Kurt art pack
+- Optional alternate Kurt portrait sizes
 
 ## License
 

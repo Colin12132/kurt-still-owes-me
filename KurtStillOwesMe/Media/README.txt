@@ -1,15 +1,14 @@
-Kurt mascot portrait
-====================
+Kurt portrait
+=============
 
-By default the dealer window uses the built-in goblin icon:
+The dealer window and the WoW AddOn list use Kurt's photo:
+
+  KurtStillOwesMe/Media/kurt.tga
+  Interface\AddOns\KurtStillOwesMe\Media\kurt.tga
+
+Drop the file in this folder, then /reload. Use a power-of-two size such as
+128x128 or 256x256.
+
+If Media/kurt.tga is not present yet, the dealer window falls back to:
 
   Interface\Icons\INV_Misc_Head_Goblin_01
-
-To use a custom portrait, drop a texture named kurt into this folder:
-
-  Media/kurt.tga
-  Media/kurt.blp
-  Media/kurt.png
-
-Recommended size: 128x128 or 256x256 (power-of-two). After adding the file,
-type /reload in game. The addon prefers the custom file when it can load it.
