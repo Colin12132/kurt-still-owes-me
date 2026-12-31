@@ -14,6 +14,7 @@ local SettingsAPI = _G.Settings
 
 local category
 local registeredSettings = {}
+local casinoCanvas
 
 local function variableType(defaultValue)
   local kind = type(defaultValue)
@@ -54,6 +55,267 @@ local function addChoiceOptions(option)
   end
 end
 
+function Panel.SyncSetting(key)
+  local setting = registeredSettings[key]
+  local value = Database.Settings()[key]
+  if setting and setting.SetValue and value ~= nil then
+    setting:SetValue(value)
+  end
+end
+
+local function saveCasinoValue(key, value)
+  applyChange(key, value)
+  Panel.SyncSetting(key)
+  if casinoCanvas and casinoCanvas.Refresh then
+    casinoCanvas:Refresh()
+  end
+end
+
+local function collectIcons()
+  local icons = {}
+  local seen = {}
+  local function addFrom(getter)
+    if type(getter) ~= "function" then
+      return
+    end
+    local list = {}
+    getter(list)
+    for i = 1, #list do
+      local icon = list[i]
+      if icon and not seen[icon] then
+        seen[icon] = true
+        icons[#icons + 1] = icon
+      end
+    end
+  end
+  addFrom(GetMacroIcons)
+  addFrom(GetMacroItemIcons)
+  if #icons == 0 then
+    icons = { 134400, 133784, 134414, 135725, 136243, 132089 }
+  end
+  return icons
+end
+
+local function openIconPicker(onPicked)
+  if IconSelectorPopupFrame and IconSelectorPopupFrame.Show then
+    IconSelectorPopupFrame.selectedIcon = Database.Settings().casinoIcon
+    IconSelectorPopupFrame:Show()
+    if IconSelectorPopupFrame.OkayButton then
+      IconSelectorPopupFrame.OkayButton:SetScript("OnClick", function()
+        local icon = IconSelectorPopupFrame.selectedIcon
+        if not icon and IconSelectorPopupFrame.IconSelector then
+          icon = IconSelectorPopupFrame.IconSelector.selectedIcon
+        end
+        if icon then
+          onPicked(icon)
+        end
+        IconSelectorPopupFrame:Hide()
+      end)
+    end
+    return
+  end
+
+  local picker = Panel.iconPicker
+  if not picker then
+    picker = CreateFrame("Frame", "KSOMIconPicker", UIParent, BackdropTemplateMixin and "BackdropTemplate" or nil)
+    picker:SetSize(360, 320)
+    picker:SetPoint("CENTER")
+    picker:SetFrameStrata("DIALOG")
+    picker:EnableMouse(true)
+    if picker.SetBackdrop then
+      picker:SetBackdrop({
+        bgFile = "Interface\\Buttons\\WHITE8X8",
+        edgeFile = "Interface\\Buttons\\WHITE8X8",
+        edgeSize = 1,
+      })
+      picker:SetBackdropColor(0.05, 0.07, 0.06, 0.96)
+      picker:SetBackdropBorderColor(0.18, 0.55, 0.32, 1)
+    end
+    local title = picker:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    title:SetPoint("TOP", 0, -10)
+    title:SetText("Pick an icon")
+    local search = CreateFrame("EditBox", nil, picker, "InputBoxTemplate")
+    search:SetSize(180, 20)
+    search:SetPoint("TOPLEFT", 16, -32)
+    search:SetAutoFocus(false)
+    picker.search = search
+    local hint = picker:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    hint:SetPoint("LEFT", search, "RIGHT", 8, 0)
+    hint:SetText("Search by file ID")
+    picker.buttons = {}
+    picker:Hide()
+    Panel.iconPicker = picker
+  end
+
+  local icons = collectIcons()
+  local function refreshGrid()
+    local query = picker.search:GetText() or ""
+    local shown = 0
+    for i = 1, #picker.buttons do
+      picker.buttons[i]:Hide()
+    end
+    for i = 1, #icons do
+      local icon = icons[i]
+      if query == "" or tostring(icon):find(query, 1, true) then
+        shown = shown + 1
+        if shown > 48 then
+          break
+        end
+        local button = picker.buttons[shown]
+        if not button then
+          button = CreateFrame("Button", nil, picker)
+          button:SetSize(32, 32)
+          local tex = button:CreateTexture(nil, "ARTWORK")
+          tex:SetAllPoints()
+          button.icon = tex
+          picker.buttons[shown] = button
+        end
+        local col = (shown - 1) % 8
+        local row = math.floor((shown - 1) / 8)
+        button:ClearAllPoints()
+        button:SetPoint("TOPLEFT", 16 + col * 40, -60 - row * 40)
+        button.icon:SetTexture(icon)
+        button:SetScript("OnClick", function()
+          onPicked(icon)
+          picker:Hide()
+        end)
+        button:Show()
+      end
+    end
+  end
+  picker.search:SetScript("OnTextChanged", refreshGrid)
+  picker.search:SetText("")
+  refreshGrid()
+  picker:Show()
+end
+
+function Panel.BuildCasinoCanvas(parentCategory)
+  if casinoCanvas or not SettingsAPI or not SettingsAPI.RegisterCanvasLayoutSubcategory then
+    return casinoCanvas
+  end
+
+  local canvas = CreateFrame("Frame", "KSOMCasinoSettingsCanvas", UIParent)
+  canvas:SetSize(600, 560)
+  casinoCanvas = canvas
+
+  local header = canvas:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+  header:SetPoint("TOPLEFT", 16, -16)
+  header:SetText("Your Casino")
+
+  local nameLabel = canvas:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+  nameLabel:SetPoint("TOPLEFT", header, "BOTTOMLEFT", 0, -16)
+  nameLabel:SetText("Casino name")
+
+  local nameBox = CreateFrame("EditBox", nil, canvas, "InputBoxTemplate")
+  nameBox:SetSize(240, 20)
+  nameBox:SetPoint("LEFT", nameLabel, "RIGHT", 12, 0)
+  nameBox:SetAutoFocus(false)
+  nameBox:SetMaxLetters(Settings.CASINO_NAME_MAX)
+  nameBox:SetScript("OnEnterPressed", function(self)
+    self:ClearFocus()
+  end)
+  nameBox:SetScript("OnEditFocusLost", function(self)
+    saveCasinoValue("casinoName", self:GetText())
+  end)
+  canvas.nameBox = nameBox
+
+  local nameHint = canvas:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+  nameHint:SetPoint("TOPLEFT", nameLabel, "BOTTOMLEFT", 0, -6)
+  nameHint:SetText("Up to " .. Settings.CASINO_NAME_MAX .. " characters. This replaces the window title and the name in chat announcements.")
+
+  local pictureLabel = canvas:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+  pictureLabel:SetPoint("TOPLEFT", nameHint, "BOTTOMLEFT", 0, -16)
+  pictureLabel:SetText("Picture source")
+
+  canvas.radios = {}
+  local previous = pictureLabel
+  for i = 1, #Settings.PICTURE_SOURCES do
+    local info = Settings.PICTURE_SOURCES[i]
+    local radio = CreateFrame("CheckButton", nil, canvas, "UIRadioButtonTemplate")
+    radio:SetPoint("TOPLEFT", previous, "BOTTOMLEFT", 0, -8)
+    radio.source = info.value
+    local label = canvas:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    label:SetPoint("LEFT", radio, "RIGHT", 4, 0)
+    label:SetText(info.label)
+    radio:SetScript("OnClick", function()
+      saveCasinoValue("pictureSource", info.value)
+    end)
+    canvas.radios[i] = radio
+    previous = radio
+  end
+
+  local explanation = canvas:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+  explanation:SetPoint("TOPLEFT", previous, "BOTTOMLEFT", 0, -8)
+  explanation:SetPoint("RIGHT", canvas, "RIGHT", -16, 0)
+  explanation:SetJustifyH("LEFT")
+  canvas.explanation = explanation
+
+  local pickButton = CreateFrame("Button", nil, canvas, "UIPanelButtonTemplate")
+  pickButton:SetSize(120, 22)
+  pickButton:SetPoint("TOPLEFT", explanation, "BOTTOMLEFT", 0, -8)
+  pickButton:SetText("Pick an icon")
+  pickButton:SetScript("OnClick", function()
+    openIconPicker(function(icon)
+      saveCasinoValue("casinoIcon", icon)
+      saveCasinoValue("pictureSource", "icon")
+    end)
+  end)
+  canvas.pickButton = pickButton
+
+  local iconPreview = canvas:CreateTexture(nil, "ARTWORK")
+  iconPreview:SetSize(32, 32)
+  iconPreview:SetPoint("LEFT", pickButton, "RIGHT", 8, 0)
+  canvas.iconPreview = iconPreview
+
+  local helpBox = CreateFrame("Frame", nil, canvas, BackdropTemplateMixin and "BackdropTemplate" or nil)
+  helpBox:SetPoint("TOPLEFT", pickButton, "BOTTOMLEFT", 0, -12)
+  helpBox:SetPoint("RIGHT", canvas, "RIGHT", -16, 0)
+  helpBox:SetHeight(230)
+  if helpBox.SetBackdrop then
+    helpBox:SetBackdrop({
+      bgFile = "Interface\\Buttons\\WHITE8X8",
+      edgeFile = "Interface\\Buttons\\WHITE8X8",
+      edgeSize = 1,
+    })
+    helpBox:SetBackdropColor(0.05, 0.07, 0.06, 0.92)
+    helpBox:SetBackdropBorderColor(0.18, 0.55, 0.32, 1)
+  end
+  local helpText = helpBox:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+  helpText:SetPoint("TOPLEFT", 8, -8)
+  helpText:SetPoint("BOTTOMRIGHT", -8, 8)
+  helpText:SetJustifyH("LEFT")
+  helpText:SetJustifyV("TOP")
+  helpText:SetText(Settings.CUSTOM_IMAGE_HELP)
+  canvas.helpBox = helpBox
+  canvas.helpText = helpText
+
+  function canvas:Refresh()
+    local settings = Database.Settings()
+    if not self.nameBox:HasFocus() then
+      self.nameBox:SetText(settings.casinoName or Settings.DEFAULT_CASINO_NAME)
+    end
+    local source = settings.pictureSource or "kurt"
+    for i = 1, #self.radios do
+      self.radios[i]:SetChecked(self.radios[i].source == source)
+    end
+    self.explanation:SetText(Settings.PictureExplanation(source))
+    self.pickButton:SetShown(source == "icon")
+    self.iconPreview:SetShown(source == "icon")
+    if source == "icon" then
+      self.iconPreview:SetTexture(settings.casinoIcon or Settings.DEFAULT_CASINO_ICON)
+    end
+    self.helpBox:SetShown(source == "custom")
+  end
+
+  canvas:SetScript("OnShow", function(self)
+    self:Refresh()
+  end)
+
+  SettingsAPI.RegisterCanvasLayoutSubcategory(parentCategory, canvas, "Your Casino")
+  canvas:Refresh()
+  return canvas
+end
+
 function Panel.Register()
   if category or not SettingsAPI or not SettingsAPI.RegisterVerticalLayoutCategory then
     return category
@@ -85,7 +347,10 @@ function Panel.Register()
     end)
     registeredSettings[option.key] = setting
 
-    if option.kind == "boolean" then
+    if option.panel == "casino" then
+      -- Your Casino uses a custom canvas so the name box, picture radios,
+      -- icon picker, and help text can sit together.
+    elseif option.kind == "boolean" then
       SettingsAPI.CreateCheckbox(category, setting, option.tooltip)
     elseif option.kind == "number" then
       local sliderOptions = SettingsAPI.CreateSliderOptions(option.min, option.max, option.step)
@@ -112,15 +377,8 @@ function Panel.Register()
     ))
   end
 
+  Panel.BuildCasinoCanvas(category)
   return category
-end
-
-function Panel.SyncSetting(key)
-  local setting = registeredSettings[key]
-  local value = Database.Settings()[key]
-  if setting and setting.SetValue and value ~= nil then
-    setting:SetValue(value)
-  end
 end
 
 function Panel.Open()

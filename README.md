@@ -115,10 +115,12 @@ find KurtStillOwesMe -name '*.lua' -exec luac5.1 -p {} \;
 
 Open the panel with `/ksom config`, the gear button on the dealer window, or **Options > AddOns > Kurt Still Owes Me**.
 
+**Your Casino** sets the casino name and picture. The name replaces the window title and the name in the open announcement. Picture choices are Kurt, your character portrait, a picked icon, or a custom `.tga`. Custom image steps are in that settings page.
+
 To add a new setting later:
 
 1. Add one row to `Settings.SCHEMA` in `KurtStillOwesMe/Core/Settings.lua`.
-2. Give it a `key`, `kind` (`boolean`, `number`, or `choice`), `default`, `label`, and `tooltip`.
+2. Give it a `key`, `kind` (`boolean`, `number`, `choice`, or `string`), `default`, `label`, and `tooltip`.
 3. Read the saved value with `Database.Settings().yourKey`.
 4. `/reload`. The Options panel builds its controls from that list.
 

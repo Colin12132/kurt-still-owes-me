@@ -187,7 +187,23 @@ function Announcer.Local(message)
   Compat.Print(message)
 end
 
-function Announcer.BuildOpenMessage(wager, flavorOn, forFun)
+local function casinoName(explicit)
+  if type(explicit) == "string" and explicit ~= "" then
+    local Settings = ns.Settings or _G.KSOM_Settings
+    if Settings and Settings.SanitizeCasinoName then
+      return Settings.SanitizeCasinoName(explicit)
+    end
+    return explicit
+  end
+  local settings = Database and Database.Settings and Database.Settings()
+  local Settings = ns.Settings or _G.KSOM_Settings
+  if Settings and Settings.SanitizeCasinoName then
+    return Settings.SanitizeCasinoName(settings and settings.casinoName)
+  end
+  return "Kurt Still Owes Me"
+end
+
+function Announcer.BuildOpenMessage(wager, flavorOn, forFun, name)
   local message
   if forFun then
     message = "[KSOM] For Fun round! Type 1 to enter. No gold, just bragging rights."
@@ -195,14 +211,15 @@ function Announcer.BuildOpenMessage(wager, flavorOn, forFun)
   end
   local gold = Engine.FormatGold(wager)
   message = string.format(
-    "[KSOM] Kurt Still Owes Me is open for %sg — type 1 to enter or -1 to opt out.",
+    "[KSOM] %s is open for %sg — type 1 to enter or -1 to opt out.",
+    casinoName(name),
     gold
   )
   return withFlavor(message, "open", flavorOn ~= false)
 end
 
-function Announcer.BuildOpenMessages(wager, flavorOn, plugOn, forFun)
-  local messages = { Announcer.BuildOpenMessage(wager, flavorOn, forFun) }
+function Announcer.BuildOpenMessages(wager, flavorOn, plugOn, forFun, name)
+  local messages = { Announcer.BuildOpenMessage(wager, flavorOn, forFun, name) }
   if plugOn ~= false then
     messages[#messages + 1] = Announcer.PLUG_MESSAGE
   end
@@ -218,7 +235,8 @@ local function plugEnabled()
 end
 
 function Announcer.Open(engine)
-  local messages = Announcer.BuildOpenMessages(engine.wager, flavorEnabled(), plugEnabled(), engine.forFun)
+  local settings = Database and Database.Settings and Database.Settings()
+  local messages = Announcer.BuildOpenMessages(engine.wager, flavorEnabled(), plugEnabled(), engine.forFun, settings and settings.casinoName)
   for i = 1, #messages do
     Announcer.Send(engine.channel, messages[i])
   end

@@ -47,6 +47,9 @@ do
   eq("default window scale is 1", Settings.DEFAULTS.windowScale, 1)
   eq("portrait defaults on", Settings.DEFAULTS.showPortrait, true)
   eq("curseforge plug defaults on", Settings.DEFAULTS.announcePlug, true)
+  eq("default casino name is the current name", Settings.DEFAULTS.casinoName, "Kurt Still Owes Me")
+  eq("default picture source is Kurt", Settings.DEFAULTS.pictureSource, "kurt")
+  eq("default casino icon is the coin icon", Settings.DEFAULTS.casinoIcon, 134400)
   eq("settings version is 1", Settings.DEFAULTS.settingsVersion, 1)
   ok("schema is a list the options panel can walk", type(Settings.SCHEMA) == "table" and #Settings.SCHEMA >= 8)
 end
@@ -61,6 +64,9 @@ do
   eq("empty table gets scale 1", settings.windowScale, 1)
   eq("empty table shows portrait", settings.showPortrait, true)
   eq("empty table turns the curseforge plug on", settings.announcePlug, true)
+  eq("empty table gets the default casino name", settings.casinoName, "Kurt Still Owes Me")
+  eq("empty table gets Kurt as the picture source", settings.pictureSource, "kurt")
+  eq("empty table gets the default casino icon", settings.casinoIcon, 134400)
   eq("empty table gets centered point", settings.point, "CENTER")
   eq("empty table gets default width", settings.width, 480)
   eq("empty table gets default height", settings.height, 560)
@@ -150,6 +156,60 @@ do
   eq("reset restores zero x", settings.x, 0)
   eq("reset leaves flavor alone", settings.flavor, false)
   eq("reset leaves default wager alone", settings.defaultWager, 2500)
+end
+
+do
+  local kept = Settings.Migrate({
+    casinoName = "Lucky Shoe",
+    pictureSource = "icon",
+    casinoIcon = 133784,
+  })
+  eq("existing casino name is kept", kept.casinoName, "Lucky Shoe")
+  eq("existing picture source is kept", kept.pictureSource, "icon")
+  eq("existing casino icon is kept", kept.casinoIcon, 133784)
+
+  local repaired = Settings.Migrate({
+    casinoName = "   ",
+    pictureSource = "photo",
+    casinoIcon = "nope",
+  })
+  eq("blank casino name falls back to the default", repaired.casinoName, "Kurt Still Owes Me")
+  eq("unknown picture source falls back to Kurt", repaired.pictureSource, "kurt")
+  eq("invalid casino icon falls back to the default", repaired.casinoIcon, 134400)
+
+  local longName = Settings.SanitizeCasinoName(string.rep("A", 40))
+  eq("casino name is capped at the max length", #longName, Settings.CASINO_NAME_MAX)
+  eq("window title uses the casino name", Settings.WindowTitle("Lucky Shoe"), "Lucky Shoe - Gambling WoW addon")
+end
+
+do
+  local missing = Settings.ResolvePortrait({ pictureSource = "custom" }, function()
+    return false
+  end)
+  eq("missing custom image falls back to Kurt", missing.kind, "kurt")
+  ok("missing custom image is marked as a fallback", missing.fallback == true)
+
+  local persistent = Settings.ResolvePortrait({ pictureSource = "custom" }, function(path)
+    return path == Settings.CUSTOM_IMAGE_INTERFACE
+  end)
+  eq("custom image prefers the Interface file", persistent.path, Settings.CUSTOM_IMAGE_INTERFACE)
+  ok("found custom image is not a fallback", persistent.fallback == false)
+
+  local addonFile = Settings.ResolvePortrait({ pictureSource = "custom" }, function(path)
+    return path == Settings.CUSTOM_IMAGE_ADDON
+  end)
+  eq("custom image can use the addon Custom file", addonFile.path, Settings.CUSTOM_IMAGE_ADDON)
+
+  local player = Settings.ResolvePortrait({ pictureSource = "player" })
+  eq("player picture source resolves to the character portrait", player.kind, "player")
+
+  local icon = Settings.ResolvePortrait({ pictureSource = "icon", casinoIcon = 133784 })
+  eq("icon picture source keeps the saved icon", icon.icon, 133784)
+
+  ok("custom help names the Interface path", Settings.CUSTOM_IMAGE_HELP:find("Interface\\KSOMCasino.tga", 1, true) ~= nil)
+  ok("custom help names the addon Custom path", Settings.CUSTOM_IMAGE_HELP:find("KurtStillOwesMe\\Custom\\casino.tga", 1, true) ~= nil)
+  ok("custom help says to fully restart WoW", Settings.CUSTOM_IMAGE_HELP:find("Fully restart World of Warcraft", 1, true) ~= nil)
+  ok("custom help mentions CurseForge wipe risk", Settings.CUSTOM_IMAGE_HELP:find("CurseForge updates may wipe", 1, true) ~= nil)
 end
 
 io.stdout:write(string.format("\n%d passed, %d failed\n", passed, failed))
