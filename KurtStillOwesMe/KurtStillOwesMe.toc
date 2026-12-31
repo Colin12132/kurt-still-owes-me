@@ -34,6 +34,7 @@ Core\Announcer.lua
 Core\Gambler.lua
 Core\WagerBoard.lua
 Core\PlayerRecord.lua
+Core\Simulate.lua
 Core\Export.lua
 UI\Layout.lua
 UI\Fonts.lua
@@ -46,6 +47,8 @@ UI\KurtListTab.lua
 UI\MainFrame.lua
 UI\SettingsPanel.lua
 UI\MinimapButton.lua
+UI\DiceButton.lua
+UI\Simulate.lua
 UI\GamblerFrame.lua
 UI\WagerPopup.lua
 UI\WinnerPopup.lua

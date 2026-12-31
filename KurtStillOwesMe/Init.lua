@@ -217,6 +217,10 @@ local function announcePhase()
 end
 
 function Controller.OpenEntries(wagerText, channel, forFun)
+  if ns.SimulateUI and ns.SimulateUI.IsActive and ns.SimulateUI.IsActive() then
+    Compat.Print("Stop the simulation before opening a real round.")
+    return false
+  end
   if not actionReady("open") then
     return false
   end
@@ -926,6 +930,9 @@ function Controller.BlockKurtListEntry(name, message)
 end
 
 function Controller.HandleSystemMessage(message)
+  if ns.SimulateUI and ns.SimulateUI.IsActive and ns.SimulateUI.IsActive() then
+    return
+  end
   if not Compat.CanUse(message) then
     return
   end

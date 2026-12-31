@@ -186,14 +186,16 @@ local function setRollReady(button, enabled)
   local throttle = ns.throttle
   local cooling = throttle and not throttle:Ready("gamblerRoll")
   local ready = enabled and not cooling
+  local range = Gambler.RollRange(current)
+  if ns.DiceButton and ns.DiceButton.SetReady then
+    ns.DiceButton.SetReady(button, rolling, ready, range)
+    return
+  end
   button:SetShown(rolling)
   if ready then
     button:Enable()
   else
     button:Disable()
-  end
-  if button.glow then
-    button.glow:SetShown(ready)
   end
 end
 
@@ -616,6 +618,9 @@ local function sendChannelMessage(text, key)
 end
 
 function GamblerUI.CurrentRollSession()
+  if ns.SimulateUI and ns.SimulateUI.IsActive and ns.SimulateUI.IsActive() and ns.SimulateUI.Engine then
+    return Gambler.SessionFromDealer(ns.SimulateUI.Engine():GetSnapshot())
+  end
   if Gambler.IsDealing and Gambler.IsDealing(ns.engine) and ns.engine.GetSnapshot then
     return Gambler.SessionFromDealer(ns.engine:GetSnapshot())
   end
@@ -636,6 +641,11 @@ local function doRoll()
     return
   end
   if not canRoll or not range then
+    return
+  end
+  if ns.SimulateUI and ns.SimulateUI.IsActive and ns.SimulateUI.IsActive() then
+    ns.SimulateUI.PlayerRoll()
+    GamblerUI.Refresh()
     return
   end
   if RandomRoll then
@@ -833,17 +843,9 @@ function GamblerUI.Create()
   end)
   frame.optOutButton = optOutButton
 
-  local rollButton = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
-  rollButton:SetSize(90, 22)
-  rollButton:SetPoint("LEFT", optOutButton, "RIGHT", 8, 0)
-  rollButton:SetText("Roll")
-  rollButton:SetScript("OnClick", doRoll)
+  local rollButton = ns.DiceButton.Create(frame, doRoll)
+  rollButton:SetPoint("LEFT", optOutButton, "RIGHT", 10, 8)
   frame.rollButton = rollButton
-  frame.rollButton.glow = rollButton:CreateTexture(nil, "OVERLAY")
-  frame.rollButton.glow:SetPoint("TOPLEFT", -2, 2)
-  frame.rollButton.glow:SetPoint("BOTTOMRIGHT", 2, -2)
-  frame.rollButton.glow:SetColorTexture(1, 0.82, 0.28, 0.35)
-  frame.rollButton.glow:Hide()
 
   local resetButton = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
   resetButton:SetSize(110, 22)
@@ -1078,19 +1080,11 @@ function GamblerUI.CreatePanel(host)
   end)
   panel.optOutButton = optOutButton
 
-  local rollButton = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
-  rollButton:SetSize(90, 22)
-  rollButton:SetPoint("LEFT", optOutButton, "RIGHT", 8, 0)
-  rollButton:SetText("Roll")
-  rollButton:SetScript("OnClick", function()
+  local rollButton = ns.DiceButton.Create(panel, function()
     GamblerUI.Roll()
   end)
+  rollButton:SetPoint("LEFT", optOutButton, "RIGHT", 10, 8)
   panel.rollButton = rollButton
-  panel.rollButton.glow = rollButton:CreateTexture(nil, "OVERLAY")
-  panel.rollButton.glow:SetPoint("TOPLEFT", -2, 2)
-  panel.rollButton.glow:SetPoint("BOTTOMRIGHT", 2, -2)
-  panel.rollButton.glow:SetColorTexture(1, 0.82, 0.28, 0.35)
-  panel.rollButton.glow:Hide()
 
   host.gamblerPanel = panel
   return panel

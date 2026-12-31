@@ -255,6 +255,7 @@ function Engine.new(options)
   local self = setmetatable({}, Engine)
   self.rollFormat = options.rollFormat or Engine.DEFAULT_ROLL_FORMAT
   self.random = options.random or math.random
+  self.simulation = options.simulation and true or false
   self:Reset()
   return self
 end
@@ -266,6 +267,7 @@ function Engine:SetRollFormat(format)
 end
 
 function Engine:Reset()
+  local simulation = self.simulation and true or false
   self.state = Engine.STATE.IDLE
   self.wager = nil
   self.channel = nil
@@ -291,6 +293,7 @@ function Engine:Reset()
   self.firstKey = nil
   self.firstMode = "coin"
   self.result = nil
+  self.simulation = simulation
 end
 
 function Engine:GetState()
@@ -469,6 +472,10 @@ function Engine:_otherKey(key)
       return self.entrantOrder[i]
     end
   end
+  -- A simulated solo deathroll has no opponent, so the same player keeps the turn.
+  if self.simulation and self.entrantOrder[1] then
+    return self.entrantOrder[1]
+  end
   return nil
 end
 
@@ -488,7 +495,12 @@ function Engine:StartRolls()
     return false, "Open entries before starting rolls."
   end
   if self.mode == Engine.MODE.DEATHROLL then
-    if self:_entrantCount() ~= Engine.DEATHROLL_SEATS then
+    local seats = self:_entrantCount()
+    if self.simulation then
+      if seats < 1 or seats > Engine.DEATHROLL_SEATS then
+        return false, "A simulated deathroll uses 1 or 2 players."
+      end
+    elseif seats ~= Engine.DEATHROLL_SEATS then
       return false, "Deathroll needs exactly 2 players."
     end
   elseif self:_entrantCount() < Engine.MIN_ENTRANTS then
@@ -629,7 +641,12 @@ function Engine:_recordDeathroll(playerName, roll, minRoll, maxRoll)
   self.lastRoll = roll
   if roll == 1 then
     local winnerKey = self:_otherKey(key)
-    self:_completeRound(winnerKey, key, self.wager, false, false)
+    if self.simulation and winnerKey == key then
+      -- Solo simulated deathroll ends at 1. The solo player is shown as the winner.
+      self:_completeRound(key, nil, 0, false, false)
+    else
+      self:_completeRound(winnerKey, key, self.wager, false, false)
+    end
     if self.result then
       self.result.deathroll = true
       self.result.mode = Engine.MODE.DEATHROLL
@@ -763,6 +780,7 @@ function Engine:_completeRound(winnerKey, loserKey, payout, push, practice)
     mode = self.mode,
     startRoll = self.startRoll,
     entrants = self:GetEntrantNames(),
+    simulation = self.simulation and true or false,
   }
   return self.result
 end
@@ -784,6 +802,11 @@ function Engine:_resolveMainRound(requireAll)
     end
     self.highValue = rolled[1].roll
     self.lowValue = rolled[1].roll
+    if self.simulation then
+      -- Simulation still names a winner so the winner pop-up can open.
+      self:_completeRound(rolled[1].key, nil, 0, false, false)
+      return true, self.result
+    end
     self:_completeRound(nil, nil, 0, false, true)
     return true, self.result
   end

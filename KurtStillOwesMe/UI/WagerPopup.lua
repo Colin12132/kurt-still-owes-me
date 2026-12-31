@@ -79,7 +79,24 @@ local function initRow(row, data)
   end
 end
 
+local function simEngine()
+  if ns.SimulateUI and ns.SimulateUI.IsActive and ns.SimulateUI.IsActive() then
+    return ns.SimulateUI.Engine()
+  end
+  return nil
+end
+
 local function boardData()
+  local sim = simEngine()
+  if sim and ns.SimulateUI.View() == "dealer" then
+    local snapshot = sim:GetSnapshot()
+    return {
+      header = "SIMULATION · " .. WagerBoard.Header(snapshot),
+      rows = WagerBoard.FromDealer(snapshot),
+      open = snapshot.state ~= "IDLE",
+      done = snapshot.state == "COMPLETE",
+    }
+  end
   local engine = ns.engine
   if Gambler and Gambler.IsDealing and Gambler.IsDealing(engine) then
     local snapshot = engine:GetSnapshot()
@@ -91,8 +108,12 @@ local function boardData()
     }
   end
   local session = ns.gamblerSession or {}
+  local header = WagerBoard.Header(session)
+  if session.simulation then
+    header = "SIMULATION · " .. header
+  end
   return {
-    header = WagerBoard.Header(session),
+    header = header,
     rows = WagerBoard.FromGambler(session),
     open = session.active or session.state == "complete" or session.state == "cancelled",
     done = session.state == "complete" or session.state == "cancelled",
@@ -160,7 +181,8 @@ function WagerPopup.ApplyLayout(rowCount)
     frame.optOutButton:SetSize(buttonWidth, buttonHeight)
   end
   if frame.rollButton then
-    frame.rollButton:SetSize(rollWidth, rollHeight)
+    local dice = Layout.Scaled and Layout.Scaled(32, textSize()) or 32
+    frame.rollButton:SetSize(dice, dice)
   end
   if frame.header then
     frame.header:SetWordWrap(false)
@@ -241,7 +263,7 @@ function WagerPopup.Create()
 
   local listBg = ListBox and ListBox.CreateContainer and ListBox.CreateContainer(frame) or Compat.CreateBackdropFrame("Frame", nil, frame)
   listBg:SetPoint("TOPLEFT", header, "BOTTOMLEFT", 0, -8)
-  listBg:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -12, 40)
+  listBg:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -12, 52)
   if not ListBox or not ListBox.CreateContainer then
     Compat.ApplyBackdrop(listBg)
   end
@@ -277,28 +299,17 @@ function WagerPopup.Create()
   end)
   frame.optOutButton = optOutButton
 
-  local rollButton = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
-  rollButton:SetSize(70, 22)
-  rollButton:SetPoint("LEFT", optOutButton, "RIGHT", 6, 0)
-  rollButton:SetText("Roll")
-  rollButton:SetScript("OnClick", function()
+  local rollButton = ns.DiceButton.Create(frame, function()
     if ns.GamblerUI and ns.GamblerUI.CanRollNow and not ns.GamblerUI.CanRollNow() then
       return
-    end
-    rollButton:Disable()
-    if frame.rollGlow then
-      frame.rollGlow:Hide()
     end
     if ns.GamblerUI and ns.GamblerUI.Roll then
       ns.GamblerUI.Roll()
     end
   end)
+  rollButton:SetPoint("LEFT", optOutButton, "RIGHT", 10, 8)
   frame.rollButton = rollButton
-  frame.rollGlow = rollButton:CreateTexture(nil, "OVERLAY")
-  frame.rollGlow:SetPoint("TOPLEFT", -2, 2)
-  frame.rollGlow:SetPoint("BOTTOMRIGHT", 2, -2)
-  frame.rollGlow:SetColorTexture(1, 0.82, 0.28, 0.35)
-  frame.rollGlow:Hide()
+  frame.rollGlow = rollButton.glow
 
   local grip = CreateFrame("Button", nil, frame)
   grip:SetSize(16, 16)
@@ -379,9 +390,12 @@ function WagerPopup.Refresh()
     ListBox.SetData(frame.scrollBox, data.rows or {})
   end
   ns.wagerPopupWasOpen = true
-  local dealing = Gambler and Gambler.IsDealing and Gambler.IsDealing(ns.engine)
+  local sim = simEngine()
+  local dealing = (sim and ns.SimulateUI.View() == "dealer") or (Gambler and Gambler.IsDealing and Gambler.IsDealing(ns.engine))
   local session = ns.gamblerSession or {}
-  if dealing and Gambler.SessionFromDealer and ns.engine and ns.engine.GetSnapshot then
+  if sim then
+    session = Gambler.SessionFromDealer(sim:GetSnapshot())
+  elseif dealing and Gambler.SessionFromDealer and ns.engine and ns.engine.GetSnapshot then
     session = Gambler.SessionFromDealer(ns.engine:GetSnapshot())
   end
   local player = UnitName and UnitName("player")
@@ -408,10 +422,12 @@ function WagerPopup.Refresh()
   if throttle and not throttle:Ready("gamblerRoll") then
     canRoll = false
   end
-  frame.rollButton:SetShown(rolling)
-  frame.rollButton:SetEnabled(canRoll)
-  if frame.rollGlow then
-    frame.rollGlow:SetShown(canRoll)
+  local range = Gambler and Gambler.RollRange and Gambler.RollRange(session)
+  if ns.DiceButton and ns.DiceButton.SetReady then
+    ns.DiceButton.SetReady(frame.rollButton, rolling, canRoll, range)
+  else
+    frame.rollButton:SetShown(rolling)
+    frame.rollButton:SetEnabled(canRoll)
   end
   if ns.Sizing and ns.Sizing.Apply then
     ns.Sizing.Apply()

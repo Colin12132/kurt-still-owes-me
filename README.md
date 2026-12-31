@@ -158,6 +158,7 @@ lua5.1 tests/export_spec.lua
 lua5.1 tests/persona_spec.lua
 lua5.1 tests/winner_spec.lua
 lua5.1 tests/chart_spec.lua
+lua5.1 tests/simulate_spec.lua
 find KurtStillOwesMe -name '*.lua' -exec luac5.1 -p {} \;
 ```
 
@@ -189,12 +190,19 @@ Open Entries, Start Rolls, Remind, Finish, Cancel, and Stats each wait 3 seconds
 In-game checks for the Roll button and winner pop-up:
 - While entries are open, **Roll** is hidden or disabled on the wager pop-up and the Gambler tab.
 - After **Start Rolls**, a locked-in entrant who has not rolled sees **Roll** enabled with a gold highlight. A watcher who did not join never sees it enabled.
-- Click **Roll** once. It calls `/roll` with the wager max for High-Low, the current Deathroll value on your turn, or the For Fun / practice range. A second click during the cooldown does nothing.
+- Click the dice **Roll** button once. It calls `/roll` with the wager max for High-Low, the current Deathroll value on your turn, or the For Fun / practice range, and the normal system roll line appears in chat. A second click during the cooldown does nothing.
 - After the valid roll shows in chat, **Roll** turns off. In Deathroll it turns on again only on your next turn.
 - If the dealer joined the round, the dealer wager pop-up shows the same **Roll** button.
 - When the round ends, the winner pop-up shows `Nickname (Character)` when a nickname is known, a portrait, the winning roll, and gold won. Career stats fill in, or **Stats unavailable** after about 2 seconds.
 - Drag the winner pop-up corner to resize it. Close with X or Escape. With auto-close set, it hides after that many seconds.
 - If the dealer rolled in the round, Stats shows **My rolls** separately from the house ledger.
+
+In-game checks for Simulate and the dice button:
+- On the Dealer tab, **Simulate** is blocked while a real round is open. **As Gambler** is the default view. The bot count goes from 0 to 10.
+- Simulate as Gambler opens the Gambler tab and wager pop-up. Entries open, you join, entries close, and the dice lights up. Clicking it records a local 67 with no `/roll` and no chat. Bots then fill in about 0.7 seconds apart. The winner pop-up shows **SIMULATION**.
+- With 0 bots, you are the only entrant and you win. Stats, history, tabs, and the ban list do not change.
+- Simulate as Dealer runs the same flow on the dealer windows. **Stop sim** closes the pop-ups.
+- In a real round, the dice button uses the group-loot dice art, shows **Roll** under it, and the tooltip says `Roll 1-<max>`.
 
 In-game checks for the Stats ticker chart:
 - Open **Stats**. The cumulative net chart is a line with a shaded fill, green when the selected range is up and red when it is down.
