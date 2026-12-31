@@ -44,14 +44,29 @@ local function underLimit(name, message)
   ok(name, type(message) == "string" and #message <= Announcer.CHAT_LIMIT, "length " .. tostring(message and #message) .. " exceeds " .. tostring(Announcer.CHAT_LIMIT))
 end
 
+local function poolContains(pool, line)
+  for i = 1, #pool do
+    if pool[i] == line then
+      return true
+    end
+  end
+  return false
+end
+
+local function openFlavorLine(message)
+  local prefix = "[KSOM] Kurt Still Owes Me is open for 10,000g — type 1 to enter or -1 to opt out. "
+  if message:sub(1, #prefix) ~= prefix then
+    return nil
+  end
+  return message:sub(#prefix + 1)
+end
+
 do
+  Announcer.ResetFlavorMemory()
   local messages = Announcer.BuildOpenMessages(10000, true, true)
   eq("plug on sends two open lines", #messages, 2)
-  eq(
-    "open line with 10000g and flavor",
-    messages[1],
-    "[KSOM] Kurt Still Owes Me is open for 10,000g — type 1 to enter or -1 to opt out. Kurt: Step right up, the house is open!"
-  )
+  local flavorLine = openFlavorLine(messages[1])
+  ok("open line with 10000g includes a flavor line", flavorLine ~= nil and poolContains(Announcer.FLAVOR.open, flavorLine))
   eq(
     "plug line uses the short curseforge url",
     messages[2],
@@ -79,8 +94,57 @@ end
 do
   local messages = Announcer.BuildOpenMessages(10000, false, true)
   eq("flavor off still sends the plug line", #messages, 2)
-  ok("flavor off open line has no kurt quip", messages[1]:find("Step right up", 1, true) == nil)
+  ok("flavor off open line has no kurt quip", messages[1]:find("Kurt:", 1, true) == nil)
   underLimit("plain open line stays under the chat limit", messages[1])
+end
+
+do
+  local required = {
+    open = "Kurt: Step right up, the house is open!",
+    rolls = "Kurt: Dice don't lie. The vig does.",
+    remind = "Kurt: Somebody still owes the table a roll.",
+    payout = "Kurt: Pay up. Funny how that works.",
+    push = "Kurt: Dead even. Nobody pays. This time.",
+    tie = "Kurt: Tied dice! Roll again, hotshot.",
+    cancel = "Kurt: Table's closed. Come back flush.",
+  }
+  for key, line in pairs(required) do
+    ok("keeps original " .. key .. " flavor", poolContains(Announcer.FLAVOR[key], line))
+    ok(key .. " pool has 2 to 4 lines", #Announcer.FLAVOR[key] >= 2 and #Announcer.FLAVOR[key] <= 4)
+  end
+  ok("owner starsplinter line is in the payout pool", poolContains(Announcer.FLAVOR.payout, "Kurt: Bro that wasn't my starsplinter"))
+  ok("owner starsplinter line is in the remind pool", poolContains(Announcer.FLAVOR.remind, "Kurt: Bro that wasn't my starsplinter"))
+  ok("owner hit line is in the payout pool", poolContains(Announcer.FLAVOR.payout, "Kurt: Dude I never get hit by those"))
+  ok("owner hit line is in the remind pool", poolContains(Announcer.FLAVOR.remind, "Kurt: Dude I never get hit by those"))
+end
+
+do
+  Announcer.ResetFlavorMemory()
+  local first = Announcer.PickFlavor("payout", function()
+    return 1
+  end)
+  local second = Announcer.PickFlavor("payout", function()
+    return 1
+  end)
+  ok("flavor picker returns a payout line", poolContains(Announcer.FLAVOR.payout, first))
+  ok("flavor picker avoids the previous payout line", second ~= first)
+  ok("second payout pick is still from the pool", poolContains(Announcer.FLAVOR.payout, second))
+end
+
+do
+  local openBase = "[KSOM] Kurt Still Owes Me is open for 1,000,000g — type 1 to enter or -1 to opt out."
+  for i = 1, #Announcer.FLAVOR.open do
+    underLimit("open flavor " .. i .. " stays under the chat limit", openBase .. " " .. Announcer.FLAVOR.open[i])
+  end
+  underLimit("plug line stays under the chat limit with flavor pools", Announcer.PLUG_MESSAGE)
+
+  Announcer.ResetFlavorMemory()
+  local longRemind = "[KSOM] Still waiting on: " .. string.rep("Name", 52)
+  ok("remind base fits before flavor", #longRemind <= Announcer.CHAT_LIMIT)
+  ok("remind plus flavor would exceed the chat limit", #longRemind + 1 + #Announcer.FLAVOR.remind[1] > Announcer.CHAT_LIMIT)
+  local guarded = Announcer.ApplyFlavor(longRemind, "remind", true)
+  eq("flavor is skipped when it would break the chat limit", guarded, longRemind)
+  underLimit("guarded remind stays under the chat limit", guarded)
 end
 
 io.stdout:write(string.format("\n%d passed, %d failed\n", passed, failed))

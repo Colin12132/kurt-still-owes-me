@@ -12,15 +12,86 @@ Announcer.CHAT_LIMIT = 255
 Announcer.PLUG_URL = "curseforge.com/wow/addons/kurt-owes-me-gold"
 Announcer.PLUG_MESSAGE = "[KSOM] Like the table? Kurt Owes Me Gold: curseforge.com/wow/addons/kurt-owes-me-gold"
 
-local FLAVOR = {
-  open = "Kurt: Step right up, the house is open!",
-  rolls = "Kurt: Dice don't lie. The vig does.",
-  remind = "Kurt: Somebody still owes the table a roll.",
-  payout = "Kurt: Pay up. Funny how that works.",
-  push = "Kurt: Dead even. Nobody pays. This time.",
-  tie = "Kurt: Tied dice! Roll again, hotshot.",
-  cancel = "Kurt: Table's closed. Come back flush.",
+Announcer.FLAVOR = {
+  open = {
+    "Kurt: Step right up, the house is open!",
+    "Kurt: Gold on the table. Excuses stay outside.",
+    "Kurt: Ante up. The house always grins.",
+  },
+  rolls = {
+    "Kurt: Dice don't lie. The vig does.",
+    "Kurt: Roll it. The table is watching.",
+    "Kurt: Highest eats. Lowest pays.",
+  },
+  remind = {
+    "Kurt: Somebody still owes the table a roll.",
+    "Kurt: Bro that wasn't my starsplinter",
+    "Kurt: Dude I never get hit by those",
+    "Kurt: Roll already. Kurt is not waiting forever.",
+  },
+  payout = {
+    "Kurt: Pay up. Funny how that works.",
+    "Kurt: Bro that wasn't my starsplinter",
+    "Kurt: Dude I never get hit by those",
+    "Kurt: Loser pays. Kurt collects. Eventually.",
+  },
+  push = {
+    "Kurt: Dead even. Nobody pays. This time.",
+    "Kurt: A push. Kurt keeps the grin anyway.",
+    "Kurt: Nobody wins. Kurt still smiles.",
+  },
+  tie = {
+    "Kurt: Tied dice! Roll again, hotshot.",
+    "Kurt: Same roll? Again. Kurt loves a rematch.",
+    "Kurt: Tie means nobody leaves flush yet.",
+  },
+  cancel = {
+    "Kurt: Table's closed. Come back flush.",
+    "Kurt: No gold moved. Kurt is shocked.",
+    "Kurt: Round's dead. The debt can wait.",
+  },
+  practice = {
+    "Kurt: Practice counts. Paying still doesn't.",
+    "Kurt: Solo roll. Kurt calls that a warm-up.",
+    "Kurt: Nice roll. Kurt still isn't paying.",
+  },
 }
+
+local lastFlavor = {}
+
+function Announcer.ResetFlavorMemory()
+  lastFlavor = {}
+end
+
+function Announcer.PickFlavor(key, randomFn)
+  local pool = Announcer.FLAVOR[key]
+  if type(pool) ~= "table" or #pool == 0 then
+    return nil
+  end
+  if #pool == 1 then
+    lastFlavor[key] = pool[1]
+    return pool[1]
+  end
+
+  local choices = {}
+  for i = 1, #pool do
+    if pool[i] ~= lastFlavor[key] then
+      choices[#choices + 1] = pool[i]
+    end
+  end
+  if #choices == 0 then
+    choices = pool
+  end
+
+  randomFn = randomFn or math.random
+  local index = randomFn(#choices)
+  if type(index) ~= "number" or index < 1 or index > #choices then
+    index = 1
+  end
+  local pick = choices[index]
+  lastFlavor[key] = pick
+  return pick
+end
 
 local function flavorEnabled()
   local settings = Database and Database.Settings and Database.Settings()
@@ -30,11 +101,26 @@ local function flavorEnabled()
   return settings.flavor ~= false
 end
 
-local function withFlavor(message, key)
-  if flavorEnabled() and FLAVOR[key] then
-    return message .. " " .. FLAVOR[key]
+local function withFlavor(message, key, flavorOn)
+  if flavorOn == nil then
+    flavorOn = flavorEnabled()
   end
-  return message
+  if not flavorOn then
+    return message
+  end
+  local line = Announcer.PickFlavor(key)
+  if not line then
+    return message
+  end
+  local combined = message .. " " .. line
+  if #combined > Announcer.CHAT_LIMIT then
+    return message
+  end
+  return combined
+end
+
+function Announcer.ApplyFlavor(message, key, flavorOn)
+  return withFlavor(message, key, flavorOn)
 end
 
 local function channelOrSay(channel)
@@ -55,10 +141,7 @@ function Announcer.BuildOpenMessage(wager, flavorOn)
     "[KSOM] Kurt Still Owes Me is open for %sg — type 1 to enter or -1 to opt out.",
     gold
   )
-  if flavorOn ~= false then
-    message = message .. " " .. FLAVOR.open
-  end
-  return message
+  return withFlavor(message, "open", flavorOn ~= false)
 end
 
 function Announcer.BuildOpenMessages(wager, flavorOn, plugOn)
@@ -142,7 +225,7 @@ function Announcer.Result(engine)
       result.player or "The lone entrant",
       Engine.FormatGold(result.high or 0)
     )
-    Announcer.Send(engine.channel, message)
+    Announcer.Send(engine.channel, withFlavor(message, "practice"))
     return
   end
 
