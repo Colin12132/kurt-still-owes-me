@@ -91,13 +91,8 @@ function UI.GetFrame()
 end
 
 local function footerText(snapshot, entrants)
-  if snapshot.state == "COMPLETE" and snapshot.result then
-    if snapshot.result.practice then
-      return "Solo practice round. No debt recorded."
-    end
-    if snapshot.result.push then
-      return "Push — nobody owes gold."
-    end
+  local text = Layout.FooterText(snapshot, #entrants)
+  if snapshot.state == "COMPLETE" and snapshot.result and not snapshot.result.practice and not snapshot.result.forFun and not snapshot.result.push then
     return string.format(
       "%s owes %s %sg",
       snapshot.result.loser or "?",
@@ -105,16 +100,7 @@ local function footerText(snapshot, entrants)
       Engine.FormatGold(snapshot.result.payout or 0)
     )
   end
-  if snapshot.state == "TIEBREAKER" then
-    return "Tie-breaker in progress. Only tied players roll."
-  end
-  if snapshot.state == "ROLLING" then
-    return #(snapshot.pending or {}) .. " player(s) still need to roll."
-  end
-  if snapshot.state == "ACCEPTING_ENTRIES" then
-    return #entrants .. " entered. Type 1 in " .. (snapshot.channel or "chat") .. " to join."
-  end
-  return "Kurt is ready to deal."
+  return text
 end
 
 local function refreshEntrants(entrants)
@@ -141,6 +127,9 @@ function UI.Refresh()
 
   local snapshot = ns.engine:GetSnapshot()
   local settings = Database.Settings()
+  local roundLocked = Layout.RoundOptionLocked(snapshot.state)
+  local forFun = roundLocked and snapshot.forFun or (settings.forFun == true)
+  local defaultAmount = forFun and (settings.funRollRange or Engine.DEFAULT_FUN_RANGE) or (settings.defaultWager or Engine.DEFAULT_WAGER)
 
   local wagerLocked = Layout.WagerBoxLocked(snapshot.state)
   local nextWagerText = Layout.NextWagerBoxText({
@@ -148,13 +137,30 @@ function UI.Refresh()
     hasFocus = frame.wagerBox.HasFocus and frame.wagerBox:HasFocus(),
     currentText = frame.wagerBox:GetText(),
     roundWager = snapshot.wager,
-    defaultWager = settings.defaultWager or Engine.DEFAULT_WAGER,
+    defaultWager = defaultAmount,
     syncedDefault = frame.wagerBox.syncedDefault,
   })
   if frame.wagerBox:GetText() ~= nextWagerText then
     frame.wagerBox:SetText(nextWagerText)
   end
-  frame.wagerBox.syncedDefault = settings.defaultWager or Engine.DEFAULT_WAGER
+  frame.wagerBox.syncedDefault = defaultAmount
+  if frame.wagerLabel then
+    frame.wagerLabel:SetText(Layout.AmountBoxLabel(forFun))
+  end
+  if frame.goldSuffix then
+    frame.goldSuffix:SetText(Layout.AmountBoxSuffix(forFun))
+  end
+  if frame.forFunCheck then
+    frame.forFunCheck:SetChecked(forFun)
+    if roundLocked then
+      frame.forFunCheck:Disable()
+    else
+      frame.forFunCheck:Enable()
+    end
+  end
+  if frame.forFunLock then
+    frame.forFunLock:SetShown(roundLocked)
+  end
   frame.stateText:SetText(STATE_LABELS[snapshot.state] or snapshot.state)
 
   local selected = snapshot.channel or settings.lastChannel or "RAID"
@@ -380,6 +386,68 @@ function UI.Create()
   goldSuffix:SetPoint("LEFT", wagerBox, "RIGHT", 4, 0)
   goldSuffix:SetText("gold")
   frame.goldSuffix = goldSuffix
+  frame.wagerLabel = wagerLabel
+
+  local forFunCheck = CreateFrame("CheckButton", nil, frame, "UICheckButtonTemplate")
+  forFunCheck:SetPoint("LEFT", goldSuffix, "RIGHT", 10, 0)
+  forFunCheck:SetScript("OnClick", function(self)
+    if ns.engine and Layout.RoundOptionLocked(ns.engine:GetState()) then
+      UI.Refresh()
+      return
+    end
+    local settings = Database.Settings()
+    settings.forFun = self:GetChecked() and true or false
+    if settings.forFun then
+      frame.wagerBox:SetText(tostring(settings.funRollRange or Engine.DEFAULT_FUN_RANGE))
+      frame.wagerBox.syncedDefault = settings.funRollRange or Engine.DEFAULT_FUN_RANGE
+    else
+      frame.wagerBox:SetText(tostring(settings.defaultWager or Engine.DEFAULT_WAGER))
+      frame.wagerBox.syncedDefault = settings.defaultWager or Engine.DEFAULT_WAGER
+    end
+    UI.Refresh()
+  end)
+  forFunCheck:SetScript("OnEnter", function(self)
+    if GameTooltip then
+      GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+      if ns.engine and Layout.RoundOptionLocked(ns.engine:GetState()) then
+        GameTooltip:SetText("Locked while a round is open")
+      else
+        GameTooltip:SetText("For Fun rounds use no gold. Default roll range is 100.")
+      end
+      GameTooltip:Show()
+    end
+  end)
+  forFunCheck:SetScript("OnLeave", function()
+    if GameTooltip then
+      GameTooltip:Hide()
+    end
+  end)
+  frame.forFunCheck = forFunCheck
+
+  local forFunLabel = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+  forFunLabel:SetPoint("LEFT", forFunCheck, "RIGHT", 2, 0)
+  forFunLabel:SetText("For Fun (no gold)")
+  frame.forFunLabel = forFunLabel
+
+  local forFunLock = CreateFrame("Frame", nil, frame)
+  forFunLock:SetPoint("TOPLEFT", forFunCheck, "TOPLEFT", 0, 0)
+  forFunLock:SetPoint("BOTTOMRIGHT", forFunLabel, "BOTTOMRIGHT", 0, 0)
+  forFunLock:SetFrameLevel(forFunCheck:GetFrameLevel() + 2)
+  forFunLock:EnableMouse(true)
+  forFunLock:SetScript("OnEnter", function(self)
+    if GameTooltip then
+      GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+      GameTooltip:SetText("Locked while a round is open")
+      GameTooltip:Show()
+    end
+  end)
+  forFunLock:SetScript("OnLeave", function()
+    if GameTooltip then
+      GameTooltip:Hide()
+    end
+  end)
+  forFunLock:Hide()
+  frame.forFunLock = forFunLock
 
   frame.channelButtons = {}
   local previous
@@ -421,7 +489,8 @@ function UI.Create()
   local openButton = makeButton(frame, "Open Entries", 120)
   openButton:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 16, 42)
   openButton:SetScript("OnClick", function()
-    ns.Controller.OpenEntries(frame.wagerBox:GetText(), Database.Settings().lastChannel)
+    local settings = Database.Settings()
+    ns.Controller.OpenEntries(frame.wagerBox:GetText(), settings.lastChannel, settings.forFun == true)
   end)
   frame.openButton = openButton
 

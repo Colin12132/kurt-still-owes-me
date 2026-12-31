@@ -67,26 +67,40 @@ local function announcePhase()
   refresh()
 end
 
-function Controller.OpenEntries(wagerText, channel)
+function Controller.OpenEntries(wagerText, channel, forFun)
   if not actionReady("open") then
     return false
   end
 
   local settings = Database.Settings()
+  if forFun == nil then
+    forFun = settings.forFun == true
+  else
+    forFun = forFun and true or false
+  end
   local wager = wagerText
   if wager == nil or tostring(wager) == "" then
-    wager = settings.defaultWager
+    if forFun then
+      wager = settings.funRollRange or Engine.DEFAULT_FUN_RANGE
+    else
+      wager = settings.defaultWager
+    end
   end
   channel = channel or settings.lastChannel or "RAID"
 
-  local ok, err = ns.engine:OpenEntries(wager, channel)
+  local ok, err = ns.engine:OpenEntries(wager, channel, forFun)
   if not ok then
     Compat.Print(err)
     refresh()
     return false
   end
 
-  settings.defaultWager = ns.engine.wager
+  settings.forFun = forFun
+  if forFun then
+    settings.funRollRange = ns.engine.wager
+  else
+    settings.defaultWager = ns.engine.wager
+  end
   settings.lastChannel = ns.engine.channel
   ns.payoutApplied = false
   Announcer.Open(ns.engine)
@@ -152,13 +166,14 @@ function Controller.Cancel()
   end
 
   local channel = ns.engine.channel
+  local forFun = ns.engine.forFun
   local ok, err = ns.engine:Cancel()
   if not ok then
     Compat.Print(err)
     return false
   end
   ns.payoutApplied = false
-  Announcer.Cancel(channel)
+  Announcer.Cancel(channel, forFun)
   beginActionCooldown("cancel")
   return true
 end
@@ -235,7 +250,15 @@ local function handleSlash(msg)
   end
   if command == "start" then
     UI.Show()
-    Controller.OpenEntries(rest, Database.Settings().lastChannel)
+    local forFun = nil
+    local amount = rest
+    if rest == "fun" or rest:match("^fun%s") then
+      forFun = true
+      amount = rest:match("^fun%s*(.-)$") or ""
+    elseif rest ~= "" then
+      forFun = false
+    end
+    Controller.OpenEntries(amount, Database.Settings().lastChannel, forFun)
     return
   end
   if command == "roll" or command == "rolls" then

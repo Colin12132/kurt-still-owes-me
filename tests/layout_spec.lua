@@ -187,6 +187,48 @@ do
   )
 end
 
+do
+  ok("idle for fun option is unlocked", not Layout.RoundOptionLocked("IDLE"))
+  ok("complete for fun option is unlocked", not Layout.RoundOptionLocked("COMPLETE"))
+  ok("open round locks the for fun option", Layout.RoundOptionLocked("ACCEPTING_ENTRIES"))
+  ok("rolling locks the for fun option", Layout.RoundOptionLocked("ROLLING"))
+  ok("tiebreaker locks the for fun option", Layout.RoundOptionLocked("TIEBREAKER"))
+  eq("gold box label", Layout.AmountBoxLabel(false), "Wager")
+  eq("fun box label", Layout.AmountBoxLabel(true), "Roll to")
+  eq("gold box suffix", Layout.AmountBoxSuffix(false), "gold")
+  eq("fun box suffix", Layout.AmountBoxSuffix(true), "max")
+
+  eq(
+    "fun winner footer",
+    Layout.FooterText({
+      state = "COMPLETE",
+      result = { forFun = true, winner = "Alice", loser = "Bob", payout = 0 },
+    }, 2),
+    "Alice wins bragging rights."
+  )
+  eq(
+    "fun push footer",
+    Layout.FooterText({
+      state = "COMPLETE",
+      result = { forFun = true, push = true },
+    }, 2),
+    "For Fun push — bragging rights stay put."
+  )
+  eq(
+    "solo fun practice footer",
+    Layout.FooterText({
+      state = "COMPLETE",
+      result = { practice = true, forFun = true },
+    }, 1),
+    "Solo For Fun practice. No gold, no debt."
+  )
+  eq(
+    "fun entries footer",
+    Layout.FooterText({ state = "ACCEPTING_ENTRIES", forFun = true, channel = "RAID" }, 3),
+    "For Fun. 3 entered. Type 1 in RAID to join."
+  )
+end
+
 io.stdout:write(string.format("\n%d passed, %d failed\n", passed, failed))
 if failed > 0 then
   os.exit(1)

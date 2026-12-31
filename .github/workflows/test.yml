@@ -24,6 +24,8 @@ jobs:
         run: lua5.1 tests/settings_spec.lua
       - name: Run announcer tests
         run: lua5.1 tests/announcer_spec.lua
+      - name: Run database tests
+        run: lua5.1 tests/database_spec.lua
       - name: Syntax-check addon Lua
         run: |
           set -euo pipefail

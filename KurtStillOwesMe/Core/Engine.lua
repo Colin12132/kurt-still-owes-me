@@ -26,6 +26,12 @@ Engine.MIN_WAGER = 2
 -- it matches that /roll limit.
 Engine.MAX_WAGER = 1000000
 Engine.DEFAULT_WAGER = 1000000
+-- For Fun rounds have no gold wager. 100 is WoW's ordinary /roll range,
+-- so the table does not look like a 1,000,000g gold round. The dealer can
+-- still type another 2-1,000,000 range in the same box.
+Engine.MIN_FUN_RANGE = 2
+Engine.MAX_FUN_RANGE = 1000000
+Engine.DEFAULT_FUN_RANGE = 100
 Engine.MIN_ENTRANTS = 1
 Engine.DEFAULT_ROLL_FORMAT = "%s rolls %d (%d-%d)"
 
@@ -82,6 +88,26 @@ function Engine.ParseWager(text)
     return nil, "Wager must be between " .. Engine.MIN_WAGER .. " and " .. Engine.FormatGold(Engine.MAX_WAGER) .. " gold."
   end
   return wager
+end
+
+function Engine.ParseFunRange(text)
+  local raw = trim(tostring(text or ""))
+  if raw == "" then
+    return Engine.DEFAULT_FUN_RANGE
+  end
+  raw = raw:gsub(",", "")
+  raw = trim(raw)
+  local range = tonumber(raw)
+  if not range then
+    return nil, "Enter a For Fun roll range, for example 100."
+  end
+  if range ~= math.floor(range) then
+    return nil, "For Fun roll range must be a whole number."
+  end
+  if range < Engine.MIN_FUN_RANGE or range > Engine.MAX_FUN_RANGE then
+    return nil, "For Fun roll range must be between " .. Engine.MIN_FUN_RANGE .. " and " .. Engine.FormatGold(Engine.MAX_FUN_RANGE) .. "."
+  end
+  return range
 end
 
 function Engine.NormalizeChannel(channel)
@@ -234,6 +260,7 @@ function Engine:Reset()
   self.payout = 0
   self.push = false
   self.practice = false
+  self.forFun = false
   self.result = nil
 end
 
@@ -315,12 +342,18 @@ function Engine:_removeEntrant(playerName)
   return true, "left"
 end
 
-function Engine:OpenEntries(wager, channel)
+function Engine:OpenEntries(wager, channel, forFun)
   if self.state ~= Engine.STATE.IDLE and self.state ~= Engine.STATE.COMPLETE then
     return false, "Finish or cancel the current round before opening entries."
   end
 
-  local parsed, err = Engine.ParseWager(wager)
+  forFun = forFun and true or false
+  local parsed, err
+  if forFun then
+    parsed, err = Engine.ParseFunRange(wager)
+  else
+    parsed, err = Engine.ParseWager(wager)
+  end
   if not parsed then
     return false, err
   end
@@ -334,6 +367,7 @@ function Engine:OpenEntries(wager, channel)
   self.state = Engine.STATE.ACCEPTING_ENTRIES
   self.wager = parsed
   self.channel = normalized
+  self.forFun = forFun
   return true
 end
 
@@ -533,6 +567,9 @@ function Engine:_completeRound(winnerKey, loserKey, payout, push, practice)
   self.state = Engine.STATE.COMPLETE
   self.push = push and true or false
   self.practice = practice and true or false
+  if self.forFun or self.practice or self.push then
+    payout = 0
+  end
   self.payout = payout or 0
   self.winner = winnerKey and self.entrants[winnerKey] and self.entrants[winnerKey].name or nil
   self.loser = loserKey and self.entrants[loserKey] and self.entrants[loserKey].name or nil
@@ -544,6 +581,7 @@ function Engine:_completeRound(winnerKey, loserKey, payout, push, practice)
     payout = self.payout,
     push = self.push,
     practice = self.practice,
+    forFun = self.forFun and true or false,
     player = self.practice and (self.entrants[self.entrantOrder[1]] and self.entrants[self.entrantOrder[1]].name) or nil,
     high = self.highValue,
     low = self.lowValue,
@@ -723,6 +761,7 @@ function Engine:GetSnapshot()
   return {
     state = self.state,
     wager = self.wager,
+    forFun = self.forFun and true or false,
     channel = self.channel,
     entrants = rows,
     pending = self:GetPendingRollers(),
@@ -793,6 +832,59 @@ function Engine.ApplyPayout(ledger, winner, loser, payout)
   ledger[winner] = (tonumber(ledger[winner]) or 0) + payout
   ledger[loser] = (tonumber(ledger[loser]) or 0) - payout
   return ledger
+end
+
+local function funRecord(ledger, name)
+  local row = ledger[name]
+  if type(row) ~= "table" then
+    row = { wins = 0, losses = 0 }
+    ledger[name] = row
+  end
+  row.wins = tonumber(row.wins) or 0
+  row.losses = tonumber(row.losses) or 0
+  return row
+end
+
+function Engine.ApplyFunResult(ledger, winner, loser)
+  ledger = ledger or {}
+  if not winner or not loser or winner == loser then
+    return ledger
+  end
+  local winRow = funRecord(ledger, winner)
+  local loseRow = funRecord(ledger, loser)
+  winRow.wins = winRow.wins + 1
+  loseRow.losses = loseRow.losses + 1
+  return ledger
+end
+
+function Engine.RankFunLedger(ledger, limit)
+  ledger = ledger or {}
+  limit = limit or 5
+  local rows = {}
+  for name, record in pairs(ledger) do
+    if type(record) == "table" then
+      local wins = tonumber(record.wins) or 0
+      local losses = tonumber(record.losses) or 0
+      if wins > 0 or losses > 0 then
+        rows[#rows + 1] = { name = name, wins = wins, losses = losses }
+      end
+    end
+  end
+  table.sort(rows, function(a, b)
+    if a.wins == b.wins then
+      if a.losses == b.losses then
+        return string.lower(a.name) < string.lower(b.name)
+      end
+      return a.losses < b.losses
+    end
+    return a.wins > b.wins
+  end)
+
+  local top = {}
+  for i = 1, math.min(limit, #rows) do
+    top[i] = rows[i]
+  end
+  return top
 end
 
 -- Exported for tests that want a stable entrant listing.

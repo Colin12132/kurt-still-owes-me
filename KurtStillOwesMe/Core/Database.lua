@@ -1,8 +1,8 @@
 local addonName, ns = ...
 ns = ns or {}
 
-local Engine = ns.Engine
-local Settings = ns.Settings
+local Engine = ns.Engine or _G.KSOM_Engine
+local Settings = ns.Settings or _G.KSOM_Settings
 local Database = {}
 ns.Database = Database
 
@@ -41,8 +41,17 @@ function Database.Init()
   end
 
   db.allTime = ensureTable(db.allTime)
+  db.funAllTime = ensureTable(db.funAllTime)
+  if db.settings.forFun == nil then
+    db.settings.forFun = false
+  else
+    db.settings.forFun = db.settings.forFun and true or false
+  end
+  local funRange = Engine and Engine.ParseFunRange and Engine.ParseFunRange(db.settings.funRollRange)
+  db.settings.funRollRange = funRange or (Engine and Engine.DEFAULT_FUN_RANGE) or 100
   -- Session gold is kept in memory for this login / reload cycle.
   ns.session = ns.session or {}
+  ns.funSession = ns.funSession or {}
 
   ns.db = db
   return db
@@ -97,6 +106,13 @@ function Database.ApplyResult(result)
     return
   end
   local db = Database.Get()
+  if result.forFun then
+    ns.funSession = ns.funSession or {}
+    db.funAllTime = ensureTable(db.funAllTime)
+    Engine.ApplyFunResult(ns.funSession, result.winner, result.loser)
+    Engine.ApplyFunResult(db.funAllTime, result.winner, result.loser)
+    return
+  end
   ns.session = ns.session or {}
   Engine.ApplyPayout(ns.session, result.winner, result.loser, result.payout)
   Engine.ApplyPayout(db.allTime, result.winner, result.loser, result.payout)
@@ -105,20 +121,23 @@ end
 function Database.ResetStats()
   local db = Database.Get()
   ns.session = {}
+  ns.funSession = {}
   db.allTime = {}
+  db.funAllTime = {}
 end
 
 function Database.FormatStatsLines(scope)
   local db = Database.Get()
   local ledger = (scope == "session") and (ns.session or {}) or db.allTime
+  local funLedger = (scope == "session") and (ns.funSession or {}) or (db.funAllTime or {})
   local winners, losers = Engine.RankLedger(ledger, 5)
+  local funRows = Engine.RankFunLedger(funLedger, 5)
   local lines = {}
   local title = (scope == "session") and "Session ledger" or "All-time ledger"
   lines[#lines + 1] = title .. ":"
 
   if #winners == 0 and #losers == 0 then
     lines[#lines + 1] = "No gold has changed hands yet."
-    return lines
   end
 
   if #winners > 0 then
@@ -145,7 +164,26 @@ function Database.FormatStatsLines(scope)
     end
   end
 
+  if #funRows > 0 then
+    lines[#lines + 1] = "For Fun bragging rights:"
+    for i = 1, #funRows do
+      lines[#lines + 1] = string.format(
+        "  %d. %s  %d wins, %d losses",
+        i,
+        funRows[i].name,
+        funRows[i].wins,
+        funRows[i].losses
+      )
+    end
+  end
+
   return lines
+end
+
+if type(ns) == "table" then
+  ns.Database = Database
+else
+  _G.KSOM_Database = Database
 end
 
 return Database

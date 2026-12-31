@@ -398,6 +398,119 @@ do
   eq("remind second pending", pending[2], "Cara")
 end
 
+-- For Fun rounds -------------------------------------------------------------
+
+do
+  eq("default fun range is 100", Engine.DEFAULT_FUN_RANGE, 100)
+  eq("empty fun range uses 100", Engine.ParseFunRange(""), 100)
+  eq("nil fun range uses 100", Engine.ParseFunRange(nil), 100)
+  eq("typed fun range is kept", Engine.ParseFunRange("250"), 250)
+  local tooHigh, tooHighErr = Engine.ParseFunRange("1000001")
+  ok("fun range above the roll maximum is rejected", tooHigh == nil)
+  ok("fun range error mentions the cap", type(tooHighErr) == "string" and tooHighErr:find("1,000,000", 1, true) ~= nil)
+end
+
+do
+  local engine = newEngine()
+  local opened = engine:OpenEntries(nil, "RAID", true)
+  ok("for fun can open with the default range", opened == true)
+  eq("for fun default roll range", engine.wager, 100)
+  ok("for fun flag is set", engine.forFun == true)
+  local snapshot = engine:GetSnapshot()
+  ok("snapshot reports for fun", snapshot.forFun == true)
+
+  local blocked, blockedErr = engine:OpenEntries(10000, "RAID", false)
+  ok("cannot reopen while a fun round is open", blocked == false)
+  ok("open-round error is a string", type(blockedErr) == "string")
+  ok("open fun round stays for fun", engine.forFun == true)
+  eq("open fun round keeps its range", engine.wager, 100)
+end
+
+do
+  local engine = newEngine()
+  assert(engine:OpenEntries(100, "SAY", true))
+  engine:HandleChat("Alice", "1")
+  engine:HandleChat("Bob", "1")
+  assert(engine:StartRolls())
+  eq("fun roll uses the fun range", engine:HandleRollMessage(rollMsg("Alice", 87, 1, 100)), "recorded")
+  eq("gold-range roll is rejected in a fun 100 round", engine:HandleRollMessage(rollMsg("Bob", 40, 1, 10000)), "wrong_range")
+  eq("bob fun roll is recorded", engine:HandleRollMessage(rollMsg("Bob", 12, 1, 100)), "recorded")
+  eq("fun round completes", engine:GetState(), "COMPLETE")
+  eq("fun winner", engine.winner, "Alice")
+  eq("fun loser", engine.loser, "Bob")
+  eq("fun payout is zero", engine.payout, 0)
+  ok("fun result is marked for fun", engine.result and engine.result.forFun == true)
+  ok("fun result is not practice", engine.result.practice == false)
+  eq("fun result still records the high roll", engine.result.high, 87)
+  eq("fun result still records the low roll", engine.result.low, 12)
+
+  local gold = {}
+  Engine.ApplyPayout(gold, engine.winner, engine.loser, engine.payout)
+  eq("fun payout does not change gold", gold.Alice, nil)
+
+  local fun = {}
+  Engine.ApplyFunResult(fun, engine.winner, engine.loser)
+  eq("fun winner gets a win", fun.Alice.wins, 1)
+  eq("fun loser gets a loss", fun.Bob.losses, 1)
+end
+
+do
+  local engine = newEngine()
+  assert(engine:OpenEntries(100, "RAID", true))
+  enter(engine, { "Alice", "Bob", "Cara" })
+  assert(engine:StartRolls())
+  engine:HandleRollMessage(rollMsg("Alice", 90, 1, 100))
+  engine:HandleRollMessage(rollMsg("Bob", 90, 1, 100))
+  engine:HandleRollMessage(rollMsg("Cara", 10, 1, 100))
+  eq("fun high tie starts a tiebreaker", engine:GetState(), "TIEBREAKER")
+  engine:HandleRollMessage(rollMsg("Alice", 40, 1, 100))
+  engine:HandleRollMessage(rollMsg("Bob", 70, 1, 100))
+  eq("fun tiebreaker completes", engine:GetState(), "COMPLETE")
+  eq("fun tiebreaker winner", engine.winner, "Bob")
+  eq("fun tiebreaker loser", engine.loser, "Cara")
+  eq("fun tiebreaker payout stays zero", engine.payout, 0)
+  ok("fun tiebreaker result stays for fun", engine.result.forFun == true)
+end
+
+do
+  local engine = newEngine()
+  assert(engine:OpenEntries(100, "SAY", true))
+  engine:HandleChat("Alice", "1")
+  assert(engine:StartRolls())
+  eq("solo fun roll is recorded", engine:HandleRollMessage(rollMsg("Alice", 42, 1, 100)), "recorded")
+  eq("solo fun round completes", engine:GetState(), "COMPLETE")
+  ok("solo fun round is practice", engine.result.practice == true)
+  ok("solo fun round is for fun", engine.result.forFun == true)
+  eq("solo fun payout is zero", engine.payout, 0)
+  eq("solo fun has no winner", engine.winner, nil)
+end
+
+do
+  local engine = newEngine()
+  assert(engine:OpenEntries(100, "GUILD", true))
+  engine:HandleChat("Alice", "1")
+  engine:HandleChat("Bob", "1")
+  assert(engine:StartRolls())
+  engine:HandleRollMessage(rollMsg("Alice", 50, 1, 100))
+  engine:HandleRollMessage(rollMsg("Bob", 50, 1, 100))
+  ok("fun identical rolls are a push", engine.push == true)
+  eq("fun push payout is zero", engine.payout, 0)
+  ok("fun push stays for fun", engine.result.forFun == true)
+end
+
+do
+  local fun = {}
+  Engine.ApplyFunResult(fun, "Alice", "Bob")
+  Engine.ApplyFunResult(fun, "Alice", "Cara")
+  Engine.ApplyFunResult(fun, "Cara", "Bob")
+  local ranked = Engine.RankFunLedger(fun, 5)
+  eq("fun ranking leader", ranked[1].name, "Alice")
+  eq("fun ranking leader wins", ranked[1].wins, 2)
+  eq("fun ranking second", ranked[2].name, "Cara")
+  Engine.ApplyFunResult(fun, nil, "Bob")
+  eq("incomplete fun result does not add a win", fun.Alice.wins, 2)
+end
+
 io.stdout:write(string.format("\n%d passed, %d failed\n", passed, failed))
 if failed > 0 then
   os.exit(1)

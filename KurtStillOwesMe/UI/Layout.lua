@@ -127,6 +127,66 @@ function Layout.WagerBoxLocked(state)
   return state ~= "IDLE" and state ~= "COMPLETE" and state ~= nil
 end
 
+function Layout.RoundOptionLocked(state)
+  return Layout.WagerBoxLocked(state)
+end
+
+function Layout.AmountBoxLabel(forFun)
+  if forFun then
+    return "Roll to"
+  end
+  return "Wager"
+end
+
+function Layout.AmountBoxSuffix(forFun)
+  if forFun then
+    return "max"
+  end
+  return "gold"
+end
+
+function Layout.FooterText(snapshot, entrantCount)
+  snapshot = snapshot or {}
+  local result = snapshot.result
+  if snapshot.state == "COMPLETE" and result then
+    if result.practice then
+      if result.forFun then
+        return "Solo For Fun practice. No gold, no debt."
+      end
+      return "Solo practice round. No debt recorded."
+    end
+    if result.forFun then
+      if result.push then
+        return "For Fun push — bragging rights stay put."
+      end
+      return (result.winner or "?") .. " wins bragging rights."
+    end
+    if result.push then
+      return "Push — nobody owes gold."
+    end
+    return string.format(
+      "%s owes %s %sg",
+      result.loser or "?",
+      result.winner or "?",
+      tostring(result.payout or 0)
+    )
+  end
+  if snapshot.state == "TIEBREAKER" then
+    return "Tie-breaker in progress. Only tied players roll."
+  end
+  if snapshot.state == "ROLLING" then
+    return #(snapshot.pending or {}) .. " player(s) still need to roll."
+  end
+  if snapshot.state == "ACCEPTING_ENTRIES" then
+    local prefix = snapshot.forFun and "For Fun. " or ""
+    return prefix .. (tonumber(entrantCount) or 0) .. " entered. Type 1 in " .. (snapshot.channel or "chat") .. " to join."
+  end
+  if snapshot.forFun then
+    return "Kurt is ready to deal a For Fun round."
+  end
+  return "Kurt is ready to deal."
+end
+
 function Layout.NextWagerBoxText(opts)
   opts = opts or {}
   local defaultText = tostring(opts.defaultWager or 1000000)
