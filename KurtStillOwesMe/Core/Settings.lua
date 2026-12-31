@@ -198,7 +198,7 @@ Settings.SCHEMA = {
     kind = "boolean",
     default = true,
     label = "Show minimap button",
-    tooltip = "Show the Kurt Owes Me Gold button on the minimap.",
+    tooltip = "Show the gold coin button on the minimap. This applies to dealers and gamblers.",
   },
   {
     key = "role",

@@ -244,6 +244,11 @@ function WinnerPopup.Create()
   if frame.TitleText then
     frame.TitleText:SetText("Winner")
   end
+  frame:HookScript("OnHide", function()
+    if ns.SimulateUI and ns.SimulateUI.EndSimulation then
+      ns.SimulateUI.EndSimulation("quiet")
+    end
+  end)
   frame.simBadge = frame:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
   frame.simBadge:SetPoint("TOP", frame, "TOP", 0, -6)
   frame.simBadge:SetText("SIMULATION")

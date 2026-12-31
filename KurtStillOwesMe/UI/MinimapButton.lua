@@ -104,11 +104,28 @@ local function updateCompartmentIcon(resolved)
   end
 end
 
-local function minimapRadius()
-  if Minimap and Minimap.GetWidth then
-    return (Minimap:GetWidth() / 2) + 5
+local function uiScale()
+  if ns.Sizing and ns.Sizing.UIScale then
+    return ns.Sizing.UIScale()
   end
-  return MinimapMath.DEFAULT_RADIUS
+  return 1
+end
+
+local function minimapRadius()
+  local radius = MinimapMath.DEFAULT_RADIUS
+  if Minimap and Minimap.GetWidth then
+    radius = (Minimap:GetWidth() / 2) + 5
+  end
+  if MinimapMath.ScaledRadius then
+    return MinimapMath.ScaledRadius(radius, uiScale())
+  end
+  return radius
+end
+
+local function applyButtonScale(button)
+  if button and button.SetScale then
+    button:SetScale(uiScale())
+  end
 end
 
 local function updateFallbackPosition()
@@ -119,6 +136,7 @@ local function updateFallbackPosition()
   local x, y = MinimapMath.ButtonOffset(db.minimapPos, minimapRadius())
   fallbackButton:ClearAllPoints()
   fallbackButton:SetPoint("CENTER", Minimap, "CENTER", x, y)
+  applyButtonScale(fallbackButton)
 end
 
 local function saveFallbackDrag()
@@ -202,6 +220,7 @@ function MinimapButton.UpdateIcon()
   local ldbButton = iconLib and iconLib.GetMinimapButton and iconLib:GetMinimapButton(BUTTON_NAME)
   if ldbButton and ldbButton.icon then
     applyTexture(ldbButton.icon, resolved)
+    applyButtonScale(ldbButton)
   end
   if fallbackButton and fallbackButton.icon then
     applyTexture(fallbackButton.icon, resolved)
@@ -219,6 +238,13 @@ function MinimapButton.ApplyVisibility()
       iconLib:Show(BUTTON_NAME)
     end
     iconLib:Refresh(BUTTON_NAME, db)
+    local ldbButton = iconLib.GetMinimapButton and iconLib:GetMinimapButton(BUTTON_NAME)
+    applyButtonScale(ldbButton)
+    if ldbButton and not db.hide and Minimap then
+      local x, y = MinimapMath.ButtonOffset(db.minimapPos, minimapRadius())
+      ldbButton:ClearAllPoints()
+      ldbButton:SetPoint("CENTER", Minimap, "CENTER", x, y)
+    end
   elseif fallbackButton then
     fallbackButton:SetShown(not db.hide)
     if not db.hide then
@@ -258,7 +284,7 @@ end
 
 function MinimapButton.Toggle()
   local settings = Database.Settings()
-  settings.showMinimapButton = not (settings.showMinimapButton ~= false)
+  settings.showMinimapButton = settings.showMinimapButton == false
   MinimapButton.Create()
   MinimapButton.ApplyVisibility()
   if ns.SettingsPanel and ns.SettingsPanel.SyncSetting then

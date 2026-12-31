@@ -1159,6 +1159,9 @@ eventFrame:SetScript("OnEvent", function(_, event, ...)
     end
     ensureThrottle()
     Controller.StopEntryTimer()
+    if ns.SimulateUI and ns.SimulateUI.EndSimulation then
+      ns.SimulateUI.EndSimulation("quiet")
+    end
     if SettingsPanel and SettingsPanel.Register then
       SettingsPanel.Register()
     end

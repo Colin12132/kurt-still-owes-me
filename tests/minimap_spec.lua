@@ -75,6 +75,21 @@ do
   settings.minimap.minimapPos = 400
   Minimap.EnsureDb(settings)
   eq("dragged positions wrap into 0-360", settings.minimap.minimapPos, 40)
+  ok("button shows by default", Minimap.Shown({}))
+  ok("explicit hide stays hidden", not Minimap.Shown({ showMinimapButton = false }))
+  local account = { showMinimapButton = false, minimapAngle = 80 }
+  local charDb = { showMinimapButton = false }
+  ok("one-time migration shows a hidden button", Minimap.MigrateShow(account, charDb))
+  ok("migration turns the account flag on", account.showMinimapButton == true)
+  ok("migration turns the character flag on", charDb.showMinimapButton == true)
+  ok("migration keeps the saved angle", Minimap.EnsureDb(account).minimapPos == 80)
+  charDb.showMinimapButton = false
+  account.showMinimapButton = false
+  ok("later deliberate hide is not migrated again", not Minimap.MigrateShow(account, charDb))
+  ok("deliberate hide stays hidden after migration", account.showMinimapButton == false and charDb.showMinimapButton == false)
+  local scaled = Minimap.ScaledRadius(80, 2)
+  ok("larger UI scale keeps the button on the minimap edge", scaled < 80 and scaled >= 40)
+  eq("normal UI scale keeps the default radius", Minimap.ScaledRadius(80, 1), 80)
 end
 
 io.stdout:write(string.format("\n%d passed, %d failed\n", passed, failed))

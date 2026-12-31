@@ -142,6 +142,9 @@ function Database.Init()
     CharStore.Prefill(KurtStillOwesMeCharDB, db.settings)
     db.char = KurtStillOwesMeCharDB
   end
+  if MinimapMath and MinimapMath.MigrateShow then
+    MinimapMath.MigrateShow(db.settings, db.char)
+  end
   -- Session gold is kept in memory for this login / reload cycle.
   ns.session = ns.session or {}
   ns.funSession = ns.funSession or {}
