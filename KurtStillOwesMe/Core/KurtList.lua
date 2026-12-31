@@ -58,6 +58,37 @@ function KurtList.Split(fullName)
 end
 
 -- Returns display name "Name-Realm", match key, and a future-proof record stub.
+function KurtList.CombineNameRealm(nameText, realmText, dealerRealm)
+  local name, embeddedRealm = KurtList.Split(nameText)
+  name = trim(name)
+  local realm = trim(realmText or "")
+  if realm == "" then
+    realm = embeddedRealm or dealerRealm
+  end
+  if name == "" then
+    return nil, "Enter a character name."
+  end
+  if realm and trim(realm) ~= "" then
+    return name .. "-" .. realm
+  end
+  return name
+end
+
+function KurtList.PrepareAdd(list, nameText, realmText, dealerRealm)
+  local combined, combineErr = KurtList.CombineNameRealm(nameText, realmText, dealerRealm)
+  if not combined then
+    return nil, combineErr, "empty"
+  end
+  local display, keyOrErr = KurtList.Normalize(combined, dealerRealm)
+  if not display then
+    return nil, keyOrErr, "invalid"
+  end
+  if list and list[keyOrErr] then
+    return display, "That name is already on the Kurt List. Update the reason instead.", "exists", keyOrErr
+  end
+  return display, keyOrErr, nil
+end
+
 function KurtList.Normalize(fullName, dealerRealm)
   local name, realm = KurtList.Split(fullName)
   name = titleCase(name)

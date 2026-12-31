@@ -169,39 +169,162 @@ function KurtListTab.Create(frame)
   hint:SetText("Character-name bans apply to everyone. Battle.net account bans only work for friends on your Battle.net friends list. Right-click a row to edit the private reason or remove it.")
   hint:SetPoint("RIGHT", panel, "RIGHT", 0, 0)
   hint:SetJustifyH("LEFT")
+  hint:SetWordWrap(true)
+  hint:SetHeight(28)
+  panel.hint = hint
+
+  local function makeLabel(text, anchor)
+    local label = panel:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    label:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", 0, -8)
+    label:SetText(text)
+    return label
+  end
+
+  local nameLabel = makeLabel("Name", hint)
+  panel.nameLabel = nameLabel
+  local realmLabel = panel:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+  realmLabel:SetText("Realm")
+  panel.realmLabel = realmLabel
+  local reasonLabel = panel:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+  reasonLabel:SetText("Reason")
+  panel.reasonLabel = reasonLabel
 
   local nameBox = CreateFrame("EditBox", nil, panel, "InputBoxTemplate")
-  nameBox:SetSize(140, 20)
-  nameBox:SetPoint("TOPLEFT", hint, "BOTTOMLEFT", 4, -10)
+  nameBox:SetHeight(20)
+  nameBox:SetPoint("TOPLEFT", nameLabel, "BOTTOMLEFT", 4, -4)
   nameBox:SetAutoFocus(false)
+  nameBox:SetMaxLetters(24)
   panel.nameBox = nameBox
 
+  local realmBox = CreateFrame("EditBox", nil, panel, "InputBoxTemplate")
+  realmBox:SetHeight(20)
+  realmBox:SetAutoFocus(false)
+  realmBox:SetMaxLetters(32)
+  panel.realmBox = realmBox
+
   local reasonBox = CreateFrame("EditBox", nil, panel, "InputBoxTemplate")
-  reasonBox:SetSize(140, 20)
-  reasonBox:SetPoint("LEFT", nameBox, "RIGHT", 8, 0)
+  reasonBox:SetHeight(20)
   reasonBox:SetAutoFocus(false)
+  reasonBox:SetMaxLetters(KurtList.REASON_MAX)
   reasonBox:SetText(KurtList.DEFAULT_REASON)
   panel.reasonBox = reasonBox
 
+  local errorText = panel:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+  errorText:SetPoint("TOPLEFT", nameBox, "BOTTOMLEFT", -4, -6)
+  errorText:SetPoint("RIGHT", panel, "RIGHT", 0, 0)
+  errorText:SetJustifyH("LEFT")
+  errorText:SetTextColor(1, 0.35, 0.35)
+  errorText:SetText("")
+  panel.errorText = errorText
+
+  local updateReasonButton = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
+  updateReasonButton:SetSize(120, 20)
+  updateReasonButton:SetPoint("TOPLEFT", errorText, "BOTTOMLEFT", 0, -4)
+  updateReasonButton:SetText("Update reason")
+  updateReasonButton:Hide()
+  panel.updateReasonButton = updateReasonButton
+
   local addButton = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
-  addButton:SetSize(70, 22)
-  addButton:SetPoint("LEFT", reasonBox, "RIGHT", 8, 0)
-  addButton:SetText("Add")
-  addButton:SetScript("OnClick", function()
-    if ns.Controller and ns.Controller.KurtListAdd then
-      local banBnet = panel.bnetCheck and panel.bnetCheck:GetChecked() and true or false
-      ns.Controller.KurtListAdd(panel.nameBox:GetText(), panel.reasonBox:GetText(), banBnet)
-      panel.nameBox:SetText("")
-      panel.reasonBox:SetText(KurtList.DEFAULT_REASON)
-      if panel.bnetCheck then
-        panel.bnetCheck:SetChecked(false)
-      end
-    end
-  end)
+  addButton:SetSize(130, 22)
+  addButton:SetText("Add to Kurt List")
   panel.addButton = addButton
 
+  local function dealerRealm()
+    if ns.Controller and ns.Controller.DealerRealm then
+      return ns.Controller.DealerRealm()
+    end
+    return Compat.PlayerRealm and Compat.PlayerRealm() or nil
+  end
+
+  local function showError(message)
+    errorText:SetText(message or "")
+    updateReasonButton:SetShown(false)
+  end
+
+  local function afterAdd()
+    nameBox:SetText("")
+    reasonBox:SetText(KurtList.DEFAULT_REASON)
+    if panel.bnetCheck then
+      panel.bnetCheck:SetChecked(false)
+    end
+    showError("")
+    nameBox:SetFocus()
+  end
+
+  function KurtListTab.SubmitAdd(panelRef)
+    panelRef = panelRef or panel
+    local realm = dealerRealm()
+    local display, errOrKey, status, existKey = KurtList.PrepareAdd(
+      Database.KurtList(),
+      panelRef.nameBox:GetText(),
+      panelRef.realmBox:GetText(),
+      realm
+    )
+    if status == "empty" or status == "invalid" then
+      showError(errOrKey)
+      panelRef.nameBox:SetFocus()
+      return false
+    end
+    if status == "exists" then
+      showError(errOrKey)
+      panelRef.pendingUpdateName = display
+      updateReasonButton:Show()
+      if KurtListTab.LayoutAddForm then
+        KurtListTab.LayoutAddForm(panelRef)
+      end
+      return false
+    end
+    if ns.Controller and ns.Controller.KurtListAdd then
+      local banBnet = panelRef.bnetCheck and panelRef.bnetCheck:GetChecked() and true or false
+      local added = ns.Controller.KurtListAdd(display, panelRef.reasonBox:GetText(), banBnet)
+      if added then
+        afterAdd()
+        return true
+      end
+    end
+    return false
+  end
+
+  addButton:SetScript("OnClick", function()
+    KurtListTab.SubmitAdd(panel)
+  end)
+  updateReasonButton:SetScript("OnClick", function()
+    if panel.pendingUpdateName and ns.Controller and ns.Controller.KurtListSetReason then
+      ns.Controller.KurtListSetReason(panel.pendingUpdateName, reasonBox:GetText())
+      afterAdd()
+    end
+  end)
+
+  local boxes = { nameBox, realmBox, reasonBox }
+  for i = 1, #boxes do
+    local box = boxes[i]
+    box:SetScript("OnEnterPressed", function()
+      KurtListTab.SubmitAdd(panel)
+    end)
+    box:SetScript("OnTabPressed", function(self)
+      local nextIndex = i + 1
+      if IsShiftKeyDown and IsShiftKeyDown() then
+        nextIndex = i - 1
+      end
+      if nextIndex > #boxes then
+        nextIndex = 1
+      elseif nextIndex < 1 then
+        nextIndex = #boxes
+      end
+      boxes[nextIndex]:SetFocus()
+    end)
+    box:SetScript("OnEscapePressed", function(self)
+      self:ClearFocus()
+    end)
+    box:SetScript("OnTextChanged", function()
+      if errorText:GetText() ~= "" then
+        showError("")
+      end
+    end)
+  end
+
   local bnetCheck = CreateFrame("CheckButton", nil, panel, "UICheckButtonTemplate")
-  bnetCheck:SetPoint("TOPLEFT", nameBox, "BOTTOMLEFT", -4, -4)
+  bnetCheck:SetPoint("TOPLEFT", addButton, "BOTTOMLEFT", -4, -4)
   bnetCheck:SetScript("OnEnter", function(self)
     if GameTooltip then
       GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
@@ -249,6 +372,39 @@ function KurtListTab.Create(frame)
   Compat.ApplyBackdrop(listBg)
   panel.listBg = listBg
 
+  function KurtListTab.LayoutAddForm(panelRef)
+    panelRef = panelRef or panel
+    local width = panelRef:GetWidth() or 400
+    if width < 200 then
+      width = 400
+    end
+    local gap = 10
+    local nameWidth = math.max(90, math.floor(width * 0.28))
+    local realmWidth = math.max(90, math.floor(width * 0.26))
+    local reasonWidth = math.max(110, width - nameWidth - realmWidth - gap * 2 - 8)
+    panelRef.nameBox:SetWidth(nameWidth)
+    panelRef.realmBox:ClearAllPoints()
+    panelRef.realmBox:SetPoint("LEFT", panelRef.nameBox, "RIGHT", gap, 0)
+    panelRef.realmBox:SetWidth(realmWidth)
+    panelRef.reasonBox:ClearAllPoints()
+    panelRef.reasonBox:SetPoint("LEFT", panelRef.realmBox, "RIGHT", gap, 0)
+    panelRef.reasonBox:SetWidth(reasonWidth)
+    panelRef.realmLabel:ClearAllPoints()
+    panelRef.realmLabel:SetPoint("BOTTOMLEFT", panelRef.realmBox, "TOPLEFT", -4, 4)
+    panelRef.reasonLabel:ClearAllPoints()
+    panelRef.reasonLabel:SetPoint("BOTTOMLEFT", panelRef.reasonBox, "TOPLEFT", -4, 4)
+    panelRef.addButton:ClearAllPoints()
+    if panelRef.updateReasonButton:IsShown() then
+      panelRef.addButton:SetPoint("TOPLEFT", panelRef.updateReasonButton, "BOTTOMLEFT", 0, -6)
+    else
+      panelRef.addButton:SetPoint("TOPLEFT", panelRef.errorText, "BOTTOMLEFT", 0, -6)
+    end
+    local realm = dealerRealm()
+    if (panelRef.realmBox:GetText() or "") == "" and realm then
+      panelRef.realmBox:SetText(realm)
+    end
+  end
+
   local ok, err = pcall(function()
     local scrollBox = CreateFrame("Frame", nil, listBg, "WowScrollBoxList")
     scrollBox:SetPoint("TOPLEFT", listBg, "TOPLEFT", Layout.LIST_PADDING, -Layout.LIST_PADDING)
@@ -266,6 +422,7 @@ function KurtListTab.Create(frame)
     Compat.Print("Could not create the Kurt List scrollbar: " .. tostring(err))
   end
 
+  KurtListTab.LayoutAddForm(panel)
   return panel
 end
 
@@ -333,8 +490,14 @@ function KurtListTab.Refresh(frame)
   end
   local panel = frame.kurtListPanel
   local rows = KurtList.Rows(Database.KurtList())
+  if KurtListTab.LayoutAddForm then
+    KurtListTab.LayoutAddForm(panel)
+  end
   if panel.scrollBox and panel.scrollBox.SetDataProvider and CreateDataProvider then
     panel.scrollBox:SetDataProvider(CreateDataProvider(rows), ScrollBoxConstants and ScrollBoxConstants.RetainScrollPosition)
+  end
+  if panel.scrollBox and panel.scrollBox.FullUpdate then
+    panel.scrollBox:FullUpdate()
   end
 end
 
