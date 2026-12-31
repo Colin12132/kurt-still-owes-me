@@ -22,12 +22,19 @@ Layout.TAB_HEIGHT = 26
 -- Selected tabs draw a taller highlight, so the row is taller than one tab.
 Layout.TAB_SELECTED_EXTRA = 8
 Layout.TAB_ROW_HEIGHT = Layout.TAB_HEIGHT + Layout.TAB_SELECTED_EXTRA
--- Fallback only. The live tab row anchors to the bottom of the title bar.
-Layout.TITLE_BAR_HEIGHT = 22
+-- BasicFrameTemplateWithInset paints the gold title bar down to y = -21.
+-- The tab row sits 5px under that bar, not under TitleText or the close button.
+Layout.TITLE_BAR_HEIGHT = 21
 Layout.TAB_TITLE_GAP = 5
 Layout.TAB_TOP = Layout.TITLE_BAR_HEIGHT + Layout.TAB_TITLE_GAP
-Layout.TITLE_BUTTON_SIZE = 22
-Layout.TITLE_BUTTON_GAP = 4
+Layout.TITLE_BUTTON_SIZE = 17
+Layout.TITLE_BUTTON_GAP = 3
+Layout.CHANNEL_BUTTON_GAP = 6
+Layout.CHANNEL_BUTTON_MIN_WIDTH = 88
+Layout.MODE_BUTTON_WIDTH = 100
+Layout.MODE_BUTTON_GAP = 6
+Layout.BUTTON_TEXT_INSET = 24
+Layout.CONTENT_INSET = 16
 Layout.TAB_INSET = 12
 Layout.TAB_PADDING = 16
 Layout.TAB_GAP = 6
@@ -352,6 +359,75 @@ function Layout.NextWagerBoxText(opts)
     return defaultText
   end
   return current
+end
+
+function Layout.TabBarTopOffset()
+  return (Layout.TITLE_BAR_HEIGHT or 21) + (Layout.TAB_TITLE_GAP or 5)
+end
+
+-- Tab anchors are relative to the title bar, never to window height.
+function Layout.TabBarAnchor(frameHeight)
+  return {
+    point = "TOPLEFT",
+    relativePoint = "BOTTOMLEFT",
+    x = Layout.TAB_INSET,
+    y = -(Layout.TAB_TITLE_GAP or 5),
+    titleBarHeight = Layout.TITLE_BAR_HEIGHT or 21,
+    usesWindowHeight = false,
+    frameHeight = nil,
+  }
+end
+
+function Layout.SameTabAnchor(beforeHeight, afterHeight)
+  local before = Layout.TabBarAnchor(beforeHeight)
+  local after = Layout.TabBarAnchor(afterHeight)
+  return before.point == after.point
+    and before.relativePoint == after.relativePoint
+    and before.x == after.x
+    and before.y == after.y
+    and before.titleBarHeight == after.titleBarHeight
+    and before.usesWindowHeight == false
+    and after.usesWindowHeight == false
+end
+
+function Layout.ContentWidth(frameWidth, inset)
+  frameWidth = tonumber(frameWidth) or Layout.DEFAULT_WIDTH
+  inset = tonumber(inset) or Layout.CONTENT_INSET
+  return math.max(0, frameWidth - inset * 2)
+end
+
+function Layout.ChannelButtonWidth(frameWidth, count, gap, inset)
+  count = tonumber(count) or 4
+  gap = tonumber(gap) or Layout.CHANNEL_BUTTON_GAP
+  local available = Layout.ContentWidth(frameWidth, inset)
+  if count < 1 then
+    return Layout.CHANNEL_BUTTON_MIN_WIDTH
+  end
+  local width = math.floor((available - gap * (count - 1)) / count)
+  if width < Layout.CHANNEL_BUTTON_MIN_WIDTH then
+    return Layout.CHANNEL_BUTTON_MIN_WIDTH
+  end
+  return width
+end
+
+function Layout.FlavorLabelMaxWidth(frameWidth, inset)
+  local available = Layout.ContentWidth(frameWidth, inset)
+  local reserved = 26 + 10 + Layout.MODE_BUTTON_WIDTH * 2 + Layout.MODE_BUTTON_GAP
+  return math.max(72, available - reserved)
+end
+
+function Layout.ModeRowWidth(frameWidth, flavorWidth, inset)
+  flavorWidth = tonumber(flavorWidth) or 0
+  return 26 + 2 + flavorWidth + 10 + Layout.MODE_BUTTON_WIDTH * 2 + Layout.MODE_BUTTON_GAP
+end
+
+function Layout.ModeRowFits(frameWidth, flavorWidth, inset)
+  return Layout.ModeRowWidth(frameWidth, flavorWidth, inset) <= Layout.ContentWidth(frameWidth, inset) + 8
+end
+
+function Layout.ButtonTextWidth(buttonWidth)
+  buttonWidth = tonumber(buttonWidth) or 0
+  return math.max(8, buttonWidth - (Layout.BUTTON_TEXT_INSET or 24))
 end
 
 function Layout.TabButtonWidth(textWidth, padding, minWidth)

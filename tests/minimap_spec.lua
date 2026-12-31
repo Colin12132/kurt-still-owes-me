@@ -51,30 +51,19 @@ do
   eq("cursor above is 90 degrees", Minimap.AngleFromDelta(0, 10), 90)
   eq("default minimap icon is the gold coin texture", Minimap.DEFAULT_ICON, Minimap.COIN_TEXTURE)
   eq("unset settings use the gold coin", Minimap.Icon({}), Minimap.COIN_TEXTURE)
-  eq("kurt picture still uses the gold coin unless casino picture is chosen", Minimap.Icon({ pictureSource = "kurt" }), Minimap.COIN_TEXTURE)
-  eq("saved dice choice migrates to the gold coin", Minimap.NormalizeIconSource("dice"), "coin")
+  eq("kurt picture still uses the gold coin", Minimap.Icon({ pictureSource = "kurt" }), Minimap.COIN_TEXTURE)
+  eq("saved casino picture choice is ignored", Minimap.Icon({ minimapIconSource = "casino", pictureSource = "icon", casinoIcon = 133784 }), Minimap.COIN_TEXTURE)
+  eq("saved dice choice is ignored", Minimap.Icon({ minimapIconSource = "dice" }), Minimap.COIN_TEXTURE)
   eq("gold coin uses full texcoords", Minimap.FULL_CROP[1], 0)
   eq("gold coin texcoord ends at 1", Minimap.FULL_CROP[2], 1)
-  eq("casino picture mode uses a picked icon", Minimap.Icon({ minimapIconSource = "casino", pictureSource = "icon", casinoIcon = 133784 }), 133784)
-  eq("casino picture mode falls back to the gold coin", Minimap.Icon({ minimapIconSource = "casino", pictureSource = "icon" }), Minimap.CASINO_FALLBACK_ICON)
-  eq("casino picture mode uses Kurt's full portrait", Minimap.Icon({ minimapIconSource = "casino", pictureSource = "kurt" }), Minimap.KURT_TEXTURE)
-  eq("missing Kurt portrait falls back to the gold coin", Minimap.Icon({ minimapIconSource = "casino", pictureSource = "kurt" }, function()
+  eq("missing coin file still resolves to the coin path", Minimap.Icon({}, function()
     return false
-  end), Minimap.CASINO_FALLBACK_ICON)
-  eq("custom picture prefers the Interface file", Minimap.Icon({ minimapIconSource = "casino", pictureSource = "custom" }, function(path)
-    return path == Minimap.CUSTOM_IMAGE_INTERFACE
-  end), Minimap.CUSTOM_IMAGE_INTERFACE)
-  eq("custom picture can use the addon Custom file", Minimap.Icon({ minimapIconSource = "casino", pictureSource = "custom" }, function(path)
-    return path == Minimap.CUSTOM_IMAGE_ADDON
-  end), Minimap.CUSTOM_IMAGE_ADDON)
-  eq("missing custom image falls back to the gold coin", Minimap.Icon({ minimapIconSource = "casino", pictureSource = "custom" }, function()
-    return false
-  end), Minimap.CASINO_FALLBACK_ICON)
-  eq("player picture keeps a texture for LibDBIcon", Minimap.Icon({ minimapIconSource = "casino", pictureSource = "player" }), Minimap.KURT_TEXTURE)
-  eq("player picture is marked for a live portrait", Minimap.ResolveIcon({ minimapIconSource = "casino", pictureSource = "player" }).kind, "player")
-  eq("minimap crop starts at 8 percent", Minimap.ICON_CROP[1], 0.08)
-  eq("minimap crop ends at 92 percent", Minimap.ICON_CROP[2], 0.92)
-  eq("minimap mask is the round portrait mask", Minimap.ICON_MASK, "Interface\\CharacterFrame\\TempPortraitAlphaMask")
+  end), Minimap.COIN_TEXTURE)
+  eq("coin without extension is used when the tga is missing", Minimap.Icon({}, function(path)
+    return path == Minimap.COIN_TEXTURE_NO_EXT
+  end), Minimap.COIN_TEXTURE_NO_EXT)
+  ok("casino picture resolver is gone", Minimap.ResolveCasinoIcon == nil)
+  ok("minimap icon source normalizer is gone", Minimap.NormalizeIconSource == nil)
 
   local settings = { showMinimapButton = true, minimapAngle = 45 }
   local db = Minimap.EnsureDb(settings)

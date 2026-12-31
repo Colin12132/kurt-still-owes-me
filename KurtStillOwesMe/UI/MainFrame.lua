@@ -9,6 +9,7 @@ local Stats = ns.Stats
 local StatsTab = ns.StatsTab
 local KurtListTab = ns.KurtListTab
 local Tabs = ns.Tabs
+local Menus = ns.Menus
 
 local UI = {}
 ns.UI = UI
@@ -166,35 +167,110 @@ function UI.RefreshPersona()
     end
   end
   if frame.flavorLabel then
-    local Settings = ns.Settings
-    if Settings and Settings.FlavorCheckboxLabel then
-      frame.flavorLabel:SetText(Settings.FlavorCheckboxLabel(dealerName))
+    local flavorSettings = ns.Settings
+    if flavorSettings and flavorSettings.FlavorCheckboxLabel then
+      frame.flavorLabel:SetText(flavorSettings.FlavorCheckboxLabel(dealerName))
     else
       frame.flavorLabel:SetText(dealerName .. "'s flavor lines")
     end
   end
+  UI.LayoutDealerControls()
 end
 
 local function hideExtraSubtitles(owner, keep, settings)
-  if not owner or not owner.GetRegions then
+  if not owner then
     return
   end
   local Settings = ns.Settings
   local subtitle = Settings and Settings.DealerSubtitle and Settings.DealerSubtitle(settings) or ""
-  local regions = { owner:GetRegions() }
-  for i = 1, #regions do
-    local region = regions[i]
-    if region ~= keep and region.GetObjectType and region:GetObjectType() == "FontString" and region.GetText then
-      local text = region:GetText() or ""
-      local duplicate = text == subtitle
-      if Settings and Settings.IsDuplicateSubtitle then
-        duplicate = duplicate or Settings.IsDuplicateSubtitle(text, settings)
-      end
-      if duplicate then
-        region:SetText("")
-        region:Hide()
+  local function consider(region)
+    if not region or region == keep or not region.GetObjectType then
+      return
+    end
+    if region:GetObjectType() ~= "FontString" or not region.GetText then
+      return
+    end
+    local text = region:GetText() or ""
+    local duplicate = text == subtitle
+    if Settings and Settings.IsDuplicateSubtitle then
+      duplicate = duplicate or Settings.IsDuplicateSubtitle(text, settings)
+    end
+    if duplicate then
+      region:SetText("")
+      region:Hide()
+    end
+  end
+  local function scan(frame, depth)
+    if not frame or depth > 4 then
+      return
+    end
+    if frame.GetRegions then
+      local regions = { frame:GetRegions() }
+      for i = 1, #regions do
+        consider(regions[i])
       end
     end
+    if frame.GetChildren then
+      local children = { frame:GetChildren() }
+      for i = 1, #children do
+        scan(children[i], depth + 1)
+      end
+    end
+  end
+  scan(owner, 0)
+  if owner.TitleText then
+    consider(owner.TitleText)
+  end
+  if owner.TitleContainer and owner.TitleContainer.TitleText then
+    consider(owner.TitleContainer.TitleText)
+  end
+end
+
+local function fitButtonLabel(button)
+  if not button then
+    return
+  end
+  local fontString = button.GetFontString and button:GetFontString()
+  if not fontString then
+    return
+  end
+  fontString:SetWordWrap(false)
+  if fontString.SetMaxLines then
+    fontString:SetMaxLines(1)
+  end
+  local width = button.GetWidth and button:GetWidth() or 0
+  if width > 0 and fontString.SetWidth then
+    fontString:SetWidth(Layout.ButtonTextWidth(width))
+  end
+end
+
+function UI.LayoutDealerControls()
+  if not frame then
+    return
+  end
+  local width = frame.GetWidth and frame:GetWidth() or Layout.DEFAULT_WIDTH
+  if frame.channelButtons then
+    local buttonWidth = Layout.ChannelButtonWidth(width, #frame.channelButtons)
+    for i = 1, #frame.channelButtons do
+      local button = frame.channelButtons[i]
+      button:SetWidth(buttonWidth)
+      fitButtonLabel(button)
+    end
+  end
+  if frame.flavorLabel then
+    frame.flavorLabel:SetWordWrap(false)
+    if frame.flavorLabel.SetMaxLines then
+      frame.flavorLabel:SetMaxLines(1)
+    end
+    frame.flavorLabel:SetWidth(Layout.FlavorLabelMaxWidth(width))
+  end
+  if frame.highLowButton then
+    frame.highLowButton:SetWidth(Layout.MODE_BUTTON_WIDTH)
+    fitButtonLabel(frame.highLowButton)
+  end
+  if frame.deathrollButton then
+    frame.deathrollButton:SetWidth(Layout.MODE_BUTTON_WIDTH)
+    fitButtonLabel(frame.deathrollButton)
   end
 end
 
@@ -210,7 +286,12 @@ function UI.RefreshSubtitle()
   if Settings and Settings.DealerSubtitle then
     frame.subtitle:SetText(Settings.DealerSubtitle(settings))
   end
+  frame.subtitle:SetWordWrap(false)
+  if frame.subtitle.SetMaxLines then
+    frame.subtitle:SetMaxLines(1)
+  end
   hideExtraSubtitles(frame, frame.subtitle, settings)
+  UI.ApplyWindowTitle()
   local dealerTab = Layout.NormalizeTab(settings.lastTab) == "dealer"
   frame.subtitle:SetShown(dealerTab)
 end
@@ -348,6 +429,7 @@ local function makeButton(parent, text, width)
   local button = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
   button:SetSize(width or 96, 22)
   button:SetText(text)
+  fitButtonLabel(button)
   return button
 end
 
@@ -411,6 +493,8 @@ local function createResizeGrip()
     Database.SavePosition(frame)
     Database.SaveSize(frame)
     refreshScrollBox()
+    UI.LayoutTabs()
+    UI.LayoutDealerControls()
   end)
   grip:SetScript("OnEnter", function(self)
     if GameTooltip then
@@ -461,6 +545,15 @@ function UI.Create()
       KurtListTab.Refresh(frame)
     end
     UI.LayoutTabs()
+    UI.LayoutDealerControls()
+    if Menus and Menus.CloseAll then
+      Menus.CloseAll()
+    end
+  end)
+  frame:HookScript("OnHide", function()
+    if Menus and Menus.CloseAll then
+      Menus.CloseAll()
+    end
   end)
   frame:Hide()
 
@@ -494,12 +587,20 @@ function UI.Create()
   Compat.SetPortrait(portrait, Database.Settings())
   frame.portrait = portrait
 
-  local subtitle = frame.subtitle
+  local subtitle = frame.subtitle or _G.KurtStillOwesMeSubtitle
   if not subtitle then
-    subtitle = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    subtitle = frame:CreateFontString("KurtStillOwesMeSubtitle", "OVERLAY", "GameFontHighlightSmall")
     frame.subtitle = subtitle
   end
+  frame.subtitle = subtitle
+  subtitle:ClearAllPoints()
   subtitle:SetPoint("LEFT", portrait, "RIGHT", 8, 8)
+  subtitle:SetPoint("RIGHT", frame, "RIGHT", -16, 0)
+  subtitle:SetJustifyH("LEFT")
+  subtitle:SetWordWrap(false)
+  if subtitle.SetMaxLines then
+    subtitle:SetMaxLines(1)
+  end
   if ns.Settings and ns.Settings.DealerSubtitle then
     subtitle:SetText(ns.Settings.DealerSubtitle(Database.Settings()))
   end
@@ -622,7 +723,7 @@ function UI.Create()
   local previous
   for i = 1, #CHANNELS do
     local info = CHANNELS[i]
-    local button = makeButton(frame, info.label, 70)
+    local button = makeButton(frame, info.label, Layout.CHANNEL_BUTTON_MIN_WIDTH)
     button.channelId = info.id
     if i == 1 then
       button:SetPoint("TOPLEFT", wagerLabel, "BOTTOMLEFT", 0, -10)
@@ -648,11 +749,16 @@ function UI.Create()
   end)
   local flavorLabel = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
   flavorLabel:SetPoint("LEFT", flavorCheck, "RIGHT", 2, 0)
+  flavorLabel:SetJustifyH("LEFT")
+  flavorLabel:SetWordWrap(false)
+  if flavorLabel.SetMaxLines then
+    flavorLabel:SetMaxLines(1)
+  end
   flavorLabel:SetText(currentDealerName() .. "'s flavor lines")
   frame.flavorCheck = flavorCheck
   frame.flavorLabel = flavorLabel
 
-  local highLowButton = makeButton(frame, "High-Low", 76)
+  local highLowButton = makeButton(frame, "High-Low", Layout.MODE_BUTTON_WIDTH)
   highLowButton:SetPoint("LEFT", flavorLabel, "RIGHT", 10, 0)
   highLowButton:SetScript("OnClick", function()
     if ns.engine and Layout.RoundOptionLocked(ns.engine:GetState()) then
@@ -664,7 +770,7 @@ function UI.Create()
   end)
   frame.highLowButton = highLowButton
 
-  local deathrollButton = makeButton(frame, "Deathroll", 76)
+  local deathrollButton = makeButton(frame, "Deathroll", Layout.MODE_BUTTON_WIDTH)
   deathrollButton:SetPoint("LEFT", highLowButton, "RIGHT", 6, 0)
   deathrollButton:SetScript("OnClick", function()
     if ns.engine and Layout.RoundOptionLocked(ns.engine:GetState()) then
@@ -779,6 +885,7 @@ function UI.Create()
   end
 
   UI.ApplySettings()
+  UI.LayoutDealerControls()
   UI.SelectTab(Database.Settings().lastTab)
   UI.Refresh()
   return frame
@@ -895,6 +1002,9 @@ function UI.SelectTab(tab)
   if not frame then
     return
   end
+  if Menus and Menus.CloseAll then
+    Menus.CloseAll()
+  end
   tab = Layout.NormalizeTab(tab)
   Database.Settings().lastTab = tab
   local dealer = tab == "dealer"
@@ -917,7 +1027,7 @@ end
 function UI.ShowEntrantMenu(anchor, entrantName)
   local menu = frame and frame.entrantMenu
   if not menu then
-    menu = CreateFrame("Frame", "KSOMEntrantMenu", UIParent, BackdropTemplateMixin and "BackdropTemplate" or nil)
+    menu = CreateFrame("Frame", "KSOMEntrantMenu", frame, BackdropTemplateMixin and "BackdropTemplate" or nil)
     menu:SetSize(230, 56)
     menu:SetFrameStrata("FULLSCREEN_DIALOG")
     if menu.SetBackdrop then
@@ -941,7 +1051,11 @@ function UI.ShowEntrantMenu(anchor, entrantName)
       if menu.entrantName and ns.Controller and ns.Controller.KurtListAdd then
         ns.Controller.KurtListAdd(menu.entrantName, "Didn't pay")
       end
-      menu:Hide()
+      if Menus and Menus.Close then
+        Menus.Close(menu)
+      else
+        menu:Hide()
+      end
     end)
     local bnetButton = CreateFrame("Button", nil, menu, "UIPanelButtonTemplate")
     bnetButton:SetSize(210, 22)
@@ -952,7 +1066,11 @@ function UI.ShowEntrantMenu(anchor, entrantName)
         ns.Controller.KurtListAdd(menu.entrantName, "Didn't pay")
         ns.Controller.KurtListBanFriendCharacter(menu.entrantName, "Didn't pay")
       end
-      menu:Hide()
+      if Menus and Menus.Close then
+        Menus.Close(menu)
+      else
+        menu:Hide()
+      end
     end)
     bnetButton:SetScript("OnEnter", function(self)
       if GameTooltip then
@@ -976,9 +1094,13 @@ function UI.ShowEntrantMenu(anchor, entrantName)
     menu.bnetButton:SetShown(friend ~= nil)
     menu:SetHeight(friend and 56 or 30)
   end
-  menu:ClearAllPoints()
-  menu:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", 0, 0)
-  menu:Show()
+  if Menus and Menus.OpenOrToggle then
+    Menus.OpenOrToggle(menu, anchor, frame, anchor)
+  else
+    menu:ClearAllPoints()
+    menu:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", 0, 0)
+    menu:Show()
+  end
 end
 
 function UI.ApplyWindowTitle()

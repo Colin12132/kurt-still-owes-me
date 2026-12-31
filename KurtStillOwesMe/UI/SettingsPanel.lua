@@ -54,7 +54,7 @@ local function refreshAfterSave(key)
   if key == "showWagerPopup" and ns.WagerPopup and ns.WagerPopup.Refresh then
     ns.WagerPopup.Refresh()
   end
-  if key == "showMinimapButton" or key == "casinoIcon" or key == "pictureSource" or key == "minimapIconSource" then
+  if key == "showMinimapButton" or key == "casinoIcon" or key == "pictureSource" then
     if ns.MinimapButton and ns.MinimapButton.ApplyVisibility then
       ns.MinimapButton.ApplyVisibility()
     end
@@ -358,27 +358,6 @@ function Panel.BuildCasinoCanvas(parentCategory)
     previous = radio
   end
 
-  local minimapLabel = canvas:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-  minimapLabel:SetPoint("TOPLEFT", previous, "BOTTOMLEFT", 0, -16)
-  minimapLabel:SetText("Minimap icon")
-  canvas.minimapRadios = {}
-  previous = minimapLabel
-  for i = 1, #Settings.MINIMAP_ICON_SOURCES do
-    local info = Settings.MINIMAP_ICON_SOURCES[i]
-    local radio = CreateFrame("CheckButton", nil, canvas, "UIRadioButtonTemplate")
-    radio:SetPoint("TOPLEFT", previous, "BOTTOMLEFT", 0, -8)
-    radio.source = info.value
-    local label = canvas:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-    label:SetPoint("LEFT", radio, "RIGHT", 4, 0)
-    label:SetText(info.label)
-    radio:SetScript("OnClick", function()
-      refreshRadioGroup(canvas.minimapRadios, info.value)
-      saveCasinoValue("minimapIconSource", info.value)
-    end)
-    canvas.minimapRadios[i] = radio
-    previous = radio
-  end
-
   local explanation = canvas:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
   explanation:SetPoint("TOPLEFT", previous, "BOTTOMLEFT", 0, -8)
   explanation:SetPoint("RIGHT", canvas, "RIGHT", -16, 0)
@@ -440,7 +419,6 @@ function Panel.BuildCasinoCanvas(parentCategory)
     end
     local source = settings.pictureSource or "kurt"
     refreshRadioGroup(self.radios, source)
-    refreshRadioGroup(self.minimapRadios, settings.minimapIconSource or "coin")
     self.explanation:SetText(Settings.PictureExplanation(source))
     self.pickButton:SetShown(source == "icon")
     self.iconPreview:SetShown(source == "icon")

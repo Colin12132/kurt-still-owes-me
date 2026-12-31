@@ -101,11 +101,22 @@ local function styleCustom(tab, selected, hover)
   end
 end
 
-local function titleRegion(frame)
+function Tabs.EnsureTitleBar(frame)
   if not frame then
     return nil
   end
-  return frame.TitleContainer or frame.CloseButton or frame.TitleText
+  local titleBar = frame.ksomTitleBar
+  if not titleBar then
+    titleBar = CreateFrame("Frame", nil, frame)
+    titleBar:EnableMouse(false)
+    frame.ksomTitleBar = titleBar
+  end
+  -- Fixed title-bar height. Never read the window height for this anchor.
+  titleBar:ClearAllPoints()
+  titleBar:SetHeight(Layout.TITLE_BAR_HEIGHT or 21)
+  titleBar:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, 0)
+  titleBar:SetPoint("TOPRIGHT", frame, "TOPRIGHT", 0, 0)
+  return titleBar
 end
 
 function Tabs.AnchorBar(frame)
@@ -113,17 +124,18 @@ function Tabs.AnchorBar(frame)
   if not bar then
     return
   end
-  local gap = Layout.TAB_TITLE_GAP or 5
+  local titleBar = Tabs.EnsureTitleBar(frame)
+  local anchor = Layout.TabBarAnchor and Layout.TabBarAnchor() or {
+    point = "TOPLEFT",
+    relativePoint = "BOTTOMLEFT",
+    x = Layout.TAB_INSET,
+    y = -(Layout.TAB_TITLE_GAP or 5),
+  }
   bar:ClearAllPoints()
   bar:SetHeight(Layout.TAB_ROW_HEIGHT)
-  local header = titleRegion(frame)
-  bar:SetPoint("LEFT", frame, "LEFT", Layout.TAB_INSET, 0)
+  -- Always the same relative anchor. Resize must not recompute this from height.
+  bar:SetPoint(anchor.point, titleBar, anchor.relativePoint, anchor.x, anchor.y)
   bar:SetPoint("RIGHT", frame, "RIGHT", -Layout.TAB_INSET, 0)
-  if header then
-    bar:SetPoint("TOP", header, "BOTTOM", 0, -gap)
-  else
-    bar:SetPoint("TOP", frame, "TOP", 0, -Layout.TAB_TOP)
-  end
 end
 
 function Tabs.CreateBar(frame)
@@ -147,12 +159,15 @@ function Tabs.PlaceTitleButton(frame, button)
   if not frame or not button then
     return
   end
-  local size = Layout.TITLE_BUTTON_SIZE or 22
+  local size = Layout.TITLE_BUTTON_SIZE or 17
   button:SetSize(size, size)
   button:ClearAllPoints()
   local close = frame.CloseButton
   if close then
-    button:SetPoint("RIGHT", close, "LEFT", -(Layout.TITLE_BUTTON_GAP or 4), 0)
+    button:SetPoint("RIGHT", close, "LEFT", -(Layout.TITLE_BUTTON_GAP or 3), 0)
+    if button.SetHitRectInsets then
+      button:SetHitRectInsets(0, 0, 0, 0)
+    end
     if button.SetFrameLevel and close.GetFrameLevel then
       button:SetFrameLevel((close:GetFrameLevel() or 1) + 1)
     end
@@ -226,6 +241,13 @@ function Tabs.Layout(frame)
   end
   local bar = frame.tabBar or Tabs.CreateBar(frame)
   Tabs.AnchorBar(frame)
+  if frame.gearButton then
+    Tabs.PlaceTitleButton(frame, frame.gearButton)
+  end
+  if frame.CloseButton and frame.CloseButton.SetPoint then
+    frame.CloseButton:ClearAllPoints()
+    frame.CloseButton:SetPoint("TOPRIGHT", frame, "TOPRIGHT", 1, 0)
+  end
   if bar and bar.SetHeight then
     bar:SetHeight(Layout.TAB_ROW_HEIGHT)
   end

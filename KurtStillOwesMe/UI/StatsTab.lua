@@ -7,6 +7,7 @@ local Layout = ns.Layout
 local Stats = ns.Stats
 local Debts = ns.Debts
 local Compat = ns.Compat
+local Menus = ns.Menus
 
 local StatsTab = {}
 ns.StatsTab = StatsTab
@@ -277,7 +278,8 @@ end
 function StatsTab.ShowDebtMenu(anchor, debtId, loser)
   local menu = StatsTab.debtMenu
   if not menu then
-    menu = CreateFrame("Frame", "KSOMDebtMenu", UIParent, BackdropTemplateMixin and "BackdropTemplate" or nil)
+    local owner = ns.UI and ns.UI.GetFrame and ns.UI.GetFrame() or UIParent
+    menu = CreateFrame("Frame", "KSOMDebtMenu", owner, BackdropTemplateMixin and "BackdropTemplate" or nil)
     menu:SetSize(160, 168)
     menu:SetFrameStrata("FULLSCREEN_DIALOG")
     if menu.SetBackdrop then
@@ -307,7 +309,11 @@ function StatsTab.ShowDebtMenu(anchor, debtId, loser)
       button:SetScript("OnClick", function(self)
         local controller = ns.Controller
         if not controller then
-          menu:Hide()
+          if Menus and Menus.Close then
+            Menus.Close(menu)
+          else
+            menu:Hide()
+          end
           return
         end
         if self.action == "paid" then
@@ -323,7 +329,11 @@ function StatsTab.ShowDebtMenu(anchor, debtId, loser)
         elseif self.action == "ban" then
           controller.KurtListAdd(menu.loser, "Didn't pay")
         end
-        menu:Hide()
+        if Menus and Menus.Close then
+          Menus.Close(menu)
+        else
+          menu:Hide()
+        end
       end)
       menu.buttons[i] = button
     end
@@ -344,15 +354,20 @@ function StatsTab.ShowDebtMenu(anchor, debtId, loser)
       end
     end
   end
-  menu:ClearAllPoints()
-  menu:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", 0, 0)
-  menu:Show()
+  local owner = ns.UI and ns.UI.GetFrame and ns.UI.GetFrame()
+  if Menus and Menus.OpenOrToggle then
+    Menus.OpenOrToggle(menu, anchor, owner, anchor)
+  else
+    menu:ClearAllPoints()
+    menu:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", 0, 0)
+    menu:Show()
+  end
 end
 
 function StatsTab.ShowFilterMenu(anchor, frame)
   local menu = StatsTab.filterMenu
   if not menu then
-    menu = CreateFrame("Frame", "KSOMStatsFilterMenu", UIParent, BackdropTemplateMixin and "BackdropTemplate" or nil)
+    menu = CreateFrame("Frame", "KSOMStatsFilterMenu", frame or UIParent, BackdropTemplateMixin and "BackdropTemplate" or nil)
     menu:SetSize(140, 140)
     menu:SetFrameStrata("FULLSCREEN_DIALOG")
     if menu.SetBackdrop then
@@ -374,7 +389,11 @@ function StatsTab.ShowFilterMenu(anchor, frame)
       button.filterValue = option.value
       button:SetScript("OnClick", function(self)
         Database.Settings().statsFilter = Stats.NormalizeFilter(self.filterValue)
-        menu:Hide()
+        if Menus and Menus.Close then
+          Menus.Close(menu)
+        else
+          menu:Hide()
+        end
         StatsTab.Refresh(frame)
       end)
       menu.buttons[i] = button
@@ -382,9 +401,13 @@ function StatsTab.ShowFilterMenu(anchor, frame)
     menu:Hide()
     StatsTab.filterMenu = menu
   end
-  menu:ClearAllPoints()
-  menu:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", 0, 0)
-  menu:Show()
+  if Menus and Menus.OpenOrToggle then
+    Menus.OpenOrToggle(menu, anchor, frame, anchor)
+  else
+    menu:ClearAllPoints()
+    menu:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", 0, 0)
+    menu:Show()
+  end
 end
 
 function StatsTab.Create(frame)
@@ -727,6 +750,9 @@ function StatsTab.Refresh(frame)
 end
 
 function StatsTab.SetShown(frame, shown)
+  if not shown and Menus and Menus.CloseAll then
+    Menus.CloseAll()
+  end
   if frame and frame.statsPanel then
     frame.statsPanel:SetShown(shown and true or false)
   end

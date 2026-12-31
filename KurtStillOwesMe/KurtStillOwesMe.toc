@@ -32,6 +32,7 @@ Core\WagerBoard.lua
 Core\Export.lua
 UI\Layout.lua
 UI\Tabs.lua
+UI\Menus.lua
 UI\ListBox.lua
 UI\StatsTab.lua
 UI\KurtListTab.lua
