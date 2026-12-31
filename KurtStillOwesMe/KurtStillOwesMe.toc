@@ -1,5 +1,5 @@
 ## Interface: 120107, 120200
-## Title: Kurt Still Owes Me - Gambling WoW addon
+## Title: Kurt Owes Me Gold - Gambling WoW addon
 ## Notes: Gold rolls for your guild, raid, or party. Kurt deals. Losers pay.
 ## Author: Colin OShea
 ## Version: 1.0.0

@@ -476,7 +476,7 @@ function StatsTab.Create(frame)
 
   if StaticPopupDialogs and not StaticPopupDialogs.KSOM_RESET_STATS then
     StaticPopupDialogs.KSOM_RESET_STATS = {
-      text = "Reset all Kurt Still Owes Me stats? Gold ledgers, For Fun records, and round history will be cleared.",
+      text = "Reset all Kurt Owes Me Gold stats? Gold ledgers, For Fun records, and round history will be cleared.",
       button1 = YES or "Yes",
       button2 = NO or "No",
       OnAccept = function()

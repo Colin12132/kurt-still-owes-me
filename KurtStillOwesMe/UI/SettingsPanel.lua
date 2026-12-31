@@ -332,7 +332,7 @@ function Panel.Register()
   local layout
   registering = true
   local ok, err = pcall(function()
-    category, layout = SettingsAPI.RegisterVerticalLayoutCategory("Kurt Still Owes Me")
+    category, layout = SettingsAPI.RegisterVerticalLayoutCategory("Kurt Owes Me Gold")
     SettingsAPI.RegisterAddOnCategory(category)
 
     if layout and layout.AddInitializer and CreateSettingsListSectionHeaderInitializer then

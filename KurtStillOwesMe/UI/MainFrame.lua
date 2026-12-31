@@ -664,7 +664,7 @@ function UI.Create()
   gear:SetScript("OnEnter", function(self)
     if GameTooltip then
       GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-      GameTooltip:SetText("Kurt Still Owes Me settings")
+      GameTooltip:SetText("Kurt Owes Me Gold settings")
       GameTooltip:Show()
     end
   end)
@@ -845,7 +845,7 @@ function UI.ApplyWindowTitle()
     return
   end
   local Settings = ns.Settings
-  local title = "Kurt Still Owes Me - Gambling WoW addon"
+  local title = "Kurt Owes Me Gold - Gambling WoW addon"
   if Settings and Settings.WindowTitle then
     title = Settings.WindowTitle(Database.Settings().casinoName)
   end

@@ -56,7 +56,7 @@ local function poolContains(pool, line)
 end
 
 local function openFlavorLine(message)
-  local prefix = "[KSOM] Kurt Still Owes Me is open for 10,000g — type 1 to enter or -1 to opt out. "
+  local prefix = "[KSOM] Kurt Owes Me Gold is open for 10,000g — type 1 to enter or -1 to opt out. "
   if message:sub(1, #prefix) ~= prefix then
     return nil
   end
@@ -134,7 +134,7 @@ do
 end
 
 do
-  local openBase = "[KSOM] Kurt Still Owes Me is open for 1,000,000g — type 1 to enter or -1 to opt out."
+  local openBase = "[KSOM] Kurt Owes Me Gold is open for 1,000,000g — type 1 to enter or -1 to opt out."
   for i = 1, #Announcer.FLAVOR.open do
     underLimit("open flavor " .. i .. " stays under the chat limit", openBase .. " " .. Announcer.FLAVOR.open[i])
   end

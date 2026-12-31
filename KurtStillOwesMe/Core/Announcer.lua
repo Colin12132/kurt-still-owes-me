@@ -226,7 +226,7 @@ local function casinoName(explicit)
   if Settings and Settings.SanitizeCasinoName then
     return Settings.SanitizeCasinoName(settings and settings.casinoName)
   end
-  return "Kurt Still Owes Me"
+  return "Kurt Owes Me Gold"
 end
 
 function Announcer.BuildOpenMessage(wager, flavorOn, forFun, name, mode)
@@ -524,7 +524,7 @@ end
 
 function Announcer.Help()
   local lines = {
-    "Kurt Still Owes Me commands:",
+    "Kurt Owes Me Gold commands:",
     "/ksom or /kurt — toggle the dealer window",
     "/ksom start <amount> — open entries",
     "/ksom start fun [range] — open a For Fun round",

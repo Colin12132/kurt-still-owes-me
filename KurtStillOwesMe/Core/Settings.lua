@@ -11,10 +11,11 @@
 
 local Settings = {}
 
-Settings.VERSION = 2
+Settings.VERSION = 3
 Settings.OLD_DEFAULT_WAGER = 10000
+Settings.OLD_DEFAULT_CASINO_NAME = "Kurt Still Owes Me"
 
-Settings.DEFAULT_CASINO_NAME = "Kurt Still Owes Me"
+Settings.DEFAULT_CASINO_NAME = "Kurt Owes Me Gold"
 Settings.CASINO_NAME_MAX = 32
 Settings.DEFAULT_CASINO_ICON = 134400
 Settings.CUSTOM_IMAGE_INTERFACE = "Interface\\KSOMCasino.tga"
@@ -441,6 +442,11 @@ function Settings.Migrate(settings)
     if settings.defaultWager == Settings.OLD_DEFAULT_WAGER or settings.defaultWager == 2 then
       settings.defaultWager = Settings.DEFAULTS.defaultWager
     end
+  end
+
+  -- Version 3: rename the old default casino name. Leave custom names alone.
+  if previousVersion < 3 and settings.casinoName == Settings.OLD_DEFAULT_CASINO_NAME then
+    settings.casinoName = Settings.DEFAULT_CASINO_NAME
   end
 
   settings.settingsVersion = Settings.VERSION
