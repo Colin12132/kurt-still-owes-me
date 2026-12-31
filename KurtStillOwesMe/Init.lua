@@ -7,6 +7,7 @@ local Engine = ns.Engine
 local Announcer = ns.Announcer
 local Throttle = ns.Throttle
 local UI = ns.UI
+local SettingsPanel = ns.SettingsPanel
 
 local Controller = {}
 ns.Controller = Controller
@@ -28,7 +29,11 @@ end
 
 local function ensureThrottle()
   if not ns.throttle and Throttle then
-    ns.throttle = Throttle.new()
+    local cooldown = Throttle.DEFAULT_COOLDOWN
+    if Database and Database.Settings then
+      cooldown = Database.Settings().chatCooldown or cooldown
+    end
+    ns.throttle = Throttle.new({ cooldown = cooldown })
   end
   return ns.throttle
 end
@@ -257,6 +262,12 @@ local function handleSlash(msg)
     Controller.ResetStats()
     return
   end
+  if command == "config" or command == "settings" or command == "options" then
+    if SettingsPanel and SettingsPanel.Open then
+      SettingsPanel.Open()
+    end
+    return
+  end
 
   Compat.Print("Unknown command. Try /ksom help.")
 end
@@ -288,6 +299,9 @@ eventFrame:SetScript("OnEvent", function(_, event, ...)
       ns.engine:SetRollFormat(Compat.GetRollFormat())
     end
     ensureThrottle()
+    if SettingsPanel and SettingsPanel.Register then
+      SettingsPanel.Register()
+    end
     UI.Create()
     for chatEvent in pairs(CHAT_EVENTS) do
       eventFrame:RegisterEvent(chatEvent)

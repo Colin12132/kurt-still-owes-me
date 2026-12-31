@@ -57,6 +57,7 @@ To enable CurseForge uploads, create the project, put its ID in the TOC as `## X
 | `/ksom cancel` | Cancel the current round |
 | `/ksom stats` | Post the all-time ledger to chat |
 | `/ksom resetstats` | Wipe session and all-time gold |
+| `/ksom config` | Open the settings panel |
 | `/ksom help` | Show command help |
 
 `/kurt` accepts the same subcommands as `/ksom`. `Say` is useful for solo testing. Raid, Party, and Guild are the usual live channels.
@@ -78,8 +79,8 @@ If that file is not present yet, the dealer window falls back to the built-in go
 `KurtStillOwesMeDB` stores:
 
 - All-time net gold per player
-- Default wager, last channel, window position and size
-- Toggle for Kurt's flavor lines
+- Default wager, default announce channel, window position and size
+- Kurt's flavor lines, chat button cooldown, window lock, window scale, and portrait visibility
 
 Session gold lasts until logout, `/reload`, or `/ksom resetstats`.
 
@@ -89,10 +90,24 @@ Session gold lasts until logout, `/reload`, or `/ksom resetstats`.
 lua5.1 tests/engine_spec.lua
 lua5.1 tests/layout_spec.lua
 lua5.1 tests/throttle_spec.lua
+lua5.1 tests/settings_spec.lua
 find KurtStillOwesMe -name '*.lua' -exec luac5.1 -p {} \;
 ```
 
-`Core/Engine.lua`, `Core/Throttle.lua`, and `UI/Layout.lua` have no WoW API calls. `Core/Compat.lua` wraps chat, name, and backdrop APIs so other game flavors can be added later.
+`Core/Engine.lua`, `Core/Settings.lua`, `Core/Throttle.lua`, and `UI/Layout.lua` have no WoW API calls. `Core/Compat.lua` wraps chat, name, and backdrop APIs so other game flavors can be added later.
+
+## Settings
+
+Open the panel with `/ksom config`, the gear button on the dealer window, or **Options > AddOns > Kurt Still Owes Me**.
+
+To add a new setting later:
+
+1. Add one row to `Settings.SCHEMA` in `KurtStillOwesMe/Core/Settings.lua`.
+2. Give it a `key`, `kind` (`boolean`, `number`, or `choice`), `default`, `label`, and `tooltip`.
+3. Read the saved value with `Database.Settings().yourKey`.
+4. `/reload`. The Options panel builds its controls from that list.
+
+Existing saved settings are kept. Missing keys are filled with defaults when the addon loads.
 
 Open Entries, Start Rolls, Remind, Finish, Cancel, and Stats each wait 3 seconds after a successful chat post before that same action can post again. Channel buttons only change the selected channel and do not post to chat.
 

@@ -151,6 +151,7 @@ function Announcer.Help()
     "/ksom cancel — cancel the current round",
     "/ksom stats — post the all-time ledger",
     "/ksom resetstats — wipe session and all-time gold",
+    "/ksom config — open the settings panel",
     "/ksom help — show this list",
   }
   for i = 1, #lines do
