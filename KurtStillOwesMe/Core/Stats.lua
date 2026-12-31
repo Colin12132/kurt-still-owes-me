@@ -12,6 +12,7 @@ Stats.DEFAULT_TAB = "dealer"
 Stats.TABS = {
   dealer = true,
   stats = true,
+  kurtlist = true,
 }
 
 local function ensureTable(value)

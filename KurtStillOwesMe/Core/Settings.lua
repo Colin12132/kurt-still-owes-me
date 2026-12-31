@@ -128,6 +128,13 @@ Settings.SCHEMA = {
     tooltip = "Show or hide the casino picture on the Dealer tab.",
   },
   {
+    key = "kurtListAnnounce",
+    kind = "boolean",
+    default = true,
+    label = "Kurt List public line",
+    tooltip = "When a banned player tries to enter, post Kurt's short public line once per round.",
+  },
+  {
     key = "announcePlug",
     kind = "boolean",
     default = true,

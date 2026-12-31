@@ -11,12 +11,14 @@
 Core\Compat.lua
 Core\Engine.lua
 Core\Stats.lua
+Core\KurtList.lua
 Core\Settings.lua
 Core\Database.lua
 Core\Throttle.lua
 Core\Announcer.lua
 UI\Layout.lua
 UI\StatsTab.lua
+UI\KurtListTab.lua
 UI\MainFrame.lua
 UI\SettingsPanel.lua
 Init.lua

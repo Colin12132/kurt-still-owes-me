@@ -135,6 +135,14 @@ local function initStatsRow(row, data)
       cell:Hide()
     end
   end
+  row.playerName = data.playerName
+  row.net = data.net
+  row:EnableMouse(true)
+  row:SetScript("OnMouseUp", function(self, button)
+    if button == "RightButton" and self.playerName and (tonumber(self.net) or 0) < 0 and ns.Controller then
+      ns.Controller.KurtListAdd(self.playerName, "Didn't pay")
+    end
+  end)
   if data.practice then
     for i = 1, #row.cells do
       row.cells[i]:SetTextColor(0.7, 0.7, 0.7)
@@ -386,6 +394,8 @@ function StatsTab.Refresh(frame)
       rows[i] = {
         cells = cells,
         columns = columns,
+        playerName = player.name,
+        net = player.net,
       }
     end
   end

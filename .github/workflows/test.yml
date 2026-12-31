@@ -28,6 +28,8 @@ jobs:
         run: lua5.1 tests/database_spec.lua
       - name: Run stats tests
         run: lua5.1 tests/stats_spec.lua
+      - name: Run Kurt List tests
+        run: lua5.1 tests/kurtlist_spec.lua
       - name: Syntax-check addon Lua
         run: |
           set -euo pipefail

@@ -16,6 +16,8 @@ local Settings = dofile(ROOT .. "/KurtStillOwesMe/Core/Settings.lua")
 _G.KSOM_Settings = Settings
 local Stats = dofile(ROOT .. "/KurtStillOwesMe/Core/Stats.lua")
 _G.KSOM_Stats = Stats
+local KurtList = dofile(ROOT .. "/KurtStillOwesMe/Core/KurtList.lua")
+_G.KSOM_KurtList = KurtList
 KurtStillOwesMeDB = {}
 local Database = dofile(ROOT .. "/KurtStillOwesMe/Core/Database.lua")
 
