@@ -166,6 +166,13 @@ Settings.SCHEMA = {
     tooltip = "Show or hide the casino picture on the Dealer tab.",
   },
   {
+    key = "showMinimapButton",
+    kind = "boolean",
+    default = true,
+    label = "Show minimap button",
+    tooltip = "Show the Kurt Owes Me Gold button on the minimap.",
+  },
+  {
     key = "dealerCollects",
     kind = "boolean",
     default = false,
@@ -211,8 +218,8 @@ Settings.SCHEMA = {
     key = "announcePlug",
     kind = "boolean",
     default = true,
-    label = "CurseForge plug on open",
-    tooltip = "When entries open, also post a short CurseForge download line.",
+    label = "Post CurseForge ad in chat",
+    tooltip = "When entries open, also post the CurseForge download line. Turn this off to hide the ad.",
   },
   {
     key = "casinoName",

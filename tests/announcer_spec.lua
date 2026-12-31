@@ -72,7 +72,7 @@ do
   eq(
     "plug line uses the short curseforge url",
     messages[2],
-    "[KSOM] Like the table? Kurt Owes Me Gold: curseforge.com/wow/addons/kurt-owes-me-gold"
+    "[KSOM] Download the addon as a gambler for a better experience! Stats tracking, In game rolling interface and more! curseforge.com/wow/addons/kurt-owes-me-gold"
   )
   ok("plug line includes the curseforge path", messages[2]:find("curseforge.com/wow/addons/kurt-owes-me-gold", 1, true) ~= nil)
   underLimit("flavored open line stays under the chat limit", messages[1])

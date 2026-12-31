@@ -352,6 +352,7 @@ function UI.Create()
     if frame.kurtListPanel and KurtListTab and KurtListTab.Refresh then
       KurtListTab.Refresh(frame)
     end
+    UI.LayoutTabs()
   end)
   frame:Hide()
 
@@ -366,8 +367,8 @@ function UI.Create()
   -- Parenting them to the dealer window keeps them attached while dragging,
   -- resizing, and scaling.
   local tabBar = CreateFrame("Frame", nil, frame)
-  tabBar:SetPoint("TOPLEFT", frame, "BOTTOMLEFT", Layout.TAB_BOTTOM_INSET, Layout.TAB_BOTTOM_OVERLAP)
-  tabBar:SetPoint("TOPRIGHT", frame, "BOTTOMRIGHT", -Layout.TAB_BOTTOM_INSET, Layout.TAB_BOTTOM_OVERLAP)
+  tabBar:SetPoint("TOPLEFT", frame, "BOTTOMLEFT", Layout.TAB_BOTTOM_INSET, -Layout.TAB_BOTTOM_OVERLAP)
+  tabBar:SetPoint("TOPRIGHT", frame, "BOTTOMRIGHT", -Layout.TAB_BOTTOM_INSET, -Layout.TAB_BOTTOM_OVERLAP)
   tabBar:SetHeight(Layout.TAB_HEIGHT)
   tabBar:SetFrameLevel(frame:GetFrameLevel() + 5)
   frame.tabBar = tabBar
@@ -381,16 +382,12 @@ function UI.Create()
     if index == 1 then
       tab:SetPoint("TOPLEFT", tabBar, "TOPLEFT", 0, 0)
     else
-      tab:SetPoint("TOPLEFT", frame.tabs[index - 1], "TOPRIGHT", -14, 0)
+      tab:SetPoint("TOPLEFT", frame.tabs[index - 1], "TOPRIGHT", Layout.TAB_GAP, 0)
     end
     tab:SetScript("OnClick", function()
       UI.SelectTab(id)
     end)
-    if PanelTemplates_TabResize then
-      PanelTemplates_TabResize(tab, 0)
-    else
-      tab:SetSize(80, Layout.TAB_HEIGHT)
-    end
+    tab:SetHeight(Layout.TAB_HEIGHT)
     frame.tabs[index] = tab
     return tab
   end
@@ -399,6 +396,7 @@ function UI.Create()
   makeTab("stats", "Stats", 2)
   makeTab("kurtlist", "Kurt List", 3)
   frame.numTabs = 3
+  UI.LayoutTabs()
 
   local portrait = frame:CreateTexture(nil, "ARTWORK")
   portrait:SetSize(48, 48)
@@ -742,6 +740,37 @@ local function setDealerShown(shown)
   end
 end
 
+function UI.LayoutTabs()
+  if not frame or not frame.tabs then
+    return
+  end
+  for i = 1, #frame.tabs do
+    local tab = frame.tabs[i]
+    local textWidth = 0
+    local fontString = tab.GetFontString and tab:GetFontString()
+    if fontString and fontString.GetStringWidth then
+      textWidth = fontString:GetStringWidth() or 0
+    end
+    if textWidth <= 0 then
+      textWidth = string.len(tab.GetText and tab:GetText() or "") * 7
+    end
+    if PanelTemplates_TabResize then
+      PanelTemplates_TabResize(tab, Layout.TAB_PADDING)
+    end
+    local width = Layout.TabButtonWidth(textWidth, Layout.TAB_PADDING, Layout.TAB_MIN_WIDTH)
+    if tab.GetWidth and (tab:GetWidth() or 0) > width then
+      width = tab:GetWidth()
+    end
+    tab:SetSize(width, Layout.TAB_HEIGHT)
+    tab:ClearAllPoints()
+    if i == 1 then
+      tab:SetPoint("TOPLEFT", frame.tabBar, "TOPLEFT", 0, 0)
+    else
+      tab:SetPoint("TOPLEFT", frame.tabs[i - 1], "TOPRIGHT", Layout.TAB_GAP, 0)
+    end
+  end
+end
+
 function UI.SelectTab(tab)
   if not frame then
     return
@@ -774,6 +803,7 @@ function UI.SelectTab(tab)
       end
     end
   end
+  UI.LayoutTabs()
   UI.Refresh()
 end
 
@@ -861,6 +891,9 @@ function UI.RefreshPortrait()
     return
   end
   Compat.SetPortrait(frame.portrait, Database.Settings())
+  if ns.MinimapButton and ns.MinimapButton.UpdateIcon then
+    ns.MinimapButton.UpdateIcon()
+  end
 end
 
 function UI.ApplySettings()
@@ -883,6 +916,7 @@ function UI.ApplySettings()
   if frame.resizeGrip then
     frame.resizeGrip:SetShown(not settings.lockWindow)
   end
+  UI.LayoutTabs()
 end
 
 function UI.ResetWindow()
@@ -909,6 +943,7 @@ function UI.ResetWindow()
   frame:SetSize(settings.width or Layout.DEFAULT_WIDTH, settings.height or Layout.DEFAULT_HEIGHT)
   Database.RestorePosition(frame)
   UI.ApplySettings()
+  UI.LayoutTabs()
   UI.Refresh()
 end
 
