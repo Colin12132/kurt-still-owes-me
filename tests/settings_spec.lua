@@ -72,6 +72,8 @@ do
   eq("deathroll starting roll defaults to the wager", Settings.DEFAULTS.deathrollStart, 0)
   eq("deathroll first player defaults to a coin flip", Settings.DEFAULTS.deathrollFirst, "coin")
   eq("settings version is 3", Settings.DEFAULTS.settingsVersion, 3)
+  eq("default role choice is dealer", Settings.DEFAULTS.role, "dealer")
+  eq("wager pop-up defaults on", Settings.DEFAULTS.showWagerPopup, true)
   ok("schema is a list the options panel can walk", type(Settings.SCHEMA) == "table" and #Settings.SCHEMA >= 8)
 end
 
@@ -287,6 +289,16 @@ do
   ok("custom help names the addon Custom path", Settings.CUSTOM_IMAGE_HELP:find("KurtStillOwesMe\\Custom\\casino.tga", 1, true) ~= nil)
   ok("custom help says to fully restart WoW", Settings.CUSTOM_IMAGE_HELP:find("Fully restart World of Warcraft", 1, true) ~= nil)
   ok("custom help mentions CurseForge wipe risk", Settings.CUSTOM_IMAGE_HELP:find("CurseForge updates may wipe", 1, true) ~= nil)
+end
+
+do
+  local fresh = Settings.ApplyRoleDefault({}, true)
+  ok("a new install waits for the role prompt", fresh.needsRolePrompt == true and fresh.role == nil)
+  local upgraded = Settings.ApplyRoleDefault({}, false)
+  eq("an existing save without a role becomes dealer", upgraded.role, "dealer")
+  ok("an existing save skips the role prompt", upgraded.needsRolePrompt == false)
+  local chosen = Settings.ApplyRoleDefault({ role = "gambler" }, false)
+  eq("a saved gambler role is kept", chosen.role, "gambler")
 end
 
 io.stdout:write(string.format("\n%d passed, %d failed\n", passed, failed))

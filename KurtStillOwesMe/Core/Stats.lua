@@ -21,6 +21,7 @@ Stats.TABS = {
   dealer = true,
   stats = true,
   kurtlist = true,
+  gambler = true,
 }
 
 local function ensureTable(value)

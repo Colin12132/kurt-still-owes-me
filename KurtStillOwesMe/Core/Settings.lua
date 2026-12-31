@@ -72,6 +72,11 @@ Settings.CUSTOM_IMAGE_HELP = table.concat({
   "Tradeoff: KSOMCasino.tga in Interface\\ stays after a CurseForge update, but it sits outside the addon folder. casino.tga inside KurtStillOwesMe\\Custom\\ is easier to find, but CurseForge updates may wipe files inside the addon folder. Back up the image before updating either way.",
 }, "\n")
 
+Settings.ROLES = {
+  { value = "dealer", label = "Dealer" },
+  { value = "gambler", label = "Gambler" },
+}
+
 Settings.GAME_MODES = {
   { value = "highlow", label = "High-Low" },
   { value = "deathroll", label = "Deathroll" },
@@ -201,6 +206,14 @@ Settings.SCHEMA = {
     tooltip = "Show the Kurt Owes Me Gold button on the minimap.",
   },
   {
+    key = "role",
+    kind = "choice",
+    default = "dealer",
+    choices = Settings.ROLES,
+    label = "Default role",
+    tooltip = "Gambler puts the Gambler tab first. Dealer puts the Dealer tab first. Every tab stays visible.",
+  },
+  {
     key = "gamblerMode",
     kind = "boolean",
     default = true,
@@ -255,6 +268,13 @@ Settings.SCHEMA = {
     default = true,
     label = "Ban list public line",
     tooltip = "When a banned player tries to enter, post the dealer's short public line once per round.",
+  },
+  {
+    key = "showWagerPopup",
+    kind = "boolean",
+    default = true,
+    label = "Show wager pop-up",
+    tooltip = "Show a live entrant list while a round is open. Rolls appear next to each name.",
   },
   {
     key = "announcePlug",
@@ -624,6 +644,29 @@ function Settings.Migrate(settings)
   end
 
   settings.settingsVersion = Settings.VERSION
+  if settings.role ~= "dealer" and settings.role ~= "gambler" then
+    settings.role = nil
+  end
+  return settings
+end
+
+-- Existing saves without a role become Dealer. A brand-new install waits for the prompt.
+function Settings.ApplyRoleDefault(settings, freshInstall)
+  settings = settings or {}
+  if settings.role == "dealer" or settings.role == "gambler" then
+    settings.needsRolePrompt = false
+    settings.roleChosen = true
+    return settings
+  end
+  if freshInstall then
+    settings.role = nil
+    settings.needsRolePrompt = true
+    settings.roleChosen = false
+    return settings
+  end
+  settings.role = "dealer"
+  settings.needsRolePrompt = false
+  settings.roleChosen = true
   return settings
 end
 

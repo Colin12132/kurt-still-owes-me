@@ -431,8 +431,16 @@ function GamblerUI.RefreshStatsList()
   end
 end
 
+local refreshPanel
+
 function GamblerUI.Refresh()
   if not frame then
+    if refreshPanel then
+      refreshPanel()
+    end
+    if ns.WagerPopup and ns.WagerPopup.Refresh then
+      ns.WagerPopup.Refresh()
+    end
     return
   end
   syncGamblerCountdown()
@@ -517,6 +525,10 @@ function GamblerUI.Refresh()
   end
   if Tabs and Tabs.Select then
     Tabs.Select(frame, tab)
+  end
+  refreshPanel()
+  if ns.WagerPopup and ns.WagerPopup.Refresh then
+    ns.WagerPopup.Refresh()
   end
 end
 
@@ -785,10 +797,13 @@ function GamblerUI.Show()
     Compat.Print("Gambler mode is off. Turn it on in settings or type /ksom gambler.")
     return
   end
-  GamblerUI.Create()
-  frame:Show()
-  frame:SetScale(settings().windowScale or 1)
-  GamblerUI.ApplyScreenBounds()
+  -- The Gambler tab lives in the main window. /ksom gambler opens that tab.
+  if ns.UI and ns.UI.Show then
+    ns.UI.Show()
+    if ns.UI.SelectTab then
+      ns.UI.SelectTab("gambler")
+    end
+  end
   GamblerUI.Refresh()
 end
 
@@ -892,6 +907,124 @@ function GamblerUI.HandleChat(event, message, sender)
   if changed then
     GamblerUI.Refresh()
   end
+end
+
+function GamblerUI.Join()
+  sendChannelMessage("1", "gamblerJoin")
+end
+
+function GamblerUI.OptOut()
+  sendChannelMessage("-1", "gamblerOptOut")
+end
+
+function GamblerUI.Roll()
+  doRoll()
+end
+
+local panel
+
+function GamblerUI.CreatePanel(host)
+  if panel or not host then
+    return panel
+  end
+  panel = CreateFrame("Frame", nil, host)
+  if ns.Tabs and ns.Tabs.PlaceBelowBar then
+    ns.Tabs.PlaceBelowBar(panel, host)
+  else
+    panel:SetPoint("TOPLEFT", host, "TOPLEFT", 12, -Layout.CONTENT_TOP)
+  end
+  panel:SetPoint("BOTTOMRIGHT", host, "BOTTOMRIGHT", -12, 12)
+  panel:Hide()
+
+  local stateText = panel:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+  stateText:SetPoint("TOPLEFT", 0, 0)
+  panel.stateText = stateText
+
+  local body = panel:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+  body:SetPoint("TOPLEFT", stateText, "BOTTOMLEFT", 0, -8)
+  body:SetPoint("RIGHT", panel, "RIGHT", 0, 0)
+  body:SetJustifyH("LEFT")
+  body:SetJustifyV("TOP")
+  panel.body = body
+
+  local statsButton = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
+  statsButton:SetSize(80, 22)
+  statsButton:SetPoint("TOPRIGHT", panel, "TOPRIGHT", 0, 0)
+  statsButton:SetText("My Stats")
+  statsButton:SetScript("OnClick", function()
+    panel.showStats = not panel.showStats
+    GamblerUI.Refresh()
+  end)
+  panel.statsButton = statsButton
+
+  local joinButton = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
+  joinButton:SetSize(90, 22)
+  joinButton:SetPoint("BOTTOMLEFT", panel, "BOTTOMLEFT", 0, 0)
+  joinButton:SetText("Join")
+  joinButton:SetScript("OnClick", function()
+    GamblerUI.Join()
+  end)
+  panel.joinButton = joinButton
+
+  local optOutButton = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
+  optOutButton:SetSize(90, 22)
+  optOutButton:SetPoint("LEFT", joinButton, "RIGHT", 8, 0)
+  optOutButton:SetText("Opt out")
+  optOutButton:SetScript("OnClick", function()
+    GamblerUI.OptOut()
+  end)
+  panel.optOutButton = optOutButton
+
+  local rollButton = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
+  rollButton:SetSize(90, 22)
+  rollButton:SetPoint("LEFT", optOutButton, "RIGHT", 8, 0)
+  rollButton:SetText("Roll")
+  rollButton:SetScript("OnClick", function()
+    GamblerUI.Roll()
+  end)
+  panel.rollButton = rollButton
+
+  host.gamblerPanel = panel
+  return panel
+end
+
+function GamblerUI.SetPanelShown(shown)
+  if panel then
+    panel:SetShown(shown and true or false)
+  end
+end
+
+function refreshPanel()
+  if not panel then
+    return
+  end
+  local current = session()
+  local label = "No game in progress"
+  if current.state == "entries" then
+    label = "Entries are open"
+  elseif current.state == "rolling" or current.state == "tie" then
+    label = "Rolls are open"
+  elseif current.state == "complete" then
+    label = "Round complete"
+  elseif current.state == "cancelled" then
+    label = "Round cancelled"
+  end
+  panel.stateText:SetText(label)
+  if panel.showStats then
+    local rows = gamblerStatRows()
+    local lines = { "Your gambler record." }
+    for i = 1, math.min(#rows, 12) do
+      local row = rows[i]
+      lines[#lines + 1] = tostring(row.typeLabel or row.kind or "Round") .. "  " .. tostring(row.outcome or "")
+    end
+    panel.body:SetText(table.concat(lines, "\n"))
+  else
+    panel.body:SetText(table.concat(tableLines(), "\n"))
+  end
+  local buttons = Gambler.Buttons(current, playerName())
+  setButtonReady(panel.joinButton, buttons.join, "gamblerJoin")
+  setButtonReady(panel.optOutButton, buttons.optOut, "gamblerOptOut")
+  setButtonReady(panel.rollButton, buttons.roll, "gamblerRoll")
 end
 
 function GamblerUI.HandleSystem(message)

@@ -38,6 +38,12 @@ local function refresh()
   if UI and UI.Refresh then
     UI.Refresh()
   end
+  if ns.GamblerUI and ns.GamblerUI.Refresh then
+    ns.GamblerUI.Refresh()
+  end
+  if ns.WagerPopup and ns.WagerPopup.Refresh then
+    ns.WagerPopup.Refresh()
+  end
 end
 
 local function ensureThrottle()
@@ -250,6 +256,9 @@ function Controller.OpenEntries(wagerText, channel, forFun)
     GamblerUI.AnnounceCasino()
   end
   Controller.StartEntryTimer()
+  if ns.WagerPopup and ns.WagerPopup.RoundOpened then
+    ns.WagerPopup.RoundOpened()
+  end
   beginActionCooldown("open")
   return true
 end
@@ -322,6 +331,9 @@ function Controller.Cancel()
   end
   ns.payoutApplied = false
   Announcer.Cancel(channel, forFun)
+  if ns.WagerPopup and ns.WagerPopup.Refresh then
+    ns.WagerPopup.Refresh()
+  end
   beginActionCooldown("cancel")
   return true
 end
@@ -833,6 +845,9 @@ function Controller.HandleSystemMessage(message)
       refresh()
     end
   end
+  if ns.WagerPopup and ns.WagerPopup.Refresh then
+    ns.WagerPopup.Refresh()
+  end
 end
 
 local function handleSlash(msg)
@@ -1020,6 +1035,9 @@ eventFrame:SetScript("OnEvent", function(_, event, ...)
       SettingsPanel.Register()
     end
     UI.Create()
+    if ns.RolePrompt and ns.RolePrompt.ShowIfNeeded then
+      ns.RolePrompt.ShowIfNeeded()
+    end
     if MinimapButton and MinimapButton.Create then
       MinimapButton.Create()
     end

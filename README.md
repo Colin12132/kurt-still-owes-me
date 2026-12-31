@@ -15,9 +15,10 @@ What it does right now:
 - Kurt List for people who don't pay
 - Tracks debts and payments, including trades and mail
 - Minimap button and Addon Compartment entry
-- Gambler window for players who are not dealing
+- Gambler tab in the main window, plus a live wager pop-up
+- Default role prompt for Gambler or Dealer
 
-Type `/ksom` to open the dealer window. Type `/ksom gambler` to open the Gambler window. Left-click the minimap button to open the dealer window while you are dealing, or the Gambler window otherwise. Right-click opens settings. Drag the button around the minimap edge to move it.
+Type `/ksom` to open the main window on your default role's first tab. Type `/ksom gambler` to open the same window on the Gambler tab. Left-click the minimap button to open the main window. Right-click opens settings. Right-click opens settings. Drag the button around the minimap edge to move it.
 
 I'm a comp sci student, I work full time, and I raid, so updates come when they come. If you have ideas or find a bug, drop a comment. I read all of them.
 
@@ -43,7 +44,7 @@ Check **For Fun (no gold)** before opening entries to play for bragging rights. 
 
 **High-Low** is the usual table. **Deathroll** is classic 1v1. First two players to type `1` are in. Kurt coin-flips who goes first, unless settings say entry order. The first player `/roll`s the starting roll, which is the wager unless you set a separate start. Each next roll is `/roll` the previous result. A `1` loses and owes the wager. For Fun deathroll is bragging rights only. **Remind** pings whoever's turn it is. `-1` mid-game is a forfeit.
 
-The main window has **Dealer**, **Stats**, and **Kurt List** tabs in a row under the title bar. The Gambler window uses the same in-frame tabs for **Table** and **My Stats**. Dealer is the usual table. Stats shows saved player totals, recent rounds, and debts. History has a Type column: High-Low, For Fun, Deathroll, Deathroll (For Fun), or Practice. A filter at the top can show All, High-Low, For Fun, Deathroll, or Practice, and it also filters the player totals and summary. The last filter is remembered. Practice rounds stay in history and are marked. **Stats - Post in Chat** lives on the Stats tab, posts the short chat summary, and keeps the 3-second cooldown. **Reset stats** asks for confirmation first. The window remembers the last tab, and resize plus scale apply across tabs.
+The main window tabs sit in a row under the title bar. Dealer role order is **Dealer**, **Stats**, **Kurt List**, **Gambler**. Gambler role order is **Gambler**, **Stats**, **Kurt List**, **Dealer**. The Gambler tab has Join, Roll, Opt out, the current round, and My Stats. While a round is open, a wager pop-up lists entrants and fills in each roll. Turn that pop-up off in settings if you do not want it. Dealer is the usual table. Stats shows saved player totals, recent rounds, and debts. History has a Type column: High-Low, For Fun, Deathroll, Deathroll (For Fun), or Practice. A filter at the top can show All, High-Low, For Fun, Deathroll, or Practice, and it also filters the player totals and summary. The last filter is remembered. Practice rounds stay in history and are marked. **Stats - Post in Chat** lives on the Stats tab, posts the short chat summary, and keeps the 3-second cooldown. **Reset stats** asks for confirmation first. The window remembers the last tab, and resize plus scale apply across tabs.
 
 Gold rounds create a debt for the loser. For Fun and practice rounds do not. The dealer can mark a debt paid, partial, unpaid, or forgiven from the Stats tab or with `/ksom debt`. Incoming trade gold and mailbox gold from the loser get matched when the dealer was the winner, or anytime if **Dealer collects payments** is on. Unopened mail from a debtor is flagged until the gold is taken.
 

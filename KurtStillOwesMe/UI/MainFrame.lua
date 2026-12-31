@@ -235,6 +235,12 @@ function UI.Refresh()
     end
     return
   end
+  if selectedTab == "gambler" then
+    if ns.GamblerUI and ns.GamblerUI.Refresh then
+      ns.GamblerUI.Refresh()
+    end
+    return
+  end
 
   local snapshot = ns.engine:GetSnapshot()
   local settings = Database.Settings()
@@ -479,9 +485,7 @@ function UI.Create()
     return tab
   end
 
-  makeTab("dealer", "Dealer", 1)
-  makeTab("stats", "Stats", 2)
-  makeTab("kurtlist", "Kurt List", 3)
+  UI.BuildTabs()
   UI.LayoutTabs()
 
   local portrait = frame:CreateTexture(nil, "ARTWORK")
@@ -770,6 +774,9 @@ function UI.Create()
   if KurtListTab and KurtListTab.Create then
     KurtListTab.Create(frame)
   end
+  if ns.GamblerUI and ns.GamblerUI.CreatePanel then
+    ns.GamblerUI.CreatePanel(frame)
+  end
 
   UI.ApplySettings()
   UI.SelectTab(Database.Settings().lastTab)
@@ -831,6 +838,53 @@ local function setDealerShown(shown)
   end
 end
 
+local TAB_LABELS = {
+  dealer = "Dealer",
+  stats = "Stats",
+  kurtlist = "Kurt List",
+  gambler = "Gambler",
+}
+
+function UI.BuildTabs()
+  if not frame then
+    return
+  end
+  Tabs.CreateBar(frame)
+  frame.tabs = frame.tabs or {}
+  local order = Layout.TabOrder(Database.Settings().role)
+  local byId = {}
+  for i = 1, #frame.tabs do
+    byId[frame.tabs[i].tabId] = frame.tabs[i]
+  end
+  local rebuilt = {}
+  for i = 1, #order do
+    local id = order[i]
+    local tab = byId[id]
+    if not tab then
+      tab = Tabs.Create(frame.tabBar, "KurtStillOwesMeFrameTab" .. id, TAB_LABELS[id] or id, function()
+        UI.SelectTab(id)
+      end)
+      tab.tabId = id
+    end
+    tab:SetID(i)
+    rebuilt[i] = tab
+  end
+  frame.tabs = rebuilt
+  UI.LayoutTabs()
+end
+
+function UI.ApplyRole()
+  if not frame then
+    return
+  end
+  UI.BuildTabs()
+  UI.SelectTab(Layout.MainTab(Database.Settings().role))
+end
+
+function UI.GetFrame()
+  return frame
+end
+
 function UI.LayoutTabs()
   if Tabs and Tabs.Layout then
     Tabs.Layout(frame)
@@ -850,6 +904,9 @@ function UI.SelectTab(tab)
   end
   if KurtListTab and KurtListTab.SetShown then
     KurtListTab.SetShown(frame, tab == "kurtlist")
+  end
+  if ns.GamblerUI and ns.GamblerUI.SetPanelShown then
+    ns.GamblerUI.SetPanelShown(tab == "gambler")
   end
   if Tabs and Tabs.Select then
     Tabs.Select(frame, tab)
@@ -1027,7 +1084,7 @@ function UI.Toggle()
   else
     frame:Show()
     UI.ApplySettings()
-    UI.Refresh()
+    UI.SelectTab(Layout.MainTab(Database.Settings().role))
   end
 end
 
@@ -1035,7 +1092,7 @@ function UI.Show()
   UI.Create()
   frame:Show()
   UI.ApplySettings()
-  UI.Refresh()
+  UI.SelectTab(Layout.MainTab(Database.Settings().role))
 end
 
 return UI

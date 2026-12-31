@@ -384,8 +384,26 @@ function Layout.TabsFit(frameWidth, widths, gap, inset)
   return Layout.TabsTotalWidth(widths, gap) <= (frameWidth - inset * 2)
 end
 
+function Layout.NormalizeRole(role)
+  if role == "gambler" then
+    return "gambler"
+  end
+  return "dealer"
+end
+
+function Layout.TabOrder(role)
+  if Layout.NormalizeRole(role) == "gambler" then
+    return { "gambler", "stats", "kurtlist", "dealer" }
+  end
+  return { "dealer", "stats", "kurtlist", "gambler" }
+end
+
+function Layout.MainTab(role)
+  return Layout.TabOrder(role)[1]
+end
+
 function Layout.NormalizeTab(tab)
-  if tab == "stats" or tab == "kurtlist" then
+  if tab == "stats" or tab == "kurtlist" or tab == "gambler" then
     return tab
   end
   return "dealer"

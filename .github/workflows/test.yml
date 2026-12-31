@@ -44,6 +44,8 @@ jobs:
         run: lua5.1 tests/persona_spec.lua
       - name: Run entry timer tests
         run: lua5.1 tests/entrytimer_spec.lua
+      - name: Run wager board tests
+        run: lua5.1 tests/wagerboard_spec.lua
       - name: Syntax-check addon Lua
         run: |
           set -euo pipefail
