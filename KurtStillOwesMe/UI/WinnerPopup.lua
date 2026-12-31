@@ -244,6 +244,10 @@ function WinnerPopup.Create()
   if frame.TitleText then
     frame.TitleText:SetText("Winner")
   end
+  frame.simBadge = frame:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+  frame.simBadge:SetPoint("TOP", frame, "TOP", 0, -6)
+  frame.simBadge:SetText("SIMULATION")
+  frame.simBadge:Hide()
   tinsert(UISpecialFrames, frame:GetName())
   restorePopup()
 
@@ -296,7 +300,10 @@ function WinnerPopup.Create()
 end
 
 function WinnerPopup.ShowResult(result)
-  if not enabled() or not result or result.practice or not result.winner then
+  if not result or not result.winner then
+    return
+  end
+  if not result.simulation and (not enabled() or result.practice) then
     return
   end
   local key = tostring(result.winner) .. ":" .. tostring(result.payout or 0) .. ":" .. tostring(result.high or result.low or "")
@@ -319,7 +326,17 @@ function WinnerPopup.ShowResult(result)
   end
   frame.rollText:SetText(string.format("Roll %s    Won %dg", tostring(winningRoll or "?"), gold))
   paintPortrait(winner)
-  requestStats(winner)
+  if frame.simBadge then
+    frame.simBadge:SetShown(result.simulation and true or false)
+  end
+  if frame.TitleText then
+    frame.TitleText:SetText(result.simulation and "SIMULATION" or "Winner")
+  end
+  if result.simulation then
+    frame.stats:SetText("SIMULATION — no stats recorded")
+  else
+    requestStats(winner)
+  end
   local me = UnitName and UnitName("player")
   local dealerRolls = Database.Get().dealerRollStats
   if me and shortKey(me) == shortKey(winner) and dealerRolls and (dealerRolls.games or 0) > 0 then

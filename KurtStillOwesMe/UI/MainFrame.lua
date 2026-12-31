@@ -324,6 +324,9 @@ function UI.Refresh()
   end
 
   local snapshot = ns.engine:GetSnapshot()
+  if ns.SimulateUI and ns.SimulateUI.IsActive and ns.SimulateUI.IsActive() and ns.SimulateUI.View() == "dealer" and ns.SimulateUI.Engine() then
+    snapshot = ns.SimulateUI.Engine():GetSnapshot()
+  end
   local settings = Database.Settings()
   local roundLocked = Layout.RoundOptionLocked(snapshot.state)
   local forFun = roundLocked and snapshot.forFun or (settings.forFun == true)
@@ -408,6 +411,18 @@ function UI.Refresh()
   setButtonEnabled(frame.remindButton, actionEnabled(snapshot.state == "ROLLING" or snapshot.state == "TIEBREAKER", "remind"))
   setButtonEnabled(frame.finishButton, actionEnabled(snapshot.state == "ROLLING" or snapshot.state == "TIEBREAKER", "finish"))
   setButtonEnabled(frame.cancelButton, actionEnabled(not idleOrDone, "cancel"))
+  local simActive = ns.SimulateUI and ns.SimulateUI.IsActive and ns.SimulateUI.IsActive()
+  local realActive = ns.Simulate and ns.Simulate.RealRoundActive and ns.Simulate.RealRoundActive(ns.engine:GetState())
+  if frame.simulateButton then
+    setButtonEnabled(frame.simulateButton, not realActive and not simActive)
+    setButtonEnabled(frame.simViewButton, not simActive)
+    setButtonEnabled(frame.botMinus, not simActive)
+    setButtonEnabled(frame.botPlus, not simActive)
+    frame.stopSimButton:SetShown(simActive and true or false)
+    if simActive then
+      setButtonEnabled(frame.openButton, false)
+    end
+  end
   if frame.tabButton then
     local settings = Database.Settings()
     local debts = Database.Debts and Database.Debts() or {}
@@ -547,6 +562,9 @@ function UI.Create()
     refreshScrollBox()
     if frame.statsPanel and frame.statsPanel.scrollBox and frame.statsPanel.scrollBox.FullUpdate then
       frame.statsPanel.scrollBox:FullUpdate()
+    end
+    if frame.statsPanel and frame.statsPanel:IsShown() and StatsTab and StatsTab.Refresh then
+      StatsTab.Refresh(frame)
     end
     if frame.kurtListPanel and KurtListTab and KurtListTab.Refresh then
       KurtListTab.Refresh(frame)
@@ -835,6 +853,63 @@ function UI.Create()
   end)
   frame.cancelButton = cancelButton
 
+  local simulateButton = makeButton(frame, "Simulate", 90)
+  simulateButton:SetPoint("LEFT", remindButton, "RIGHT", 6, 0)
+  simulateButton:SetScript("OnClick", function()
+    if ns.SimulateUI and ns.SimulateUI.Start then
+      ns.SimulateUI.Start()
+    end
+  end)
+  frame.simulateButton = simulateButton
+
+  local simViewButton = makeButton(frame, "As Gambler", 100)
+  simViewButton:SetPoint("LEFT", simulateButton, "RIGHT", 6, 0)
+  simViewButton:SetScript("OnClick", function()
+    if not ns.SimulateUI then
+      return
+    end
+    local nextView = ns.SimulateUI.View() == "gambler" and "dealer" or "gambler"
+    ns.SimulateUI.SetView(nextView)
+    simViewButton:SetText(nextView == "dealer" and "As Dealer" or "As Gambler")
+  end)
+  frame.simViewButton = simViewButton
+
+  local botMinus = makeButton(frame, "-", 24)
+  botMinus:SetPoint("LEFT", simViewButton, "RIGHT", 6, 0)
+  botMinus:SetScript("OnClick", function()
+    if ns.SimulateUI then
+      ns.SimulateUI.SetBotCount((ns.SimulateUI.BotCount() or 0) - 1)
+      if frame.botCountText then
+        frame.botCountText:SetText(tostring(ns.SimulateUI.BotCount()))
+      end
+    end
+  end)
+  frame.botMinus = botMinus
+
+  local botCountText = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+  botCountText:SetPoint("LEFT", botMinus, "RIGHT", 4, 0)
+  botCountText:SetText("0")
+  frame.botCountText = botCountText
+
+  local botPlus = makeButton(frame, "+", 24)
+  botPlus:SetPoint("LEFT", botCountText, "RIGHT", 4, 0)
+  botPlus:SetScript("OnClick", function()
+    if ns.SimulateUI then
+      ns.SimulateUI.SetBotCount((ns.SimulateUI.BotCount() or 0) + 1)
+      frame.botCountText:SetText(tostring(ns.SimulateUI.BotCount()))
+    end
+  end)
+  frame.botPlus = botPlus
+
+  local stopSimButton = makeButton(frame, "Stop sim", 80)
+  stopSimButton:SetPoint("LEFT", cancelButton, "RIGHT", 6, 0)
+  stopSimButton:SetScript("OnClick", function()
+    if ns.SimulateUI and ns.SimulateUI.Stop then
+      ns.SimulateUI.Stop()
+    end
+  end)
+  frame.stopSimButton = stopSimButton
+
   local tabButton = makeButton(frame, "Put on tab", 100)
   tabButton:SetPoint("LEFT", cancelButton, "RIGHT", 6, 0)
   tabButton:SetScript("OnClick", function()
@@ -938,6 +1013,12 @@ local function setDealerShown(shown)
     frame.finishButton,
     frame.cancelButton,
     frame.tabButton,
+    frame.simulateButton,
+    frame.simViewButton,
+    frame.botMinus,
+    frame.botPlus,
+    frame.botCountText,
+    frame.stopSimButton,
   }
   for i = 1, #frame.channelButtons do
     widgets[#widgets + 1] = frame.channelButtons[i]
