@@ -12,13 +12,14 @@ Players type `1` to enter a wager. Everyone `/roll`s that amount. The highest ro
 - Localized `/roll` parsing from `RANDOM_ROLL_RESULT`
 - Automatic high and low tie-breakers
 - Session and all-time gold ledgers
+- For Fun rounds with no gold, kept out of the gold ledgers
 - Slash commands for every dealer action
 - 3-second cooldown on chat-posting dealer buttons so spam clicks post once
 - Pure Lua engine that can be unit-tested outside the game
 
 ## How a round works
 
-1. The dealer opens the window with `/ksom` (or `/kurt`), enters a wager such as `10000`, picks a channel, and clicks **Open Entries**.
+1. The dealer opens the window with `/ksom` (or `/kurt`), enters a wager, picks a channel, and clicks **Open Entries**. The default wager is `1000000`, the highest `/roll` range. Retail gold can go to `9999999`, but `/roll` cannot.
 2. Kurt announces that the table is open. Players type `1` to enter or `-1` to leave.
 3. The dealer clicks **Start Rolls**. Kurt tells everyone to `/roll 10000`.
 4. The addon records each entrant's first valid `1-10000` roll.
@@ -26,7 +27,11 @@ Players type `1` to enter a wager. Everyone `/roll`s that amount. The highest ro
 6. If two or more players tie for highest or lowest, only those tied players `/roll` again until one winner and one loser remain. The gold amount still uses the original high and low rolls.
 7. If every recorded roll is identical, the round is a `0g` push.
 
-Use **Remind** to call out entrants who still have not rolled. **Finish** settles with the rolls recorded so far (at least two). **Cancel** closes the table with no gold change.
+Use **Remind** to call out entrants who still have not rolled. **Finish** settles with the rolls recorded so far (at least two, or the single practice roll). **Cancel** closes the table with no gold change.
+
+One entrant is enough to start. That solo round is a practice roll: Kurt announces the roll, records no debt, and does not start a tie-break.
+
+Check **For Fun (no gold)** before opening entries to play for bragging rights. The round still uses type `1`, `/roll`, and the usual tie-breaks, but nobody owes gold and the result stays out of the gold ledgers. For Fun rolls default to `1-100`, WoW's ordinary `/roll` range, so the table does not look like a `1,000,000g` gold round. The same box can set another range from `2` to `1,000,000`. The checkbox and the range lock while a round is open.
 
 ## Installation
 
@@ -51,6 +56,7 @@ To enable CurseForge uploads, create the project, put its ID in the TOC as `## X
 | --- | --- |
 | `/ksom` or `/kurt` | Toggle the dealer window |
 | `/ksom start <amount>` | Open entries for a wager |
+| `/ksom start fun [range]` | Open a For Fun round. The default range is `100`. |
 | `/ksom roll` | Close entries and start rolls |
 | `/ksom remind` | Announce who still needs to roll |
 | `/ksom finish` | Settle with the rolls recorded so far |
@@ -79,8 +85,9 @@ If that file is not present yet, the dealer window falls back to the built-in go
 `KurtStillOwesMeDB` stores:
 
 - All-time net gold per player
+- Separate For Fun win and loss counts
 - Default wager, default announce channel, window position and size
-- Kurt's flavor lines, chat button cooldown, window lock, window scale, and portrait visibility
+- Kurt's flavor lines, chat button cooldown, window lock, window scale, portrait visibility, For Fun mode, and the For Fun roll range
 
 Session gold lasts until logout, `/reload`, or `/ksom resetstats`.
 
@@ -91,6 +98,8 @@ lua5.1 tests/engine_spec.lua
 lua5.1 tests/layout_spec.lua
 lua5.1 tests/throttle_spec.lua
 lua5.1 tests/settings_spec.lua
+lua5.1 tests/announcer_spec.lua
+lua5.1 tests/database_spec.lua
 find KurtStillOwesMe -name '*.lua' -exec luac5.1 -p {} \;
 ```
 

@@ -40,12 +40,12 @@ Settings.SCHEMA = {
   {
     key = "defaultWager",
     kind = "number",
-    default = 10000,
+    default = 1000000,
     min = 2,
     max = 1000000,
     step = 100,
     label = "Default wager",
-    tooltip = "Gold amount filled in when the dealer window opens.",
+    tooltip = "Gold amount filled in when the dealer window opens. The maximum is 1,000,000 because that is the /roll limit.",
   },
   {
     key = "chatCooldown",
@@ -80,6 +80,13 @@ Settings.SCHEMA = {
     default = true,
     label = "Show Kurt portrait",
     tooltip = "Show or hide Kurt's photo in the dealer window.",
+  },
+  {
+    key = "announcePlug",
+    kind = "boolean",
+    default = true,
+    label = "CurseForge plug on open",
+    tooltip = "When entries open, also post a short CurseForge download line.",
   },
 }
 
@@ -209,6 +216,21 @@ end
 
 function Settings.GetOption(key)
   return findOption(key)
+end
+
+function Settings.ApplyWindowReset(settings)
+  if type(settings) ~= "table" then
+    settings = {}
+  end
+  local window = Settings.WINDOW_DEFAULTS
+  settings.point = window.point
+  settings.relativePoint = window.relativePoint
+  settings.x = window.x
+  settings.y = window.y
+  settings.width = window.width
+  settings.height = window.height
+  settings.windowScale = Settings.DEFAULTS.windowScale
+  return settings
 end
 
 local addonName, ns = ...
