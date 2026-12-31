@@ -1,23 +1,26 @@
 # Kurt Still Owes Me - Gambling WoW addon
 
-A Retail World of Warcraft addon for guild, raid, and party gold high-low rolls, hosted by **Kurt**, a cheeky Undermine goblin casino dealer.
+Kurt Owes Me Gold is a gold gambling addon for retail WoW. One person deals, everyone types 1 to get in, and then everybody rolls. The highest roll wins, the lowest roll pays up, and the payout is the difference between the two rolls.
 
-Players type `1` to enter a wager. Everyone `/roll`s that amount. The highest roll wins, the lowest roll loses, and the loser owes the winner the difference.
+What it does right now:
+- Run rolls in raid, party, guild, or say
+- Handles ties automatically with re-rolls
+- Keeps track of who won, who lost, and who owes what
+- Kurt chimes in with a little trash talk (you can turn him off)
+- 3-second cooldown on buttons so nobody spams chat
+- Stats tab with player records and recent rounds
+- For Fun rounds with no gold
+- Your Casino name and picture
+- Kurt List for people who don't pay
+- Tracks debts and payments, including trades and mail
 
-## Features
+Type /ksom to open the dealer window.
 
-- Dealer window with Kurt's photo (`Media/kurt.tga`), wager box, channel picker, and a scrolling entrant list
-- Chat entry tracking for Raid, Party, Guild, or Say
-- Cross-realm name handling (`Name-Realm`)
-- Localized `/roll` parsing from `RANDOM_ROLL_RESULT`
-- Automatic high and low tie-breakers
-- Session and all-time gold ledgers
-- For Fun rounds with no gold, kept out of the gold ledgers
-- Dealer and Stats tabs in the main window
-- Kurt List for characters the dealer will not seat until they pay up, including optional Battle.net friend account bans
-- Slash commands for every dealer action
-- 3-second cooldown on chat-posting dealer buttons so spam clicks post once
-- Pure Lua engine that can be unit-tested outside the game
+I'm a comp sci student, I work full time, and I raid, so updates come when they come. If you have ideas or find a bug, drop a comment. I read all of them.
+
+Dedicated to Kurt, who never paid up and never once did a starsplinter right. RIP Kurt.
+
+- Ruby
 
 ## How a round works
 
@@ -35,7 +38,13 @@ One entrant is enough to start. That solo round is a practice roll: Kurt announc
 
 Check **For Fun (no gold)** before opening entries to play for bragging rights. The round still uses type `1`, `/roll`, and the usual tie-breaks, but nobody owes gold and the result stays out of the gold ledgers. For Fun rolls default to `1-100`, WoW's ordinary `/roll` range, so the table does not look like a `1,000,000g` gold round. The same box can set another range from `2` to `1,000,000`. The checkbox and the range lock while a round is open.
 
-The main window has **Dealer** and **Stats** tabs. Dealer is the usual table. Stats shows saved player totals, For Fun records, and recent round history. Practice rounds stay in history and are marked. **Stats - Post in Chat** lives on the Stats tab, posts the short chat summary, and keeps the 3-second cooldown. **Reset stats** asks for confirmation first. The window remembers the last tab, and resize plus scale apply to both tabs.
+The main window has **Dealer**, **Stats**, and **Kurt List** tabs. Dealer is the usual table. Stats shows saved player totals, For Fun records, recent rounds, and debts. Practice rounds stay in history and are marked. **Stats - Post in Chat** lives on the Stats tab, posts the short chat summary, and keeps the 3-second cooldown. **Reset stats** asks for confirmation first. The window remembers the last tab, and resize plus scale apply across tabs.
+
+Gold rounds create a debt for the loser. For Fun and practice rounds do not. The dealer can mark a debt paid, partial, unpaid, or forgiven from the Stats tab or with `/ksom debt`. Incoming trade gold and mailbox gold from the loser get matched when the dealer was the winner, or anytime if **Dealer collects payments** is on. Unopened mail from a debtor is flagged until the gold is taken.
+
+If a debt sits unpaid past the deadline (7 days by default, 1 to 30 in settings), the loser can go on the Kurt List. Auto-add is on by default. Turn it off and the Stats tab offers a one-click add instead. The dealer can always ban or unban by hand. If you unban someone who was auto-added for a debt, that same debt will not put them back on the list. A later unpaid debt still can. **Never auto-ban** is there if you want to skip someone entirely.
+
+The Kurt List lives on the dealer's machine. Other players cannot add or remove names with an addon message. A winner can confirm **They paid me**, which marks the debt paid, but taking someone off the list stays a dealer click.
 
 ## Installation
 
@@ -71,6 +80,10 @@ To enable CurseForge uploads, create the project, put its ID in the TOC as `## X
 | `/ksom kurtlist remove <name>` | Remove a character from the Kurt List |
 | `/ksom kurtlist list` | Show the Kurt List |
 | `/ksom kurtlist reason <name> <text>` | Edit a private Kurt List reason |
+| `/ksom kurtlist never <name>` | Never auto-ban this player |
+| `/ksom kurtlist autoban <name>` | Allow auto-ban again |
+| `/ksom debts` | List recorded debts |
+| `/ksom debt paid\|partial\|unpaid\|forgiven <id>` | Update a debt |
 | `/ksom config` | Open the settings panel |
 | `/ksom help` | Show command help |
 
@@ -96,8 +109,9 @@ If that file is not present yet, the dealer window falls back to the built-in go
 - Separate For Fun win and loss counts
 - Per-player wins, losses, games, biggest win or loss, and recent round history
 - Last selected main-window tab
+- Kurt List, debts, payment matches, and never-auto-ban names
 - Default wager, default announce channel, window position and size
-- Kurt's flavor lines, chat button cooldown, window lock, window scale, portrait visibility, For Fun mode, and the For Fun roll range
+- Kurt's flavor lines, chat button cooldown, window lock, window scale, portrait visibility, For Fun mode, the For Fun roll range, casino name and picture, and debt settings
 
 Session gold lasts until logout, `/reload`, or `/ksom resetstats`.
 
@@ -112,16 +126,19 @@ lua5.1 tests/announcer_spec.lua
 lua5.1 tests/database_spec.lua
 lua5.1 tests/stats_spec.lua
 lua5.1 tests/kurtlist_spec.lua
+lua5.1 tests/debts_spec.lua
 find KurtStillOwesMe -name '*.lua' -exec luac5.1 -p {} \;
 ```
 
-`Core/Engine.lua`, `Core/Stats.lua`, `Core/Settings.lua`, `Core/Throttle.lua`, and `UI/Layout.lua` have no WoW API calls. `Core/Compat.lua` wraps chat, name, and backdrop APIs so other game flavors can be added later.
+`Core/Engine.lua`, `Core/Stats.lua`, `Core/KurtList.lua`, `Core/Debts.lua`, `Core/Settings.lua`, `Core/Throttle.lua`, and `UI/Layout.lua` have no WoW API calls. `Core/Compat.lua` wraps chat, name, and backdrop APIs so other game flavors can be added later.
 
 ## Settings
 
 Open the panel with `/ksom config`, the gear button on the dealer window, or **Options > AddOns > Kurt Still Owes Me**.
 
 **Your Casino** sets the casino name and picture. The name replaces the window title and the name in the open announcement. Picture choices are Kurt, your character portrait, a picked icon, or a custom `.tga`. Custom image steps are in that settings page.
+
+Debt settings cover whether the dealer collects payments, the unpaid deadline, auto-adding non-payers, and public payment lines.
 
 To add a new setting later:
 
