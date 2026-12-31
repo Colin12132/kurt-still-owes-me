@@ -377,6 +377,13 @@ do
   eq("gold format negative", Engine.FormatGold(-5000), "-5,000")
   local wager = Engine.ParseWager("10,000g")
   eq("parse wager with comma and g", wager, 10000)
+  eq("roll maximum wager is accepted", Engine.ParseWager("1000000"), 1000000)
+  local tooHigh, tooHighErr = Engine.ParseWager("1000001")
+  ok("wager above the roll maximum is rejected", tooHigh == nil)
+  ok("roll maximum error mentions the cap", type(tooHighErr) == "string" and tooHighErr:find("1,000,000", 1, true) ~= nil)
+  local goldCap = Engine.ParseWager("9999999")
+  ok("gold cap above the roll maximum is rejected", goldCap == nil)
+  eq("default wager matches the roll maximum", Engine.DEFAULT_WAGER, Engine.MAX_WAGER)
 end
 
 -- Remind list ----------------------------------------------------------------

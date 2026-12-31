@@ -40,12 +40,12 @@ Settings.SCHEMA = {
   {
     key = "defaultWager",
     kind = "number",
-    default = 10000,
+    default = 1000000,
     min = 2,
     max = 1000000,
     step = 100,
     label = "Default wager",
-    tooltip = "Gold amount filled in when the dealer window opens.",
+    tooltip = "Gold amount filled in when the dealer window opens. The maximum is 1,000,000 because that is the /roll limit.",
   },
   {
     key = "chatCooldown",

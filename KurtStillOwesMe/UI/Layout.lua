@@ -129,7 +129,7 @@ end
 
 function Layout.NextWagerBoxText(opts)
   opts = opts or {}
-  local defaultText = tostring(opts.defaultWager or 10000)
+  local defaultText = tostring(opts.defaultWager or 1000000)
   if opts.locked then
     return tostring(opts.roundWager or defaultText)
   end

@@ -18,7 +18,7 @@ Players type `1` to enter a wager. Everyone `/roll`s that amount. The highest ro
 
 ## How a round works
 
-1. The dealer opens the window with `/ksom` (or `/kurt`), enters a wager such as `10000`, picks a channel, and clicks **Open Entries**.
+1. The dealer opens the window with `/ksom` (or `/kurt`), enters a wager, picks a channel, and clicks **Open Entries**. The default wager is `1000000`, the highest `/roll` range. Retail gold can go to `9999999`, but `/roll` cannot.
 2. Kurt announces that the table is open. Players type `1` to enter or `-1` to leave.
 3. The dealer clicks **Start Rolls**. Kurt tells everyone to `/roll 10000`.
 4. The addon records each entrant's first valid `1-10000` roll.

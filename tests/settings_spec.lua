@@ -41,7 +41,7 @@ end
 do
   eq("flavor defaults on", Settings.DEFAULTS.flavor, true)
   eq("default channel is raid", Settings.DEFAULTS.lastChannel, "RAID")
-  eq("default wager is 10000", Settings.DEFAULTS.defaultWager, 10000)
+  eq("default wager is the /roll maximum", Settings.DEFAULTS.defaultWager, 1000000)
   eq("default chat cooldown is 3", Settings.DEFAULTS.chatCooldown, 3)
   eq("window starts unlocked", Settings.DEFAULTS.lockWindow, false)
   eq("default window scale is 1", Settings.DEFAULTS.windowScale, 1)
@@ -55,7 +55,7 @@ do
   local settings = Settings.Migrate({})
   eq("empty table gets flavor default", settings.flavor, true)
   eq("empty table gets raid channel", settings.lastChannel, "RAID")
-  eq("empty table gets default wager", settings.defaultWager, 10000)
+  eq("empty table gets the new default wager", settings.defaultWager, 1000000)
   eq("empty table gets 3 second cooldown", settings.chatCooldown, 3)
   eq("empty table gets unlocked window", settings.lockWindow, false)
   eq("empty table gets scale 1", settings.windowScale, 1)
@@ -110,7 +110,7 @@ do
   })
   eq("invalid flavor text falls back to default", settings.flavor, true)
   eq("unknown channel falls back to raid", settings.lastChannel, "RAID")
-  eq("invalid wager falls back to default", settings.defaultWager, 10000)
+  eq("invalid wager falls back to default", settings.defaultWager, 1000000)
   eq("cooldown above max is clamped", settings.chatCooldown, 10)
   eq("scale below min is clamped", settings.windowScale, 0.8)
   eq("truthy lock value becomes true", settings.lockWindow, true)
@@ -123,6 +123,10 @@ do
   eq("sanitize keeps a valid channel", Settings.SanitizeValue("lastChannel", "SAY"), "SAY")
   eq("sanitize rejects a bad channel", Settings.SanitizeValue("lastChannel", "WHISPER"), "RAID")
   eq("sanitize clamps a tiny wager", Settings.SanitizeValue("defaultWager", 1), 2)
+  eq("sanitize clamps a wager above the roll cap", Settings.SanitizeValue("defaultWager", 9999999), 1000000)
+
+  local unchangedOldDefault = Settings.Migrate({ defaultWager = 10000 })
+  eq("saved 10000 wager is kept because a custom choice cannot be distinguished", unchangedOldDefault.defaultWager, 10000)
   eq("sanitize clamps cooldown below zero", Settings.SanitizeValue("chatCooldown", -4), 0)
 end
 

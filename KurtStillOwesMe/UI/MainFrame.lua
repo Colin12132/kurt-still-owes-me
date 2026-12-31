@@ -148,13 +148,13 @@ function UI.Refresh()
     hasFocus = frame.wagerBox.HasFocus and frame.wagerBox:HasFocus(),
     currentText = frame.wagerBox:GetText(),
     roundWager = snapshot.wager,
-    defaultWager = settings.defaultWager or 10000,
+    defaultWager = settings.defaultWager or Engine.DEFAULT_WAGER,
     syncedDefault = frame.wagerBox.syncedDefault,
   })
   if frame.wagerBox:GetText() ~= nextWagerText then
     frame.wagerBox:SetText(nextWagerText)
   end
-  frame.wagerBox.syncedDefault = settings.defaultWager or 10000
+  frame.wagerBox.syncedDefault = settings.defaultWager or Engine.DEFAULT_WAGER
   frame.stateText:SetText(STATE_LABELS[snapshot.state] or snapshot.state)
 
   local selected = snapshot.channel or settings.lastChannel or "RAID"

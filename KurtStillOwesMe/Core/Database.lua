@@ -7,7 +7,7 @@ local Database = {}
 ns.Database = Database
 
 local DEFAULTS = (Settings and Settings.DEFAULTS) or {
-  defaultWager = 10000,
+  defaultWager = 1000000,
   lastChannel = "RAID",
   flavor = true,
   point = "CENTER",

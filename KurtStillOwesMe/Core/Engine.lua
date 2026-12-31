@@ -20,7 +20,12 @@ Engine.CHANNELS = {
 }
 
 Engine.MIN_WAGER = 2
+-- /roll accepts an upper bound of 1,000,000. Retail gold can go higher
+-- (9,999,999), but the roll range equals the wager, so the wager cannot
+-- exceed the /roll maximum. The original 1,000,000 cap had no comment;
+-- it matches that /roll limit.
 Engine.MAX_WAGER = 1000000
+Engine.DEFAULT_WAGER = 1000000
 Engine.MIN_ENTRANTS = 1
 Engine.DEFAULT_ROLL_FORMAT = "%s rolls %d (%d-%d)"
 
