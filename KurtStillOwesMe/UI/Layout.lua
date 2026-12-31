@@ -1,0 +1,140 @@
+-- Pure layout math for the dealer window.
+-- No WoW UI APIs: this file can be loaded and unit-tested outside the game.
+
+local addonName, ns = ...
+ns = ns or {}
+
+local Layout = {}
+ns.Layout = Layout
+
+Layout.DEFAULT_WIDTH = 480
+Layout.DEFAULT_HEIGHT = 560
+Layout.MIN_WIDTH = 440
+Layout.MIN_HEIGHT = 440
+Layout.MAX_WIDTH = 720
+Layout.MAX_HEIGHT = 860
+Layout.SCREEN_MARGIN = 40
+
+Layout.ROW_HEIGHT = 20
+Layout.LIST_PADDING = 6
+Layout.SCROLLBAR_GUTTER = 22
+
+-- Distances used by the anchored layout. Header is measured from the top of
+-- the frame down to the top of the Entrants box. Bottom reserve is the space
+-- kept under the list for the status line and the two button rows.
+Layout.HEADER_BOTTOM = 200
+Layout.FOOTER_HEIGHT = 28
+Layout.BUTTON_BLOCK = 70
+Layout.LIST_GAP = 8
+Layout.MIN_VISIBLE_ROWS = 5
+
+function Layout.ListBottomReserve()
+  return Layout.FOOTER_HEIGHT + Layout.LIST_GAP + Layout.BUTTON_BLOCK
+end
+
+function Layout.MinListHeight()
+  return Layout.LIST_PADDING * 2 + Layout.ROW_HEIGHT * Layout.MIN_VISIBLE_ROWS
+end
+
+function Layout.EstimatedListHeight(frameHeight)
+  frameHeight = tonumber(frameHeight) or 0
+  return frameHeight - Layout.HEADER_BOTTOM - Layout.ListBottomReserve()
+end
+
+function Layout.VisibleRows(listHeight)
+  local usable = (tonumber(listHeight) or 0) - Layout.LIST_PADDING * 2
+  if usable < Layout.ROW_HEIGHT then
+    return 1
+  end
+  return math.floor(usable / Layout.ROW_HEIGHT)
+end
+
+function Layout.NeedsScrollbar(entrantCount, visibleRows)
+  return (tonumber(entrantCount) or 0) > (tonumber(visibleRows) or 0)
+end
+
+function Layout.HasRoomForStatusAndButtons(frameHeight)
+  return Layout.EstimatedListHeight(frameHeight) >= Layout.MinListHeight()
+end
+
+local function clampNumber(value, minValue, maxValue, fallback)
+  value = tonumber(value)
+  if not value then
+    return fallback
+  end
+  if value < minValue then
+    return minValue
+  end
+  if value > maxValue then
+    return maxValue
+  end
+  return math.floor(value + 0.5)
+end
+
+function Layout.MaxSizeForScreen(screenWidth, screenHeight)
+  local maxWidth = Layout.MAX_WIDTH
+  local maxHeight = Layout.MAX_HEIGHT
+  if type(screenWidth) == "number" and screenWidth > 0 then
+    maxWidth = math.min(maxWidth, math.max(Layout.MIN_WIDTH, screenWidth - Layout.SCREEN_MARGIN))
+  end
+  if type(screenHeight) == "number" and screenHeight > 0 then
+    maxHeight = math.min(maxHeight, math.max(Layout.MIN_HEIGHT, screenHeight - Layout.SCREEN_MARGIN))
+  end
+  return maxWidth, maxHeight
+end
+
+function Layout.ClampSize(width, height, maxWidth, maxHeight)
+  maxWidth = math.max(Layout.MIN_WIDTH, tonumber(maxWidth) or Layout.MAX_WIDTH)
+  maxHeight = math.max(Layout.MIN_HEIGHT, tonumber(maxHeight) or Layout.MAX_HEIGHT)
+  local clampedWidth = clampNumber(width, Layout.MIN_WIDTH, maxWidth, Layout.DEFAULT_WIDTH)
+  local clampedHeight = clampNumber(height, Layout.MIN_HEIGHT, maxHeight, Layout.DEFAULT_HEIGHT)
+  return clampedWidth, clampedHeight
+end
+
+function Layout.StatusText(entry)
+  if not entry then
+    return ""
+  end
+  if entry.status == "waiting" then
+    return "waiting"
+  end
+  if entry.status == "tie_waiting" then
+    return "tie-break"
+  end
+  if entry.status == "tie_rolled" and entry.tieRoll then
+    return "tie " .. tostring(entry.tieRoll)
+  end
+  if entry.roll then
+    return tostring(entry.roll)
+  end
+  return "in"
+end
+
+function Layout.StatusColor(status)
+  if status == "rolled" or status == "tie_rolled" then
+    return 0.45, 0.95, 0.55
+  end
+  if status == "waiting" or status == "tie_waiting" then
+    return 1.00, 0.82, 0.25
+  end
+  return 0.85, 0.85, 0.85
+end
+
+function Layout.EntrantRows(entrants)
+  local rows = {}
+  entrants = entrants or {}
+  for i = 1, #entrants do
+    local entry = entrants[i]
+    local r, g, b = Layout.StatusColor(entry.status)
+    rows[i] = {
+      name = entry.name,
+      statusText = Layout.StatusText(entry),
+      r = r,
+      g = g,
+      b = b,
+    }
+  end
+  return rows
+end
+
+return Layout

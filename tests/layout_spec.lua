@@ -1,0 +1,130 @@
+-- Automated tests for Kurt Still Owes Me dealer-window layout math.
+-- Run from the repository root: lua tests/layout_spec.lua
+
+local function scriptDir()
+  local source = debug.getinfo(1, "S").source
+  if source:sub(1, 1) == "@" then
+    source = source:sub(2)
+  end
+  return source:match("^(.*)[/\\]") or "."
+end
+
+local ROOT = scriptDir() .. "/.."
+local Layout = dofile(ROOT .. "/KurtStillOwesMe/UI/Layout.lua")
+
+local passed = 0
+local failed = 0
+local failures = {}
+
+local function fail(name, message)
+  failed = failed + 1
+  failures[#failures + 1] = name .. ": " .. message
+  io.stderr:write("FAIL  " .. name .. " — " .. message .. "\n")
+end
+
+local function ok(name, condition, message)
+  if condition then
+    passed = passed + 1
+    io.stdout:write("PASS  " .. name .. "\n")
+  else
+    fail(name, message or "assertion failed")
+  end
+end
+
+local function eq(name, actual, expected)
+  if actual == expected then
+    passed = passed + 1
+    io.stdout:write("PASS  " .. name .. "\n")
+  else
+    fail(name, "expected " .. tostring(expected) .. ", got " .. tostring(actual))
+  end
+end
+
+-- Default window must fit the status line and both button rows.
+do
+  ok("default height leaves room for status and buttons", Layout.HasRoomForStatusAndButtons(Layout.DEFAULT_HEIGHT))
+  ok("minimum height leaves room for status and buttons", Layout.HasRoomForStatusAndButtons(Layout.MIN_HEIGHT))
+  ok("default list is taller than the minimum list", Layout.EstimatedListHeight(Layout.DEFAULT_HEIGHT) > Layout.MinListHeight())
+  ok("default window is taller than the old overlapping 520px layout", Layout.DEFAULT_HEIGHT > 520)
+  ok("default size is within min/max", Layout.DEFAULT_WIDTH >= Layout.MIN_WIDTH and Layout.DEFAULT_WIDTH <= Layout.MAX_WIDTH)
+  ok("default height is within min/max", Layout.DEFAULT_HEIGHT >= Layout.MIN_HEIGHT and Layout.DEFAULT_HEIGHT <= Layout.MAX_HEIGHT)
+end
+
+-- Size clamping
+do
+  local width, height = Layout.ClampSize(nil, nil)
+  eq("missing width uses default", width, Layout.DEFAULT_WIDTH)
+  eq("missing height uses default", height, Layout.DEFAULT_HEIGHT)
+
+  width, height = Layout.ClampSize(100, 100)
+  eq("tiny width clamps to minimum", width, Layout.MIN_WIDTH)
+  eq("tiny height clamps to minimum", height, Layout.MIN_HEIGHT)
+
+  width, height = Layout.ClampSize(2000, 2000)
+  eq("huge width clamps to maximum", width, Layout.MAX_WIDTH)
+  eq("huge height clamps to maximum", height, Layout.MAX_HEIGHT)
+
+  width, height = Layout.ClampSize(500.4, 600.6)
+  eq("width rounds to nearest pixel", width, 500)
+  eq("height rounds to nearest pixel", height, 601)
+
+  width, height = Layout.ClampSize(700, 800, 500, 540)
+  eq("screen max width is respected", width, 500)
+  eq("screen max height is respected", height, 540)
+end
+
+-- Screen / UI scale: layout uses UIParent size, not raw monitor resolution.
+do
+  local maxWidth, maxHeight = Layout.MaxSizeForScreen(1920, 1080)
+  eq("large UIParent keeps addon max width", maxWidth, Layout.MAX_WIDTH)
+  eq("large UIParent keeps addon max height", maxHeight, Layout.MAX_HEIGHT)
+
+  maxWidth, maxHeight = Layout.MaxSizeForScreen(400, 400)
+  eq("small UIParent still allows minimum width", maxWidth, Layout.MIN_WIDTH)
+  eq("small UIParent still allows minimum height", maxHeight, Layout.MIN_HEIGHT)
+
+  maxWidth, maxHeight = Layout.MaxSizeForScreen(600, 500)
+  eq("medium UIParent caps width with margin", maxWidth, 560)
+  eq("medium UIParent caps height with margin", maxHeight, 460)
+
+  local width, height = Layout.ClampSize(Layout.DEFAULT_WIDTH, Layout.DEFAULT_HEIGHT, Layout.MaxSizeForScreen(600, 500))
+  eq("default width shrinks on a small UIParent", width, 480)
+  eq("default height shrinks on a small UIParent", height, 460)
+end
+
+-- Visible rows and scrollbar need
+do
+  eq("visible rows for a 12-row list", Layout.VisibleRows(Layout.LIST_PADDING * 2 + Layout.ROW_HEIGHT * 12), 12)
+  eq("visible rows never drop below 1", Layout.VisibleRows(0), 1)
+  ok("raid-sized list needs a scrollbar", Layout.NeedsScrollbar(40, 12))
+  ok("short list does not need a scrollbar", not Layout.NeedsScrollbar(8, 12))
+  ok("exactly full list does not need a scrollbar", not Layout.NeedsScrollbar(12, 12))
+end
+
+-- Entrant row display
+do
+  eq("waiting status text", Layout.StatusText({ status = "waiting" }), "waiting")
+  eq("tie-break status text", Layout.StatusText({ status = "tie_waiting" }), "tie-break")
+  eq("tie roll status text", Layout.StatusText({ status = "tie_rolled", tieRoll = 17 }), "tie 17")
+  eq("recorded roll status text", Layout.StatusText({ status = "rolled", roll = 9000 }), "9000")
+  eq("entered status text", Layout.StatusText({ status = "entered" }), "in")
+
+  local r, g, b = Layout.StatusColor("rolled")
+  ok("rolled status is green", r == 0.45 and g == 0.95 and b == 0.55)
+  r, g, b = Layout.StatusColor("waiting")
+  ok("waiting status is gold", r == 1.00 and g == 0.82 and b == 0.25)
+
+  local rows = Layout.EntrantRows({
+    { name = "Alice", status = "rolled", roll = 9000 },
+    { name = "Bob", status = "waiting" },
+  })
+  eq("entrant row count", #rows, 2)
+  eq("first entrant name", rows[1].name, "Alice")
+  eq("first entrant status", rows[1].statusText, "9000")
+  eq("second entrant status", rows[2].statusText, "waiting")
+end
+
+io.stdout:write(string.format("\n%d passed, %d failed\n", passed, failed))
+if failed > 0 then
+  os.exit(1)
+end

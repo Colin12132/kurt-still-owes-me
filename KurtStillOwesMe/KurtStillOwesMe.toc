@@ -12,5 +12,6 @@ Core\Compat.lua
 Core\Engine.lua
 Core\Database.lua
 Core\Announcer.lua
+UI\Layout.lua
 UI\MainFrame.lua
 Init.lua

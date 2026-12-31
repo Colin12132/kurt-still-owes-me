@@ -6,7 +6,7 @@ Players type `1` to enter a wager. Everyone `/roll`s that amount. The highest ro
 
 ## Features
 
-- Dealer window with Kurt's photo (`Media/kurt.tga`), wager box, channel picker, and live entrant list
+- Dealer window with Kurt's photo (`Media/kurt.tga`), wager box, channel picker, and a scrolling entrant list
 - Chat entry tracking for Raid, Party, Guild, or Say
 - Cross-realm name handling (`Name-Realm`)
 - Localized `/roll` parsing from `RANDOM_ROLL_RESULT`
@@ -77,7 +77,7 @@ If that file is not present yet, the dealer window falls back to the built-in go
 `KurtStillOwesMeDB` stores:
 
 - All-time net gold per player
-- Default wager, last channel, window position
+- Default wager, last channel, window position and size
 - Toggle for Kurt's flavor lines
 
 Session gold lasts until logout, `/reload`, or `/ksom resetstats`.
@@ -86,10 +86,13 @@ Session gold lasts until logout, `/reload`, or `/ksom resetstats`.
 
 ```bash
 lua5.1 tests/engine_spec.lua
+lua5.1 tests/layout_spec.lua
 find KurtStillOwesMe -name '*.lua' -exec luac5.1 -p {} \;
 ```
 
-`Core/Engine.lua` has no WoW API calls. `Core/Compat.lua` wraps chat, name, and backdrop APIs so other game flavors can be added later.
+`Core/Engine.lua` and `UI/Layout.lua` have no WoW API calls. `Core/Compat.lua` wraps chat, name, and backdrop APIs so other game flavors can be added later.
+
+The dealer window uses fixed UI coordinates, so it does not depend on monitor resolution. At a high UI scale the window can take more of the screen; drag the bottom-right corner to resize it, and the addon remembers the size.
 
 ## Roadmap
 
