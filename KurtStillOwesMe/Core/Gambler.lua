@@ -94,19 +94,22 @@ function Gambler.ParseAnnouncement(message)
   if text:find("Download the addon as a gambler", 1, true) then
     return { kind = "plug" }
   end
-  if text:match("^%[KSOM%] Round cancelled%.") then
+  if text:match("^%[KSOM%] Round cancelled%.") or text:match("^%[KSOM%] Not enough players joined%. Round cancelled%.") then
     return { kind = "cancel" }
   end
 
+  local entrySeconds = text:match("%((%d+)s%)")
+  entrySeconds = entrySeconds and tonumber(entrySeconds) or nil
+
   local deathWager = text:match("^%[KSOM%] Deathroll is open for ([%d,]+)g")
   if deathWager then
-    return { kind = "open", mode = "deathroll", forFun = false, wager = parseGold(deathWager) }
+    return { kind = "open", mode = "deathroll", forFun = false, wager = parseGold(deathWager), entrySeconds = entrySeconds }
   end
   if text:match("^%[KSOM%] For Fun deathroll!") then
-    return { kind = "open", mode = "deathroll", forFun = true }
+    return { kind = "open", mode = "deathroll", forFun = true, entrySeconds = entrySeconds }
   end
   if text:match("^%[KSOM%] For Fun round!") then
-    return { kind = "open", mode = "highlow", forFun = true }
+    return { kind = "open", mode = "highlow", forFun = true, entrySeconds = entrySeconds }
   end
   local casino, wager = text:match("^%[KSOM%] (.+) is open for ([%d,]+)g")
   if casino and wager then
@@ -116,6 +119,7 @@ function Gambler.ParseAnnouncement(message)
       forFun = false,
       casinoName = casino,
       wager = parseGold(wager),
+      entrySeconds = entrySeconds,
     }
   end
 
@@ -342,6 +346,8 @@ function Gambler.ApplyAnnouncement(session, event, meta)
     session.wager = event.wager
     session.dealer = meta.sender
     session.channel = meta.channel
+    session.entrySeconds = event.entrySeconds
+    session.entryLeft = event.entrySeconds
     return session, true
   end
   if not session.active then
@@ -349,6 +355,7 @@ function Gambler.ApplyAnnouncement(session, event, meta)
   end
   if event.kind == "start" then
     session.state = "rolling"
+    session.entryLeft = nil
     session.range = event.range
     session.practice = (event.count or 0) <= 1
     session.rolls = {}
@@ -357,6 +364,7 @@ function Gambler.ApplyAnnouncement(session, event, meta)
   end
   if event.kind == "death_start" then
     session.state = "rolling"
+    session.entryLeft = nil
     session.mode = "deathroll"
     session.range = event.range
     session.currentMax = event.range
@@ -403,6 +411,7 @@ function Gambler.ApplyAnnouncement(session, event, meta)
     session.state = "cancelled"
     session.active = false
     session.result = nil
+    session.entryLeft = nil
     return session, true
   end
   if event.kind == "result" then

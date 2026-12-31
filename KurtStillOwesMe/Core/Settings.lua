@@ -96,7 +96,7 @@ Settings.SCHEMA = {
     kind = "boolean",
     default = true,
     label = "Flavor lines",
-    tooltip = "Add the dealer's casino one-liners to chat announcements.",
+    tooltip = "Add one dealer one-liner to the open announcement. Later round messages stay plain.",
   },
   {
     key = "lastChannel",
@@ -141,6 +141,23 @@ Settings.SCHEMA = {
     choices = Settings.DEATHROLL_FIRST,
     label = "Deathroll first player",
     tooltip = "Coin flip, or whoever typed 1 first.",
+  },
+  {
+    key = "autoCloseEntries",
+    kind = "boolean",
+    default = true,
+    label = "Auto-close entries",
+    tooltip = "Close entries and start rolls when the entry timer runs out. Deathroll still waits for Start Rolls once two players are in.",
+  },
+  {
+    key = "entryTime",
+    kind = "number",
+    default = 30,
+    min = 15,
+    max = 120,
+    step = 5,
+    label = "Entry time",
+    tooltip = "Seconds players have to type 1 after Open Entries. From 15 to 120. Default 30.",
   },
   {
     key = "chatCooldown",
@@ -485,6 +502,34 @@ end
 function Settings.DealerSubtitle(settings)
   settings = settings or {}
   return Settings.DealerName(settings.dealerName) .. "  ·  " .. Settings.DealerTitle(settings.dealerTitle)
+end
+
+function Settings.DealerSubtitlePlain(settings)
+  settings = settings or {}
+  return Settings.DealerName(settings.dealerName) .. " " .. Settings.DealerTitle(settings.dealerTitle)
+end
+
+-- True when a second font string is repeating the dealer name and title.
+function Settings.IsDuplicateSubtitle(text, settings)
+  text = tostring(text or ""):gsub("^%s+", ""):gsub("%s+$", "")
+  if text == "" then
+    return false
+  end
+  local subtitle = Settings.DealerSubtitle(settings)
+  local plain = Settings.DealerSubtitlePlain(settings)
+  if text == plain then
+    return true
+  end
+  local compact = text:gsub("%s+", "")
+  local compactSubtitle = subtitle:gsub("%s+", "")
+  local compactPlain = plain:gsub("%s+", "")
+  if compact == compactSubtitle .. compactPlain or compact == compactSubtitle .. compactSubtitle then
+    return true
+  end
+  if text ~= subtitle and text:find(subtitle, 1, true) and text:find(plain, 1, true) then
+    return true
+  end
+  return false
 end
 
 function Settings.FlavorCheckboxLabel(dealerName)

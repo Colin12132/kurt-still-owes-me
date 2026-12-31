@@ -32,6 +32,51 @@ local function session()
   return ns.gamblerSession
 end
 
+local gamblerTicker
+
+local function stopGamblerCountdown()
+  if gamblerTicker and gamblerTicker.Cancel then
+    gamblerTicker:Cancel()
+  end
+  gamblerTicker = nil
+end
+
+local function syncGamblerCountdown()
+  local current = session()
+  if current.state ~= "entries" or not current.entryLeft then
+    stopGamblerCountdown()
+    return
+  end
+  if current.mode == "deathroll" and current.entrants and #current.entrants >= 2 then
+    current.entryLeft = nil
+    stopGamblerCountdown()
+    return
+  end
+  if gamblerTicker or not (C_Timer and C_Timer.NewTicker) then
+    return
+  end
+  gamblerTicker = C_Timer.NewTicker(1, function()
+    local live = session()
+    if live.state ~= "entries" or not live.entryLeft then
+      stopGamblerCountdown()
+      GamblerUI.Refresh()
+      return
+    end
+    if live.mode == "deathroll" and live.entrants and #live.entrants >= 2 then
+      live.entryLeft = nil
+      stopGamblerCountdown()
+      GamblerUI.Refresh()
+      return
+    end
+    live.entryLeft = live.entryLeft - 1
+    if live.entryLeft <= 0 then
+      live.entryLeft = nil
+      stopGamblerCountdown()
+    end
+    GamblerUI.Refresh()
+  end)
+end
+
 local function playerName()
   if Compat.PlayerFullName then
     return Compat.PlayerFullName()
@@ -390,6 +435,7 @@ function GamblerUI.Refresh()
   if not frame then
     return
   end
+  syncGamblerCountdown()
   local current = session()
   local title = current.casinoName or settings().casinoName or "Kurt Owes Me Gold"
   if frame.TitleText then
@@ -402,11 +448,33 @@ function GamblerUI.Refresh()
     local Settings = ns.Settings
     local dealerName = current.dealerName or (Settings and Settings.DealerName and Settings.DealerName(settings().dealerName)) or "Kurt"
     local dealerTitle = current.dealerTitle or (Settings and Settings.DealerTitle and Settings.DealerTitle(settings().dealerTitle)) or "Undermine casino dealer"
-    frame.subtitle:SetText(dealerName .. "  ·  " .. dealerTitle)
+    local subtitleText = dealerName .. "  ·  " .. dealerTitle
+    if Settings and Settings.DealerSubtitle then
+      subtitleText = Settings.DealerSubtitle({ dealerName = dealerName, dealerTitle = dealerTitle })
+    end
+    frame.subtitle:SetText(subtitleText)
+    if frame.GetRegions then
+      local regions = { frame:GetRegions() }
+      for i = 1, #regions do
+        local region = regions[i]
+        if region ~= frame.subtitle and region.GetObjectType and region:GetObjectType() == "FontString" and region.GetText then
+          local text = region:GetText() or ""
+          if text == subtitleText or (Settings and Settings.IsDuplicateSubtitle and Settings.IsDuplicateSubtitle(text, { dealerName = dealerName, dealerTitle = dealerTitle })) then
+            region:SetText("")
+            region:Hide()
+          end
+        end
+      end
+    end
   end
   if frame.stateText then
     if current.state == "entries" then
-      frame.stateText:SetText("Entries are open")
+      local label = "Entries are open"
+      local EntryTimer = ns.EntryTimer
+      if current.entryLeft and EntryTimer and EntryTimer.StatusText then
+        label = EntryTimer.StatusText(label, current.entryLeft)
+      end
+      frame.stateText:SetText(label)
     elseif current.state == "rolling" or current.state == "tie" then
       frame.stateText:SetText("Rolls are open")
     elseif current.state == "complete" then
@@ -583,13 +651,16 @@ function GamblerUI.Create()
   Tabs.PlaceBelowBar(portrait, frame)
   frame.portrait = portrait
 
-  local subtitle = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+  local subtitle = frame.subtitle
+  if not subtitle then
+    subtitle = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    frame.subtitle = subtitle
+  end
   subtitle:SetPoint("LEFT", portrait, "RIGHT", 8, 8)
   local Settings = ns.Settings
   if Settings and Settings.DealerSubtitle then
     subtitle:SetText(Settings.DealerSubtitle(settings()))
   end
-  frame.subtitle = subtitle
 
   local stateText = frame:CreateFontString(nil, "OVERLAY", "GameFontNormal")
   stateText:SetPoint("LEFT", portrait, "RIGHT", 8, -10)
@@ -689,8 +760,7 @@ function GamblerUI.Create()
   frame.exportButton = exportButton
 
   local gear = CreateFrame("Button", nil, frame)
-  gear:SetSize(20, 20)
-  gear:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -28, -4)
+  Tabs.PlaceTitleButton(frame, gear)
   gear:SetNormalTexture("Interface\\Buttons\\UI-OptionsButton")
   gear:SetHighlightTexture("Interface\\Buttons\\UI-Common-MouseHilight", "ADD")
   gear:SetScript("OnClick", function()

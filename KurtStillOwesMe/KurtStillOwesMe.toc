@@ -25,6 +25,7 @@ Core\Settings.lua
 Core\Minimap.lua
 Core\Database.lua
 Core\Throttle.lua
+Core\EntryTimer.lua
 Core\Announcer.lua
 Core\Gambler.lua
 Core\Export.lua

@@ -1,5 +1,5 @@
 -- In-frame tab buttons for the dealer and Gambler windows.
--- Prefers Retail's TabSystemTopButtonTemplate, then falls back to custom buttons.
+-- Custom buttons keep a flat selected state without Blizzard tab glow art.
 
 local addonName, ns = ...
 ns = ns or {}
@@ -9,8 +9,6 @@ local Compat = ns.Compat
 
 local Tabs = {}
 ns.Tabs = Tabs
-
-local SYSTEM_TEMPLATE = "TabSystemTopButtonTemplate"
 
 local function textWidth(tab)
   local fontString = tab.GetFontString and tab:GetFontString()
@@ -24,28 +22,107 @@ local function textWidth(tab)
   return width
 end
 
-local function styleCustom(tab, selected)
-  if not tab or not Compat or not Compat.ApplyBackdrop then
+local function hideTemplateArt(tab)
+  if not tab then
     return
   end
-  if selected then
-    Compat.ApplyBackdrop(tab, {
-      bgColor = { 0.32, 0.08, 0.08, 0.96 },
-      borderColor = { 1, 0.82, 0.22, 1 },
-    })
-  else
-    Compat.ApplyBackdrop(tab, {
-      bgColor = { 0.08, 0.06, 0.06, 0.72 },
-      borderColor = { 0.32, 0.16, 0.16, 1 },
-    })
+  local keys = {
+    "Left", "Middle", "Right",
+    "LeftActive", "MiddleActive", "RightActive",
+    "LeftHighlight", "MiddleHighlight", "RightHighlight",
+    "LeftDisabled", "MiddleDisabled", "RightDisabled",
+    "SquareBackground", "SquareBackgroundActive", "SquareBackgroundActiveGlow",
+  }
+  for i = 1, #keys do
+    local texture = tab[keys[i]]
+    if texture and texture.Hide then
+      texture:Hide()
+      if texture.SetAlpha then
+        texture:SetAlpha(0)
+      end
+    end
+  end
+  if tab.Text and tab.GetFontString and tab:GetFontString() and tab.Text ~= tab:GetFontString() then
+    tab.Text:Hide()
+  end
+  -- Button highlight textures often collapse into a thin bar. Hover uses the backdrop instead.
+  if tab.GetHighlightTexture then
+    local highlight = tab:GetHighlightTexture()
+    if highlight then
+      highlight:Hide()
+      if highlight.SetAlpha then
+        highlight:SetAlpha(0)
+      end
+      if highlight.SetTexture then
+        highlight:SetTexture(nil)
+      end
+    end
+  end
+  if tab.HighlightTexture and tab.HighlightTexture.Hide then
+    tab.HighlightTexture:Hide()
+  end
+end
+
+local function styleCustom(tab, selected, hover)
+  if not tab then
+    return
+  end
+  hideTemplateArt(tab)
+  if Compat and Compat.ApplyBackdrop then
+    if selected then
+      Compat.ApplyBackdrop(tab, {
+        bgColor = { 0.20, 0.16, 0.12, 0.96 },
+        borderColor = { 0.28, 0.22, 0.16, 1 },
+      })
+    elseif hover then
+      Compat.ApplyBackdrop(tab, {
+        bgColor = { 0.16, 0.14, 0.13, 0.94 },
+        borderColor = { 0.28, 0.24, 0.20, 1 },
+      })
+    else
+      Compat.ApplyBackdrop(tab, {
+        bgColor = { 0.08, 0.07, 0.07, 0.82 },
+        borderColor = { 0.18, 0.16, 0.15, 1 },
+      })
+    end
+  end
+  if tab.selectedLine then
+    tab.selectedLine:SetShown(selected and true or false)
   end
   local fontString = tab.GetFontString and tab:GetFontString()
   if fontString and fontString.SetTextColor then
     if selected then
-      fontString:SetTextColor(1, 0.86, 0.35)
+      fontString:SetTextColor(1, 0.84, 0.38)
+    elseif hover then
+      fontString:SetTextColor(0.95, 0.93, 0.88)
     else
-      fontString:SetTextColor(0.72, 0.64, 0.56)
+      fontString:SetTextColor(0.78, 0.76, 0.72)
     end
+  end
+end
+
+local function titleRegion(frame)
+  if not frame then
+    return nil
+  end
+  return frame.TitleContainer or frame.CloseButton or frame.TitleText
+end
+
+function Tabs.AnchorBar(frame)
+  local bar = frame and frame.tabBar
+  if not bar then
+    return
+  end
+  local gap = Layout.TAB_TITLE_GAP or 5
+  bar:ClearAllPoints()
+  bar:SetHeight(Layout.TAB_ROW_HEIGHT)
+  local header = titleRegion(frame)
+  bar:SetPoint("LEFT", frame, "LEFT", Layout.TAB_INSET, 0)
+  bar:SetPoint("RIGHT", frame, "RIGHT", -Layout.TAB_INSET, 0)
+  if header then
+    bar:SetPoint("TOP", header, "BOTTOM", 0, -gap)
+  else
+    bar:SetPoint("TOP", frame, "TOP", 0, -Layout.TAB_TOP)
   end
 end
 
@@ -54,17 +131,34 @@ function Tabs.CreateBar(frame)
     return nil
   end
   if frame.tabBar then
+    Tabs.AnchorBar(frame)
     return frame.tabBar
   end
   local bar = CreateFrame("Frame", nil, frame)
-  bar:SetHeight(Layout.TAB_ROW_HEIGHT)
-  bar:SetPoint("TOPLEFT", frame, "TOPLEFT", Layout.TAB_INSET, -Layout.TAB_TOP)
-  bar:SetPoint("RIGHT", frame, "RIGHT", -Layout.TAB_INSET, 0)
+  frame.tabBar = bar
   if bar.SetFrameLevel and frame.GetFrameLevel then
     bar:SetFrameLevel((frame:GetFrameLevel() or 1) + 6)
   end
-  frame.tabBar = bar
+  Tabs.AnchorBar(frame)
   return bar
+end
+
+function Tabs.PlaceTitleButton(frame, button)
+  if not frame or not button then
+    return
+  end
+  local size = Layout.TITLE_BUTTON_SIZE or 22
+  button:SetSize(size, size)
+  button:ClearAllPoints()
+  local close = frame.CloseButton
+  if close then
+    button:SetPoint("RIGHT", close, "LEFT", -(Layout.TITLE_BUTTON_GAP or 4), 0)
+    if button.SetFrameLevel and close.GetFrameLevel then
+      button:SetFrameLevel((close:GetFrameLevel() or 1) + 1)
+    end
+  else
+    button:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -26, -2)
+  end
 end
 
 function Tabs.PlaceBelowBar(region, frame, xOffset)
@@ -80,39 +174,35 @@ function Tabs.PlaceBelowBar(region, frame, xOffset)
 end
 
 function Tabs.Create(parent, name, text, onClick)
-  local tab
-  local ok, created = pcall(CreateFrame, "Button", name, parent, SYSTEM_TEMPLATE)
-  if ok and created then
-    tab = created
-    tab.ksomTabStyle = "system"
-  else
-    tab = Compat.CreateBackdropFrame("Button", name, parent)
-    tab.ksomTabStyle = "custom"
-    if tab.SetNormalFontObject then
-      tab:SetNormalFontObject("GameFontNormal")
-    end
-    if tab.SetHighlightFontObject then
-      tab:SetHighlightFontObject("GameFontHighlight")
-    end
-    local fontString = tab.GetFontString and tab:GetFontString()
-    if fontString then
-      fontString:SetPoint("CENTER")
-    end
-    if tab.SetHighlightTexture then
-      tab:SetHighlightTexture("Interface\\Buttons\\WHITE8X8", "ADD")
-      local highlight = tab.GetHighlightTexture and tab:GetHighlightTexture()
-      if highlight and highlight.SetVertexColor then
-        highlight:SetVertexColor(1, 0.82, 0.22, 0.16)
-      end
-    end
+  local tab = Compat.CreateBackdropFrame("Button", name, parent)
+  tab.ksomTabStyle = "custom"
+  if tab.SetNormalFontObject then
+    tab:SetNormalFontObject("GameFontNormal")
   end
+  if tab.SetHighlightFontObject then
+    tab:SetHighlightFontObject("GameFontHighlight")
+  end
+  local fontString = tab.GetFontString and tab:GetFontString()
+  if fontString then
+    fontString:SetPoint("CENTER")
+  end
+  hideTemplateArt(tab)
+  local line = tab:CreateTexture(nil, "OVERLAY")
+  line:SetHeight(2)
+  line:SetPoint("BOTTOMLEFT", tab, "BOTTOMLEFT", 2, 1)
+  line:SetPoint("BOTTOMRIGHT", tab, "BOTTOMRIGHT", -2, 1)
+  line:SetColorTexture(1, 0.82, 0.28, 1)
+  line:Hide()
+  tab.selectedLine = line
   tab:SetText(text or "")
-  if tab.ksomTabStyle == "custom" then
-    tab:SetHeight(Layout.TAB_HEIGHT)
-  elseif (tab.GetHeight and (tab:GetHeight() or 0) or 0) < Layout.TAB_HEIGHT then
-    tab:SetHeight(Layout.TAB_HEIGHT)
-  end
+  tab:SetHeight(Layout.TAB_HEIGHT)
   tab:SetScript("OnClick", onClick)
+  tab:SetScript("OnEnter", function(self)
+    styleCustom(self, self.ksomSelected, not self.ksomSelected)
+  end)
+  tab:SetScript("OnLeave", function(self)
+    styleCustom(self, self.ksomSelected, false)
+  end)
   Tabs.SetSelected(tab, false)
   return tab
 end
@@ -123,18 +213,9 @@ function Tabs.SetSelected(tab, selected)
   end
   selected = selected and true or false
   tab.ksomSelected = selected
-  if tab.ksomTabStyle == "system" then
-    if tab.SetTabSelected then
-      tab:SetTabSelected(selected)
-      return
-    end
-    if tab.SetSelected then
-      tab:SetSelected(selected)
-      return
-    end
-  end
-  if tab.ksomTabStyle == "custom" then
-    tab:SetHeight(selected and (Layout.TAB_HEIGHT + Layout.TAB_SELECTED_EXTRA) or Layout.TAB_HEIGHT)
+  tab:SetHeight(Layout.TAB_HEIGHT)
+  if tab.Enable then
+    tab:Enable()
   end
   styleCustom(tab, selected)
 end
@@ -144,20 +225,13 @@ function Tabs.Layout(frame)
     return
   end
   local bar = frame.tabBar or Tabs.CreateBar(frame)
-  local rowHeight = Layout.TAB_ROW_HEIGHT
+  Tabs.AnchorBar(frame)
+  if bar and bar.SetHeight then
+    bar:SetHeight(Layout.TAB_ROW_HEIGHT)
+  end
   for i = 1, #frame.tabs do
     local tab = frame.tabs[i]
-    local height = tab.GetHeight and tab:GetHeight() or Layout.TAB_HEIGHT
-    if tab.ksomTabStyle == "custom" then
-      height = tab.ksomSelected and (Layout.TAB_HEIGHT + Layout.TAB_SELECTED_EXTRA) or Layout.TAB_HEIGHT
-      tab:SetHeight(height)
-    elseif height < Layout.TAB_HEIGHT then
-      height = Layout.TAB_HEIGHT
-      tab:SetHeight(height)
-    end
-    if height > rowHeight then
-      rowHeight = height
-    end
+    tab:SetHeight(Layout.TAB_HEIGHT)
     tab:SetWidth(Layout.TabButtonWidth(textWidth(tab)))
     tab:ClearAllPoints()
     if i == 1 then
@@ -165,9 +239,7 @@ function Tabs.Layout(frame)
     else
       tab:SetPoint("LEFT", frame.tabs[i - 1], "RIGHT", Layout.TAB_GAP, 0)
     end
-  end
-  if bar and bar.SetHeight then
-    bar:SetHeight(rowHeight)
+    styleCustom(tab, tab.ksomSelected, false)
   end
 end
 
