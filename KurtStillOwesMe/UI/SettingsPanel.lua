@@ -54,6 +54,11 @@ local function refreshAfterSave(key)
   if key == "showWagerPopup" and ns.WagerPopup and ns.WagerPopup.Refresh then
     ns.WagerPopup.Refresh()
   end
+  if key == "uiScale" or key == "textSize" or key == "popupScale" or key == "popupScaleFollowUI" then
+    if ns.Sizing and ns.Sizing.Apply then
+      ns.Sizing.Apply()
+    end
+  end
   if key == "showMinimapButton" or key == "casinoIcon" or key == "pictureSource" then
     if ns.MinimapButton and ns.MinimapButton.ApplyVisibility then
       ns.MinimapButton.ApplyVisibility()
@@ -513,6 +518,39 @@ function Panel.Register()
           end
         end,
         "Add, edit, or delete the dealer flavor lines.",
+        true
+      ))
+      layout:AddInitializer(CreateSettingsButtonInitializer(
+        "Reset sizing",
+        "Reset sizing",
+        function()
+          if ns.Settings and ns.Settings.ApplySizingReset then
+            ns.Settings.ApplySizingReset(Database.Settings())
+          end
+          if ns.SettingsPanel and ns.SettingsPanel.SyncSetting then
+            ns.SettingsPanel.SyncSetting("uiScale")
+            ns.SettingsPanel.SyncSetting("textSize")
+            ns.SettingsPanel.SyncSetting("popupScale")
+            ns.SettingsPanel.SyncSetting("popupScaleFollowUI")
+          end
+          if ns.Sizing and ns.Sizing.Apply then
+            ns.Sizing.Apply()
+          end
+        end,
+        "Restore UI scale, text size, and pop-up scale to their defaults.",
+        true
+      ))
+      layout:AddInitializer(CreateSettingsButtonInitializer(
+        "Reset pop-up size",
+        "Reset pop-up size",
+        function()
+          if ns.WagerPopup and ns.WagerPopup.ResetSize then
+            ns.WagerPopup.ResetSize()
+          elseif ns.Settings and ns.Settings.ApplyPopupReset then
+            ns.Settings.ApplyPopupReset(Database.Settings())
+          end
+        end,
+        "Restore the wager pop-up size and position. Right-click the pop-up grip to do the same.",
         true
       ))
       layout:AddInitializer(CreateSettingsButtonInitializer(

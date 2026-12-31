@@ -361,6 +361,95 @@ function Layout.NextWagerBoxText(opts)
   return current
 end
 
+Layout.POPUP_MIN_ROWS = 3
+Layout.POPUP_MAX_ROWS = 12
+Layout.POPUP_ROLL_WIDTH = 78
+Layout.POPUP_NAME_CHARS = 28
+Layout.POPUP_CHROME_HEIGHT = 96
+Layout.POPUP_BUTTON_ROW = 40
+
+function Layout.ClampTextSize(value)
+  value = tonumber(value) or 1
+  if value < 0.8 then
+    return 0.8
+  end
+  if value > 1.5 then
+    return 1.5
+  end
+  return value
+end
+
+function Layout.ClampUIScale(value)
+  value = tonumber(value) or 1
+  if value < 0.75 then
+    return 0.75
+  end
+  if value > 2 then
+    return 2
+  end
+  return value
+end
+
+function Layout.Scaled(base, textSize)
+  base = tonumber(base) or 0
+  return math.max(1, math.floor(base * Layout.ClampTextSize(textSize) + 0.5))
+end
+
+function Layout.RowHeight(textSize)
+  return Layout.Scaled(Layout.ROW_HEIGHT, textSize)
+end
+
+function Layout.PopupMinSize(textSize)
+  textSize = Layout.ClampTextSize(textSize)
+  local width = Layout.Scaled(24 + Layout.POPUP_NAME_CHARS * 7 + Layout.POPUP_ROLL_WIDTH + 28, textSize)
+  local height = Layout.Scaled(Layout.POPUP_CHROME_HEIGHT, textSize) + Layout.RowHeight(textSize) * Layout.POPUP_MIN_ROWS
+  return width, height
+end
+
+function Layout.PopupContentSize(rowCount, textSize)
+  rowCount = math.max(Layout.POPUP_MIN_ROWS, tonumber(rowCount) or 0)
+  local visible = math.min(rowCount, Layout.POPUP_MAX_ROWS)
+  local width = Layout.PopupMinSize(textSize)
+  local height = Layout.Scaled(Layout.POPUP_CHROME_HEIGHT, textSize) + Layout.RowHeight(textSize) * visible
+  return width, height
+end
+
+function Layout.PopupMaxSize(screenWidth, screenHeight, scale)
+  scale = Layout.ClampUIScale(scale)
+  screenWidth = tonumber(screenWidth) or 1280
+  screenHeight = tonumber(screenHeight) or 720
+  local width = math.floor((screenWidth / scale) * 0.5)
+  local height = math.floor((screenHeight / scale) * 0.5)
+  local minWidth, minHeight = Layout.PopupMinSize(1)
+  return math.max(minWidth, width), math.max(minHeight, height)
+end
+
+function Layout.ClampPopupSize(width, height, textSize, screenWidth, screenHeight, scale)
+  local minWidth, minHeight = Layout.PopupMinSize(textSize)
+  local maxWidth, maxHeight = Layout.PopupMaxSize(screenWidth, screenHeight, scale)
+  if maxWidth < minWidth then
+    maxWidth = minWidth
+  end
+  if maxHeight < minHeight then
+    maxHeight = minHeight
+  end
+  width = tonumber(width) or minWidth
+  height = tonumber(height) or minHeight
+  if width < minWidth then
+    width = minWidth
+  end
+  if height < minHeight then
+    height = minHeight
+  end
+  if width > maxWidth then
+    width = maxWidth
+  end
+  if height > maxHeight then
+    height = maxHeight
+  end
+  return math.floor(width + 0.5), math.floor(height + 0.5)
+end
+
 function Layout.TabBarTopOffset()
   return (Layout.TITLE_BAR_HEIGHT or 21) + (Layout.TAB_TITLE_GAP or 5)
 end

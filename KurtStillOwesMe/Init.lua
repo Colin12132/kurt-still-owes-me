@@ -1144,6 +1144,9 @@ eventFrame:SetScript("OnEvent", function(_, event, ...)
       SettingsPanel.Register()
     end
     UI.Create()
+    if ns.Sizing and ns.Sizing.Apply then
+      ns.Sizing.Apply()
+    end
     if ns.RolePrompt and ns.RolePrompt.ShowIfNeeded then
       ns.RolePrompt.ShowIfNeeded()
     end

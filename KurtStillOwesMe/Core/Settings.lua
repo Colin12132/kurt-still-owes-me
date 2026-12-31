@@ -358,6 +358,43 @@ Settings.SCHEMA = {
     label = "Block joins over the tab limit",
     tooltip = "Off warns a player who is over the tab limit. On also blocks them from joining.",
   },
+  {
+    key = "uiScale",
+    kind = "number",
+    default = 1,
+    min = 0.75,
+    max = 2,
+    step = 0.05,
+    label = "UI scale",
+    tooltip = "Scale every Kurt Owes Me Gold window. 1 is the normal size.",
+  },
+  {
+    key = "textSize",
+    kind = "number",
+    default = 1,
+    min = 0.8,
+    max = 1.5,
+    step = 0.05,
+    label = "Text size",
+    tooltip = "Scale addon text without changing the window size. 1 is the normal size.",
+  },
+  {
+    key = "popupScaleFollowUI",
+    kind = "boolean",
+    default = true,
+    label = "Pop-up scale follows UI scale",
+    tooltip = "On uses the UI scale for the wager pop-up. Off uses the pop-up scale below.",
+  },
+  {
+    key = "popupScale",
+    kind = "number",
+    default = 1,
+    min = 0.75,
+    max = 2,
+    step = 0.05,
+    label = "Pop-up scale",
+    tooltip = "Scale for the wager pop-up when it does not follow the UI scale.",
+  },
 }
 
 -- Saved window placement. These are migrated, but they are not Options controls.
@@ -370,6 +407,16 @@ Settings.WINDOW_DEFAULTS = {
   height = 560,
 }
 
+Settings.POPUP_DEFAULTS = {
+  popupPoint = "CENTER",
+  popupRelativePoint = "CENTER",
+  popupX = 220,
+  popupY = 40,
+  popupWidth = 0,
+  popupHeight = 0,
+  popupSized = false,
+}
+
 local function copyDefaults()
   local defaults = {}
   for i = 1, #Settings.SCHEMA do
@@ -377,6 +424,9 @@ local function copyDefaults()
     defaults[option.key] = option.default
   end
   for key, value in pairs(Settings.WINDOW_DEFAULTS) do
+    defaults[key] = value
+  end
+  for key, value in pairs(Settings.POPUP_DEFAULTS) do
     defaults[key] = value
   end
   defaults.settingsVersion = Settings.VERSION
@@ -693,6 +743,64 @@ function Settings.ApplyWindowReset(settings)
   settings.width = window.width
   settings.height = window.height
   settings.windowScale = Settings.DEFAULTS.windowScale
+  return settings
+end
+
+function Settings.ClampScale(value, fallback)
+  value = tonumber(value)
+  if not value then
+    return fallback or 1
+  end
+  if value < 0.75 then
+    return 0.75
+  end
+  if value > 2 then
+    return 2
+  end
+  return math.floor(value * 20 + 0.5) / 20
+end
+
+function Settings.ClampTextSize(value)
+  value = tonumber(value)
+  if not value then
+    return 1
+  end
+  if value < 0.8 then
+    return 0.8
+  end
+  if value > 1.5 then
+    return 1.5
+  end
+  return math.floor(value * 20 + 0.5) / 20
+end
+
+function Settings.PopupScale(settings)
+  settings = settings or {}
+  if settings.popupScaleFollowUI ~= false then
+    return Settings.ClampScale(settings.uiScale, 1)
+  end
+  return Settings.ClampScale(settings.popupScale, 1)
+end
+
+function Settings.ApplySizingReset(settings)
+  settings = settings or {}
+  settings.uiScale = 1
+  settings.textSize = 1
+  settings.popupScaleFollowUI = true
+  settings.popupScale = 1
+  return settings
+end
+
+function Settings.ApplyPopupReset(settings)
+  settings = settings or {}
+  local popup = Settings.POPUP_DEFAULTS
+  settings.popupPoint = popup.popupPoint
+  settings.popupRelativePoint = popup.popupRelativePoint
+  settings.popupX = popup.popupX
+  settings.popupY = popup.popupY
+  settings.popupWidth = 0
+  settings.popupHeight = 0
+  settings.popupSized = false
   return settings
 end
 

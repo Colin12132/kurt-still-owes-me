@@ -35,6 +35,8 @@ Core\Gambler.lua
 Core\WagerBoard.lua
 Core\Export.lua
 UI\Layout.lua
+UI\Fonts.lua
+UI\Sizing.lua
 UI\Tabs.lua
 UI\Menus.lua
 UI\ListBox.lua

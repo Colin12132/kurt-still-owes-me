@@ -31,6 +31,8 @@ local function defaults()
     gamblerNickname = settings.gamblerNickname or "",
     showWagerPopup = settings.showWagerPopup ~= false,
     showMinimapButton = settings.showMinimapButton ~= false,
+    uiScale = settings.uiScale or 1,
+    textSize = settings.textSize or 1,
   }
 end
 
@@ -126,8 +128,8 @@ end
 local function render()
   hideAll()
   frame.back:SetShown(step > 1)
-  frame.next:SetShown(step < 4)
-  frame.finish:SetShown(step == 4)
+  frame.next:SetShown(step < 5)
+  frame.finish:SetShown(step == 5)
   if step == 1 then
     frame.title:SetText("Are you a Dealer or a Gambler?")
     label("This choice is saved for this character only.", -48)
@@ -152,7 +154,47 @@ local function render()
     frame.next:Hide()
     return
   end
-  if step == 2 and draft.role == "dealer" then
+  if step == 2 then
+    frame.title:SetText("Sizing")
+    label("UI scale and text size. These apply right away.", -48)
+    label("UI scale: " .. string.format("%.2f", draft.uiScale or 1), -78)
+    local uiSlider = track(CreateFrame("Slider", nil, frame, "OptionsSliderTemplate"))
+    uiSlider:SetPoint("TOPLEFT", 24, -100)
+    uiSlider:SetWidth(220)
+    uiSlider:SetMinMaxValues(0.75, 2)
+    uiSlider:SetValueStep(0.05)
+    uiSlider:SetObeyStepOnDrag(true)
+    uiSlider:SetValue(draft.uiScale or 1)
+    uiSlider:SetScript("OnValueChanged", function(_, value)
+      draft.uiScale = value
+      Database.Settings().uiScale = value
+      if ns.Sizing and ns.Sizing.Apply then
+        ns.Sizing.Apply()
+      end
+    end)
+    label("Text size: " .. string.format("%.2f", draft.textSize or 1), -140)
+    local textSlider = track(CreateFrame("Slider", nil, frame, "OptionsSliderTemplate"))
+    textSlider:SetPoint("TOPLEFT", 24, -162)
+    textSlider:SetWidth(220)
+    textSlider:SetMinMaxValues(0.8, 1.5)
+    textSlider:SetValueStep(0.05)
+    textSlider:SetObeyStepOnDrag(true)
+    textSlider:SetValue(draft.textSize or 1)
+    textSlider:SetScript("OnValueChanged", function(_, value)
+      draft.textSize = value
+      Database.Settings().textSize = value
+      if ns.Sizing and ns.Sizing.Apply then
+        ns.Sizing.Apply()
+      end
+    end)
+    local preview = label("Preview: Nickname (Character)  1000000", -210)
+    if ns.Fonts and ns.Fonts.Walk then
+      ns.Fonts.Walk(frame)
+    end
+    preview:SetText("Preview: Nickname (Character)  1000000")
+    return
+  end
+  if step == 3 and draft.role == "dealer" then
     frame.title:SetText("Dealer setup")
     label("Casino name", -44)
     frame.casinoBox = edit(draft.casinoName, -62, Settings.CASINO_NAME_MAX)
@@ -194,7 +236,7 @@ local function render()
     end
     return
   end
-  if step == 2 then
+  if step == 3 then
     frame.title:SetText("Gambler setup")
     label("Gambler nickname", -48)
     frame.nickBox = edit(draft.gamblerNickname, -68, CharStore.NICKNAME_MAX)
@@ -202,7 +244,7 @@ local function render()
     frame.minimapCheck = check("Minimap button", draft.showMinimapButton, -128)
     return
   end
-  if step == 3 then
+  if step == 4 then
     frame.title:SetText("Check these choices")
     local lines
     if draft.role == "dealer" then
@@ -260,7 +302,7 @@ function Wizard.Show()
     return frame
   end
   frame = CreateFrame("Frame", "KSOMSetupWizard", UIParent, BackdropTemplateMixin and "BackdropTemplate" or nil)
-  frame:SetSize(380, 420)
+  frame:SetSize(400, 460)
   frame:SetPoint("CENTER")
   frame:SetFrameStrata("DIALOG")
   frame:EnableMouse(true)
@@ -292,11 +334,11 @@ function Wizard.Show()
   frame.next:SetText("Next")
   frame.next:SetScript("OnClick", function()
     capture()
-    if step == 3 then
+    if step == 4 then
       finish()
       return
     end
-    step = math.min(3, step + 1)
+    step = math.min(4, step + 1)
     render()
   end)
   frame.finish = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
@@ -322,6 +364,9 @@ function Wizard.Show()
       ns.UI.Show()
     end
   end)
+  if ns.Sizing and ns.Sizing.Register then
+    ns.Sizing.Register(frame)
+  end
   render()
   return frame
 end
