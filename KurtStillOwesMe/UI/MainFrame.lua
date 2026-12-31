@@ -8,6 +8,7 @@ local Layout = ns.Layout
 local Stats = ns.Stats
 local StatsTab = ns.StatsTab
 local KurtListTab = ns.KurtListTab
+local Tabs = ns.Tabs
 
 local UI = {}
 ns.UI = UI
@@ -429,22 +430,15 @@ function UI.Create()
   Database.RestorePosition(frame)
   tinsert(UISpecialFrames, frame:GetName())
 
-  -- Hang the tabs off the bottom edge, like Blizzard's character frame.
-  -- Parenting them to the dealer window keeps them attached while dragging,
-  -- resizing, and scaling.
-  -- Ribbon tabs hang from the window's bottom edge, like the Character frame.
-  -- The first tab tucks under the border; later tabs overlap the previous tab.
+  -- Tabs sit inside the window, under the title bar and above the content.
   frame.tabs = {}
 
   local function makeTab(id, text, index)
-    local tab = CreateFrame("Button", "KurtStillOwesMeFrameTab" .. index, frame, "PanelTabButtonTemplate")
-    tab:SetID(index)
-    tab:SetText(text)
-    tab.tabId = id
-    tab:SetFrameLevel(frame:GetFrameLevel() + (Layout.TAB_FRAME_LEVEL or 20))
-    tab:SetScript("OnClick", function()
+    local tab = Tabs.Create(frame, "KurtStillOwesMeFrameTab" .. index, text, function()
       UI.SelectTab(id)
     end)
+    tab:SetID(index)
+    tab.tabId = id
     frame.tabs[index] = tab
     return tab
   end
@@ -452,14 +446,7 @@ function UI.Create()
   makeTab("dealer", "Dealer", 1)
   makeTab("stats", "Stats", 2)
   makeTab("kurtlist", "Kurt List", 3)
-  frame.numTabs = 3
-  if PanelTemplates_SetNumTabs then
-    PanelTemplates_SetNumTabs(frame, frame.numTabs)
-  end
   UI.LayoutTabs()
-  if frame.resizeGrip then
-    frame.resizeGrip:SetFrameLevel(frame:GetFrameLevel() + (Layout.TAB_FRAME_LEVEL or 20) + 8)
-  end
 
   local portrait = frame:CreateTexture(nil, "ARTWORK")
   portrait:SetSize(48, 48)
@@ -806,39 +793,8 @@ local function setDealerShown(shown)
 end
 
 function UI.LayoutTabs()
-  if not frame or not frame.tabs then
-    return
-  end
-  if PanelTemplates_SetNumTabs then
-    PanelTemplates_SetNumTabs(frame, frame.numTabs or #frame.tabs)
-  end
-  for i = 1, #frame.tabs do
-    local tab = frame.tabs[i]
-    if PanelTemplates_TabResize then
-      PanelTemplates_TabResize(tab, Layout.TAB_PADDING)
-    else
-      local textWidth = 0
-      local fontString = tab.GetFontString and tab:GetFontString()
-      if fontString and fontString.GetStringWidth then
-        textWidth = fontString:GetStringWidth() or 0
-      end
-      if textWidth <= 0 then
-        textWidth = string.len(tab.GetText and tab:GetText() or "") * 7
-      end
-      tab:SetWidth(Layout.TabButtonWidth(textWidth, Layout.TAB_PADDING, 40))
-    end
-    tab:ClearAllPoints()
-    if i == 1 then
-      tab:SetPoint("TOPLEFT", frame, "BOTTOMLEFT", Layout.TAB_BOTTOM_INSET, Layout.TAB_ANCHOR_Y)
-    else
-      tab:SetPoint("LEFT", frame.tabs[i - 1], "RIGHT", Layout.TAB_GAP, 0)
-    end
-    if PanelTemplates_SetTab then
-      PanelTemplates_SetTab(frame, i)
-    end
-  end
-  if frame.resizeGrip then
-    frame.resizeGrip:SetFrameLevel((frame.tabs[1] and frame.tabs[1]:GetFrameLevel() or frame:GetFrameLevel()) + 8)
+  if Tabs and Tabs.Layout then
+    Tabs.Layout(frame)
   end
 end
 
@@ -856,25 +812,9 @@ function UI.SelectTab(tab)
   if KurtListTab and KurtListTab.SetShown then
     KurtListTab.SetShown(frame, tab == "kurtlist")
   end
-  if frame.tabs then
-    for i = 1, #frame.tabs do
-      local button = frame.tabs[i]
-      if button.tabId == tab then
-        if PanelTemplates_SelectTab then
-          PanelTemplates_SelectTab(button)
-        else
-          button:Disable()
-        end
-      else
-        if PanelTemplates_DeselectTab then
-          PanelTemplates_DeselectTab(button)
-        else
-          button:Enable()
-        end
-      end
-    end
+  if Tabs and Tabs.Select then
+    Tabs.Select(frame, tab)
   end
-  UI.LayoutTabs()
   UI.Refresh()
 end
 

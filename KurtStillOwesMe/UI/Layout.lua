@@ -10,25 +10,23 @@ ns.Layout = Layout
 Layout.DEFAULT_WIDTH = 480
 Layout.DEFAULT_HEIGHT = 560
 Layout.MIN_WIDTH = 440
-Layout.MIN_HEIGHT = 440
+-- Tabs sit inside the window, so the minimum height keeps room for the list.
+Layout.MIN_HEIGHT = 470
 -- Fallback caps used only when the screen size is unknown.
 Layout.MAX_WIDTH = 720
 Layout.MAX_HEIGHT = 860
 Layout.SCREEN_MARGIN = 40
 -- Reserved under the Stats list for a later chart. No chart is drawn yet.
 Layout.STATS_CHART_HEIGHT = 120
-Layout.TAB_HEIGHT = 32
--- Character-frame tabs hang below the window, so they do not use interior height.
-Layout.TAB_BOTTOM_INSET = 10
--- Positive Y tucks the tab tops under the window's bottom border, like Blizzard ribbon tabs.
-Layout.TAB_ANCHOR_Y = 2
-Layout.TAB_BOTTOM_OVERLAP = Layout.TAB_ANCHOR_Y
-Layout.TAB_FRAME_LEVEL = 20
+Layout.TAB_HEIGHT = 24
+-- Tab row starts just under the title bar.
+Layout.TAB_TOP = 30
+Layout.TAB_INSET = 12
 Layout.TAB_PADDING = 16
--- Negative gap overlaps neighboring PanelTabButtonTemplate tabs.
-Layout.TAB_GAP = -15
-Layout.TAB_MIN_WIDTH = 0
-Layout.CONTENT_TOP = 32
+Layout.TAB_GAP = 6
+Layout.TAB_MIN_WIDTH = 56
+-- Content starts below the in-frame tab row.
+Layout.CONTENT_TOP = Layout.TAB_TOP + Layout.TAB_HEIGHT + 6
 
 Layout.ROW_HEIGHT = 20
 Layout.LIST_PADDING = 6
@@ -37,7 +35,7 @@ Layout.SCROLLBAR_GUTTER = 22
 -- Distances used by the anchored layout. Header is measured from the top of
 -- the frame down to the top of the Entrants box. Bottom reserve is the space
 -- kept under the list for the status line and the two button rows.
-Layout.HEADER_BOTTOM = 200
+Layout.HEADER_BOTTOM = 228
 Layout.FOOTER_HEIGHT = 28
 Layout.BUTTON_BLOCK = 70
 Layout.LIST_GAP = 8
@@ -97,8 +95,7 @@ function Layout.MaxSizeForScreen(screenWidth, screenHeight, scale)
     maxWidth = math.max(Layout.MIN_WIDTH, math.floor((screenWidth / scale) - Layout.SCREEN_MARGIN + 0.5))
   end
   if type(screenHeight) == "number" and screenHeight > 0 then
-    -- Leave room for the tabs that hang below the window.
-    maxHeight = math.max(Layout.MIN_HEIGHT, math.floor((screenHeight / scale) - Layout.SCREEN_MARGIN - Layout.TAB_HEIGHT + 0.5))
+    maxHeight = math.max(Layout.MIN_HEIGHT, math.floor((screenHeight / scale) - Layout.SCREEN_MARGIN + 0.5))
   end
   return maxWidth, maxHeight
 end
@@ -374,7 +371,7 @@ end
 
 function Layout.TabsFit(frameWidth, widths, gap, inset)
   frameWidth = tonumber(frameWidth) or 0
-  inset = tonumber(inset) or Layout.TAB_BOTTOM_INSET
+  inset = tonumber(inset) or Layout.TAB_INSET
   return Layout.TabsTotalWidth(widths, gap) <= (frameWidth - inset * 2)
 end
 
@@ -387,9 +384,9 @@ end
 
 function Layout.StatsListHeight(frameHeight)
   frameHeight = tonumber(frameHeight) or 0
-  -- Title, summary header, view buttons, column headers, the reserved
-  -- chart area, and the bottom action row. Tabs hang below the frame.
-  return frameHeight - 142 - 48 - Layout.STATS_CHART_HEIGHT
+  -- Title, in-frame tabs, summary header, view buttons, column headers,
+  -- the reserved chart area, and the bottom action row.
+  return frameHeight - Layout.CONTENT_TOP - 110 - 48 - Layout.STATS_CHART_HEIGHT
 end
 
 function Layout.EntrantRows(entrants)

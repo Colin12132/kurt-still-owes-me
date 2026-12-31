@@ -8,6 +8,7 @@ local Layout = ns.Layout
 local Gambler = ns.Gambler
 local SettingsPanel = ns.SettingsPanel
 local ListBox = ns.ListBox
+local Tabs = ns.Tabs
 
 local GamblerUI = {}
 ns.GamblerUI = GamblerUI
@@ -112,36 +113,8 @@ local function restorePosition()
 end
 
 local function layoutTabs()
-  if not frame or not frame.tabs then
-    return
-  end
-  for i = 1, #frame.tabs do
-    local tab = frame.tabs[i]
-    local textWidth = 0
-    local fontString = tab.GetFontString and tab:GetFontString()
-    if fontString and fontString.GetStringWidth then
-      textWidth = fontString:GetStringWidth() or 0
-    end
-    if PanelTemplates_TabResize then
-      PanelTemplates_TabResize(tab, Layout.TAB_PADDING)
-    else
-      if textWidth <= 0 then
-        textWidth = string.len(tab.GetText and tab:GetText() or "") * 7
-      end
-      tab:SetWidth(Layout.TabButtonWidth(textWidth, Layout.TAB_PADDING, 40))
-    end
-    tab:ClearAllPoints()
-    if i == 1 then
-      tab:SetPoint("TOPLEFT", frame, "BOTTOMLEFT", Layout.TAB_BOTTOM_INSET, Layout.TAB_ANCHOR_Y)
-    else
-      tab:SetPoint("LEFT", frame.tabs[i - 1], "RIGHT", Layout.TAB_GAP, 0)
-    end
-    if PanelTemplates_SetTab then
-      PanelTemplates_SetTab(frame, i)
-    end
-  end
-  if frame.resizeGrip then
-    frame.resizeGrip:SetFrameLevel((frame.tabs[1] and frame.tabs[1]:GetFrameLevel() or frame:GetFrameLevel()) + 8)
+  if Tabs and Tabs.Layout then
+    Tabs.Layout(frame)
   end
 end
 
@@ -474,19 +447,9 @@ function GamblerUI.Refresh()
   if frame.resetButton then
     frame.resetButton:SetShown(tab ~= "stats")
   end
-  if frame.tabs then
-    for i = 1, #frame.tabs do
-      local button = frame.tabs[i]
-      if button.tabId == tab then
-        if PanelTemplates_SelectTab then
-          PanelTemplates_SelectTab(button)
-        end
-      elseif PanelTemplates_DeselectTab then
-        PanelTemplates_DeselectTab(button)
-      end
-    end
+  if Tabs and Tabs.Select then
+    Tabs.Select(frame, tab)
   end
-  layoutTabs()
 end
 
 function GamblerUI.SelectTab(tab)
@@ -602,26 +565,17 @@ function GamblerUI.Create()
   frame.tabs = {}
 
   local function makeTab(id, text, index)
-    local tab = CreateFrame("Button", "KurtOwesMeGoldGamblerFrameTab" .. index, frame, "PanelTabButtonTemplate")
-    tab:SetID(index)
-    tab:SetText(text)
-    tab.tabId = id
-    tab:SetFrameLevel(frame:GetFrameLevel() + (Layout.TAB_FRAME_LEVEL or 20))
-    tab:SetScript("OnClick", function()
+    local tab = Tabs.Create(frame, "KurtOwesMeGoldGamblerFrameTab" .. index, text, function()
       GamblerUI.SelectTab(id)
     end)
+    tab:SetID(index)
+    tab.tabId = id
     frame.tabs[index] = tab
   end
   makeTab("table", "Table", 1)
   makeTab("stats", "My Stats", 2)
-  frame.numTabs = 2
-  if PanelTemplates_SetNumTabs then
-    PanelTemplates_SetNumTabs(frame, frame.numTabs)
-  end
-  if frame.resizeGrip then
-    frame.resizeGrip:SetFrameLevel(frame:GetFrameLevel() + (Layout.TAB_FRAME_LEVEL or 20) + 8)
-  end
   frame.selectedTab = settings().gamblerLastTab == "stats" and "stats" or "table"
+  layoutTabs()
 
   local portrait = frame:CreateTexture(nil, "ARTWORK")
   portrait:SetSize(48, 48)

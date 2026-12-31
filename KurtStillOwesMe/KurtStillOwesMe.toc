@@ -29,6 +29,7 @@ Core\Announcer.lua
 Core\Gambler.lua
 Core\Export.lua
 UI\Layout.lua
+UI\Tabs.lua
 UI\ListBox.lua
 UI\StatsTab.lua
 UI\KurtListTab.lua
