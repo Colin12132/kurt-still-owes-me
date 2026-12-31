@@ -12,6 +12,8 @@ end
 local ROOT = scriptDir() .. "/.."
 local Engine = dofile(ROOT .. "/KurtStillOwesMe/Core/Engine.lua")
 _G.KSOM_Engine = Engine
+local Settings = dofile(ROOT .. "/KurtStillOwesMe/Core/Settings.lua")
+_G.KSOM_Settings = Settings
 local Announcer = dofile(ROOT .. "/KurtStillOwesMe/Core/Announcer.lua")
 
 local passed = 0
@@ -230,6 +232,17 @@ do
   }, true)
   underLimit("long fun result stays under the chat limit", longResult)
   ok("overlong fun result is clipped to the chat limit", #longResult == Announcer.CHAT_LIMIT)
+end
+
+do
+  local custom = Announcer.BuildOpenMessage(1000000, false, false, "Lucky Shoe")
+  eq("custom casino name is used in the open announcement", custom, "[KSOM] Lucky Shoe is open for 1,000,000g — type 1 to enter or -1 to opt out.")
+
+  local longName = string.rep("N", Settings.CASINO_NAME_MAX)
+  Announcer.ResetFlavorMemory()
+  local longOpen = Announcer.BuildOpenMessage(1000000, true, false, longName)
+  underLimit("longest casino name still fits the open announcement", longOpen)
+  ok("long casino name is present in the open announcement", longOpen:find(longName, 1, true) ~= nil)
 end
 
 io.stdout:write(string.format("\n%d passed, %d failed\n", passed, failed))

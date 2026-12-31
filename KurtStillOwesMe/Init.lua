@@ -330,7 +330,20 @@ eventFrame:SetScript("OnEvent", function(_, event, ...)
       eventFrame:RegisterEvent(chatEvent)
     end
     eventFrame:RegisterEvent("CHAT_MSG_SYSTEM")
+    eventFrame:RegisterEvent("UNIT_PORTRAIT_UPDATE")
+    eventFrame:RegisterEvent("PLAYER_ENTERING_WORLD")
     Compat.Print("Loaded. Type /ksom to open Kurt's table.")
+    return
+  end
+
+  if event == "UNIT_PORTRAIT_UPDATE" or event == "PLAYER_ENTERING_WORLD" then
+    local unit = ...
+    if event == "UNIT_PORTRAIT_UPDATE" and unit and unit ~= "player" then
+      return
+    end
+    if UI and UI.RefreshPortrait then
+      UI.RefreshPortrait()
+    end
     return
   end
 

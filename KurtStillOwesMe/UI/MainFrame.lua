@@ -321,11 +321,7 @@ function UI.Create()
   end)
   frame:Hide()
 
-  if frame.TitleText then
-    frame.TitleText:SetText("Kurt Still Owes Me - Gambling WoW addon")
-  elseif frame.title then
-    frame.title:SetText("Kurt Still Owes Me - Gambling WoW addon")
-  end
+  UI.ApplyWindowTitle()
 
   applyResizeBounds()
   restoreSize()
@@ -368,7 +364,7 @@ function UI.Create()
   local portrait = frame:CreateTexture(nil, "ARTWORK")
   portrait:SetSize(48, 48)
   portrait:SetPoint("TOPLEFT", frame, "TOPLEFT", 12, -(28 + Layout.TAB_HEIGHT))
-  Compat.SetPortrait(portrait)
+  Compat.SetPortrait(portrait, Database.Settings())
   frame.portrait = portrait
 
   local subtitle = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
@@ -716,6 +712,29 @@ function UI.SelectTab(tab)
   UI.Refresh()
 end
 
+function UI.ApplyWindowTitle()
+  if not frame then
+    return
+  end
+  local Settings = ns.Settings
+  local title = "Kurt Still Owes Me - Gambling WoW addon"
+  if Settings and Settings.WindowTitle then
+    title = Settings.WindowTitle(Database.Settings().casinoName)
+  end
+  if frame.TitleText then
+    frame.TitleText:SetText(title)
+  elseif frame.title then
+    frame.title:SetText(title)
+  end
+end
+
+function UI.RefreshPortrait()
+  if not frame or not frame.portrait then
+    return
+  end
+  Compat.SetPortrait(frame.portrait, Database.Settings())
+end
+
 function UI.ApplySettings()
   if not frame then
     return
@@ -724,6 +743,8 @@ function UI.ApplySettings()
   local scale = tonumber(settings.windowScale) or 1
   frame:SetScale(scale)
   frame:SetMovable(not settings.lockWindow)
+  UI.ApplyWindowTitle()
+  UI.RefreshPortrait()
   local dealerTab = Layout.NormalizeTab(settings.lastTab) ~= "stats"
   if frame.portrait then
     frame.portrait:SetShown(dealerTab and settings.showPortrait ~= false)

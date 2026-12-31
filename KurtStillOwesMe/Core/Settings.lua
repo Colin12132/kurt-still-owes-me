@@ -13,6 +13,52 @@ local Settings = {}
 
 Settings.VERSION = 1
 
+Settings.DEFAULT_CASINO_NAME = "Kurt Still Owes Me"
+Settings.CASINO_NAME_MAX = 32
+Settings.DEFAULT_CASINO_ICON = 134400
+Settings.CUSTOM_IMAGE_INTERFACE = "Interface\\KSOMCasino.tga"
+Settings.CUSTOM_IMAGE_ADDON = "Interface\\AddOns\\KurtStillOwesMe\\Custom\\casino.tga"
+
+Settings.PICTURE_SOURCES = {
+  {
+    value = "kurt",
+    label = "Kurt",
+    explanation = "Uses Kurt's current portrait from the addon Media folder.",
+  },
+  {
+    value = "player",
+    label = "My character portrait",
+    explanation = "Uses your character portrait and refreshes it when that portrait changes.",
+  },
+  {
+    value = "icon",
+    label = "Pick an icon",
+    explanation = "Opens an icon picker. The chosen icon is saved and shown on the Dealer tab.",
+  },
+  {
+    value = "custom",
+    label = "Custom image",
+    explanation = "Uses your own square .tga. Follow the steps in the help box. If the file is missing, Kurt is shown instead.",
+  },
+}
+
+Settings.CUSTOM_IMAGE_HELP = table.concat({
+  "Custom image steps:",
+  "1. Make a square image, for example 256x256.",
+  "2. Save or convert it as an uncompressed 32-bit .tga.",
+  "3. Preferred path, which survives CurseForge addon updates:",
+  "   World of Warcraft\\_retail_\\Interface\\KSOMCasino.tga",
+  "4. Addon-folder path:",
+  "   World of Warcraft\\_retail_\\Interface\\AddOns\\KurtStillOwesMe\\Custom\\casino.tga",
+  "   Create the Custom folder if it is missing. The file name must be exactly casino.tga.",
+  "5. Fully restart World of Warcraft the first time. /reload is not enough for a new texture file.",
+  "6. Then select Custom image here.",
+  "",
+  "If the file is missing, the portrait falls back to Kurt.",
+  "",
+  "Tradeoff: KSOMCasino.tga in Interface\\ stays after a CurseForge update, but it sits outside the addon folder. casino.tga inside KurtStillOwesMe\\Custom\\ is easier to find, but CurseForge updates may wipe files inside the addon folder. Back up the image before updating either way.",
+}, "\n")
+
 Settings.CHANNELS = {
   { value = "RAID", label = "Raid" },
   { value = "PARTY", label = "Party" },
@@ -78,8 +124,8 @@ Settings.SCHEMA = {
     key = "showPortrait",
     kind = "boolean",
     default = true,
-    label = "Show Kurt portrait",
-    tooltip = "Show or hide Kurt's photo in the dealer window.",
+    label = "Show casino portrait",
+    tooltip = "Show or hide the casino picture on the Dealer tab.",
   },
   {
     key = "announcePlug",
@@ -87,6 +133,35 @@ Settings.SCHEMA = {
     default = true,
     label = "CurseForge plug on open",
     tooltip = "When entries open, also post a short CurseForge download line.",
+  },
+  {
+    key = "casinoName",
+    kind = "string",
+    default = Settings.DEFAULT_CASINO_NAME,
+    maxLength = Settings.CASINO_NAME_MAX,
+    panel = "casino",
+    label = "Casino name",
+    tooltip = "Name shown on the dealer window and in chat announcements.",
+  },
+  {
+    key = "pictureSource",
+    kind = "choice",
+    default = "kurt",
+    choices = Settings.PICTURE_SOURCES,
+    panel = "casino",
+    label = "Picture source",
+    tooltip = "Portrait shown on the Dealer tab.",
+  },
+  {
+    key = "casinoIcon",
+    kind = "number",
+    default = Settings.DEFAULT_CASINO_ICON,
+    min = 1,
+    max = 9999999,
+    step = 1,
+    panel = "casino",
+    label = "Casino icon",
+    tooltip = "Icon file ID used when Picture source is Pick an icon.",
   },
 }
 
@@ -174,10 +249,77 @@ function Settings.SanitizeValue(key, value)
   if option.kind == "number" then
     return clampNumber(value, option)
   end
+  if option.kind == "string" then
+    return Settings.SanitizeCasinoName(value, option)
+  end
   if value == nil then
     return option.default
   end
   return value
+end
+
+function Settings.SanitizeCasinoName(value, option)
+  option = option or Settings.GetOption("casinoName") or {}
+  local fallback = option.default or Settings.DEFAULT_CASINO_NAME
+  local maxLength = option.maxLength or Settings.CASINO_NAME_MAX
+  if type(value) ~= "string" then
+    return fallback
+  end
+  value = value:gsub("^%s+", ""):gsub("%s+$", "")
+  value = value:gsub("[%c|]", "")
+  if value == "" then
+    return fallback
+  end
+  if #value > maxLength then
+    value = value:sub(1, maxLength)
+  end
+  return value
+end
+
+function Settings.PictureExplanation(source)
+  for i = 1, #Settings.PICTURE_SOURCES do
+    if Settings.PICTURE_SOURCES[i].value == source then
+      return Settings.PICTURE_SOURCES[i].explanation
+    end
+  end
+  return Settings.PICTURE_SOURCES[1].explanation
+end
+
+function Settings.ResolveCustomImage(existsFn)
+  existsFn = existsFn or function()
+    return false
+  end
+  if existsFn(Settings.CUSTOM_IMAGE_INTERFACE) then
+    return Settings.CUSTOM_IMAGE_INTERFACE, false
+  end
+  if existsFn(Settings.CUSTOM_IMAGE_ADDON) then
+    return Settings.CUSTOM_IMAGE_ADDON, false
+  end
+  return nil, true
+end
+
+function Settings.ResolvePortrait(settings, existsFn)
+  settings = settings or {}
+  local source = Settings.SanitizeValue("pictureSource", settings.pictureSource or "kurt")
+  if source == "player" then
+    return { kind = "player", fallback = false }
+  end
+  if source == "icon" then
+    local icon = Settings.SanitizeValue("casinoIcon", settings.casinoIcon or Settings.DEFAULT_CASINO_ICON)
+    return { kind = "icon", icon = icon, fallback = false }
+  end
+  if source == "custom" then
+    local path, missing = Settings.ResolveCustomImage(existsFn)
+    if path then
+      return { kind = "texture", path = path, fallback = false }
+    end
+    return { kind = "kurt", fallback = true }
+  end
+  return { kind = "kurt", fallback = false }
+end
+
+function Settings.WindowTitle(casinoName)
+  return Settings.SanitizeCasinoName(casinoName) .. " - Gambling WoW addon"
 end
 
 local function sanitizeWindow(settings)

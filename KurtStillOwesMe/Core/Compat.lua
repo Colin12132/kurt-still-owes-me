@@ -172,9 +172,31 @@ local function kurtPortraitPath()
   return nil
 end
 
-function Compat.SetPortrait(texture)
+function Compat.TextureExists(path)
+  return textureExists(path)
+end
+
+function Compat.SetPortrait(texture, settings)
   if not texture then
     return FALLBACK_PORTRAIT
+  end
+
+  local Settings = ns.Settings or _G.KSOM_Settings
+  local resolved = Settings and Settings.ResolvePortrait and Settings.ResolvePortrait(settings or {}, textureExists) or { kind = "kurt" }
+
+  if resolved.kind == "player" and SetPortraitTexture then
+    SetPortraitTexture(texture, "player")
+    return "player"
+  end
+
+  if resolved.kind == "icon" and resolved.icon then
+    texture:SetTexture(resolved.icon)
+    return resolved.icon
+  end
+
+  if resolved.kind == "texture" and resolved.path then
+    texture:SetTexture(resolved.path)
+    return resolved.path
   end
 
   local portrait = kurtPortraitPath()
