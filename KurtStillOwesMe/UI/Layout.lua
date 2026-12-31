@@ -120,6 +120,29 @@ function Layout.StatusColor(status)
   return 0.85, 0.85, 0.85
 end
 
+Layout.WAGER_MAX_LETTERS = 7
+Layout.MAX_WAGER = 1000000
+
+function Layout.WagerBoxLocked(state)
+  return state ~= "IDLE" and state ~= "COMPLETE" and state ~= nil
+end
+
+function Layout.NextWagerBoxText(opts)
+  opts = opts or {}
+  local defaultText = tostring(opts.defaultWager or 10000)
+  if opts.locked then
+    return tostring(opts.roundWager or defaultText)
+  end
+  if opts.hasFocus then
+    return opts.currentText or ""
+  end
+  local current = opts.currentText or ""
+  if current == "" or current == tostring(opts.syncedDefault or "") then
+    return defaultText
+  end
+  return current
+end
+
 function Layout.EntrantRows(entrants)
   local rows = {}
   entrants = entrants or {}

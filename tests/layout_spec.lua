@@ -124,6 +124,69 @@ do
   eq("second entrant status", rows[2].statusText, "waiting")
 end
 
+do
+  ok("idle wager box is unlocked", not Layout.WagerBoxLocked("IDLE"))
+  ok("complete wager box is unlocked", not Layout.WagerBoxLocked("COMPLETE"))
+  ok("open round locks the wager box", Layout.WagerBoxLocked("ACCEPTING_ENTRIES"))
+  ok("rolling locks the wager box", Layout.WagerBoxLocked("ROLLING"))
+  eq("max letters fits the largest wager", Layout.WAGER_MAX_LETTERS, string.len(tostring(Layout.MAX_WAGER)))
+
+  eq(
+    "focused idle box keeps the typed wager",
+    Layout.NextWagerBoxText({
+      locked = false,
+      hasFocus = true,
+      currentText = "2500",
+      defaultWager = 10000,
+      syncedDefault = 10000,
+    }),
+    "2500"
+  )
+  eq(
+    "refresh does not replace a typed wager with the default",
+    Layout.NextWagerBoxText({
+      locked = false,
+      hasFocus = false,
+      currentText = "2500",
+      defaultWager = 10000,
+      syncedDefault = 10000,
+    }),
+    "2500"
+  )
+  eq(
+    "empty idle box shows the default wager",
+    Layout.NextWagerBoxText({
+      locked = false,
+      hasFocus = false,
+      currentText = "",
+      defaultWager = 10000,
+    }),
+    "10000"
+  )
+  eq(
+    "unchanged default can follow a settings change",
+    Layout.NextWagerBoxText({
+      locked = false,
+      hasFocus = false,
+      currentText = "10000",
+      defaultWager = 20000,
+      syncedDefault = 10000,
+    }),
+    "20000"
+  )
+  eq(
+    "locked box shows the round wager",
+    Layout.NextWagerBoxText({
+      locked = true,
+      hasFocus = true,
+      currentText = "2500",
+      roundWager = 10000,
+      defaultWager = 5000,
+    }),
+    "10000"
+  )
+end
+
 io.stdout:write(string.format("\n%d passed, %d failed\n", passed, failed))
 if failed > 0 then
   os.exit(1)

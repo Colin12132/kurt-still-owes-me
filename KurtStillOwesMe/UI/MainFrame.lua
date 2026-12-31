@@ -139,7 +139,19 @@ function UI.Refresh()
   local snapshot = ns.engine:GetSnapshot()
   local settings = Database.Settings()
 
-  frame.wagerBox:SetText(tostring(snapshot.wager or settings.defaultWager or 10000))
+  local wagerLocked = Layout.WagerBoxLocked(snapshot.state)
+  local nextWagerText = Layout.NextWagerBoxText({
+    locked = wagerLocked,
+    hasFocus = frame.wagerBox.HasFocus and frame.wagerBox:HasFocus(),
+    currentText = frame.wagerBox:GetText(),
+    roundWager = snapshot.wager,
+    defaultWager = settings.defaultWager or 10000,
+    syncedDefault = frame.wagerBox.syncedDefault,
+  })
+  if frame.wagerBox:GetText() ~= nextWagerText then
+    frame.wagerBox:SetText(nextWagerText)
+  end
+  frame.wagerBox.syncedDefault = settings.defaultWager or 10000
   frame.stateText:SetText(STATE_LABELS[snapshot.state] or snapshot.state)
 
   local selected = snapshot.channel or settings.lastChannel or "RAID"
@@ -166,11 +178,19 @@ function UI.Refresh()
   setButtonEnabled(frame.cancelButton, actionEnabled(not idleOrDone, "cancel"))
   setButtonEnabled(frame.statsButton, actionEnabled(true, "stats"))
   if frame.wagerBox.SetEnabled then
-    frame.wagerBox:SetEnabled(idleOrDone)
-  elseif idleOrDone then
+    frame.wagerBox:SetEnabled(not wagerLocked)
+  elseif not wagerLocked then
     frame.wagerBox:Enable()
   else
     frame.wagerBox:Disable()
+  end
+  if wagerLocked then
+    frame.wagerBox:SetTextColor(0.6, 0.6, 0.6)
+  else
+    frame.wagerBox:SetTextColor(1, 1, 1)
+  end
+  if frame.wagerLock then
+    frame.wagerLock:SetShown(wagerLocked)
   end
 end
 
@@ -309,23 +329,54 @@ function UI.Create()
   wagerLabel:SetPoint("TOPLEFT", portrait, "BOTTOMLEFT", 0, -12)
   wagerLabel:SetText("Wager")
 
+  if frame.Inset and frame.Inset.EnableMouse then
+    frame.Inset:EnableMouse(false)
+  end
+
   local wagerBox = CreateFrame("EditBox", nil, frame, "InputBoxTemplate")
   wagerBox:SetSize(90, 20)
   wagerBox:SetPoint("LEFT", wagerLabel, "RIGHT", 12, 0)
+  wagerBox:SetFrameLevel(frame:GetFrameLevel() + 10)
+  wagerBox:EnableMouse(true)
   wagerBox:SetAutoFocus(false)
   wagerBox:SetNumeric(true)
-  wagerBox:SetMaxLetters(7)
+  wagerBox:SetMaxLetters(Layout.WAGER_MAX_LETTERS)
   wagerBox:SetScript("OnEnterPressed", function(self)
     self:ClearFocus()
   end)
   wagerBox:SetScript("OnEscapePressed", function(self)
     self:ClearFocus()
   end)
+  wagerBox:SetScript("OnEditFocusLost", function(self)
+    if self:GetText() == "" then
+      UI.Refresh()
+    end
+  end)
   frame.wagerBox = wagerBox
+
+  local wagerLock = CreateFrame("Frame", nil, frame)
+  wagerLock:SetAllPoints(wagerBox)
+  wagerLock:SetFrameLevel(wagerBox:GetFrameLevel() + 1)
+  wagerLock:EnableMouse(true)
+  wagerLock:SetScript("OnEnter", function(self)
+    if GameTooltip then
+      GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+      GameTooltip:SetText("Locked while a round is open")
+      GameTooltip:Show()
+    end
+  end)
+  wagerLock:SetScript("OnLeave", function()
+    if GameTooltip then
+      GameTooltip:Hide()
+    end
+  end)
+  wagerLock:Hide()
+  frame.wagerLock = wagerLock
 
   local goldSuffix = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
   goldSuffix:SetPoint("LEFT", wagerBox, "RIGHT", 4, 0)
   goldSuffix:SetText("gold")
+  frame.goldSuffix = goldSuffix
 
   frame.channelButtons = {}
   local previous
