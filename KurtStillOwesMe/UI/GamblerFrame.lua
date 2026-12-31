@@ -421,6 +421,14 @@ function GamblerUI.RefreshStatsList()
     button:Show()
     previous = button
   end
+  local nickname = settings().gamblerNickname
+  if panel.statsHint then
+    local hint = "Your gambler record. This does not change the dealer's ledger."
+    if nickname and nickname ~= "" then
+      hint = nickname .. " · " .. hint
+    end
+    panel.statsHint:SetText(hint)
+  end
   local rows = gamblerStatRows()
   for i = 1, #rows do
     rows[i].columns = columns
@@ -748,6 +756,7 @@ function GamblerUI.Create()
   local statsHint = statsPanel:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
   statsHint:SetPoint("TOPLEFT", 0, 0)
   statsHint:SetText("Your gambler record. This does not change the dealer's ledger.")
+  statsPanel.statsHint = statsHint
   local statsHeader = CreateFrame("Frame", nil, statsPanel)
   statsHeader:SetPoint("TOPLEFT", statsHint, "BOTTOMLEFT", 0, -8)
   statsHeader:SetPoint("RIGHT", statsPanel, "RIGHT", -Layout.SCROLLBAR_GUTTER, 0)
@@ -1055,9 +1064,22 @@ function refreshPanel()
     label = "Round cancelled"
   end
   panel.stateText:SetText(label)
+  local nickname = Database.Settings().gamblerNickname
+  local TabLedger = ns.TabLedger
+  local owed = 0
+  if TabLedger and UnitName then
+    owed = TabLedger.Owed(Database.Get().tabLedger, UnitName("player"), ns.Controller and ns.Controller.DealerRealm and ns.Controller.DealerRealm())
+  end
+  local header = "Your gambler record."
+  if nickname and nickname ~= "" then
+    header = nickname .. " · " .. header
+  end
+  if owed > 0 then
+    header = header .. " Tab owed: " .. tostring(owed) .. "g"
+  end
   if panel.showStats then
     local rows = gamblerStatRows()
-    local lines = { "Your gambler record." }
+    local lines = { header }
     for i = 1, math.min(#rows, 12) do
       local row = rows[i]
       lines[#lines + 1] = tostring(row.typeLabel or row.kind or "Round") .. "  " .. tostring(row.outcome or "")

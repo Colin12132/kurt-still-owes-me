@@ -498,8 +498,13 @@ function Layout.EntrantRows(entrants)
   for i = 1, #entrants do
     local entry = entrants[i]
     local r, g, b = Layout.StatusColor(entry.status)
+    local shown = entry.name
+    if ns.Controller and ns.Controller.DisplayPlayerName then
+      shown = ns.Controller.DisplayPlayerName(entry.name)
+    end
     rows[i] = {
-      name = entry.name,
+      name = shown,
+      entrantName = entry.name,
       statusText = Layout.StatusText(entry),
       r = r,
       g = g,

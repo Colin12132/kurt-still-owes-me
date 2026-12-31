@@ -8,6 +8,9 @@ local KurtList = ns.KurtList or _G.KSOM_KurtList
 local Debts = ns.Debts or _G.KSOM_Debts
 local MinimapMath = ns.Minimap or _G.KSOM_Minimap
 local Gambler = ns.Gambler or _G.KSOM_Gambler
+local FlavorLines = ns.FlavorLines or _G.KSOM_FlavorLines
+local TabLedger = ns.TabLedger or _G.KSOM_TabLedger
+local CharStore = ns.CharStore or _G.KSOM_CharStore
 local Database = {}
 ns.Database = Database
 
@@ -54,12 +57,6 @@ function Database.Init()
   db.settings = ensureTable(db.settings)
   if Settings and Settings.Migrate then
     Settings.Migrate(db.settings)
-    if freshInstall then
-      db.settings.role = nil
-    end
-    if Settings.ApplyRoleDefault then
-      Settings.ApplyRoleDefault(db.settings, freshInstall)
-    end
   else
     for key, value in pairs(DEFAULTS) do
       if db.settings[key] == nil then
@@ -126,6 +123,22 @@ function Database.Init()
     db.settings.gamblerLastTab = "table"
   end
   db.settings.plugRoundCount = tonumber(db.settings.plugRoundCount) or 0
+  if FlavorLines and FlavorLines.Migrate then
+    db.flavorLines = FlavorLines.Migrate(db.flavorLines)
+  else
+    db.flavorLines = ensureTable(db.flavorLines)
+  end
+  if TabLedger and TabLedger.Ensure then
+    db.tabLedger = TabLedger.Ensure(db.tabLedger)
+  else
+    db.tabLedger = ensureTable(db.tabLedger)
+  end
+  db.nicknames = ensureTable(db.nicknames)
+  if CharStore then
+    KurtStillOwesMeCharDB = CharStore.Ensure(KurtStillOwesMeCharDB)
+    CharStore.Prefill(KurtStillOwesMeCharDB, db.settings)
+    db.char = KurtStillOwesMeCharDB
+  end
   -- Session gold is kept in memory for this login / reload cycle.
   ns.session = ns.session or {}
   ns.funSession = ns.funSession or {}
@@ -140,8 +153,43 @@ function Database.Get()
   return ns.db or Database.Init()
 end
 
+function Database.Char()
+  local db = Database.Get()
+  if CharStore then
+    KurtStillOwesMeCharDB = CharStore.Ensure(KurtStillOwesMeCharDB or db.char)
+    db.char = KurtStillOwesMeCharDB
+  end
+  return db.char or {}
+end
+
 function Database.Settings()
-  return Database.Get().settings
+  local settings = Database.Get().settings
+  local charDb = Database.Char()
+  if not CharStore then
+    return settings
+  end
+  if ns.settingsView and ns.settingsViewAccount == settings and ns.settingsViewChar == charDb then
+    return ns.settingsView
+  end
+  local view = setmetatable({}, {
+    __index = function(_, key)
+      if CharStore.KEYS[key] and charDb[key] ~= nil then
+        return charDb[key]
+      end
+      return settings[key]
+    end,
+    __newindex = function(_, key, value)
+      if CharStore.KEYS[key] then
+        charDb[key] = value
+      else
+        settings[key] = value
+      end
+    end,
+  })
+  ns.settingsView = view
+  ns.settingsViewAccount = settings
+  ns.settingsViewChar = charDb
+  return view
 end
 
 function Database.SavePosition(frame)

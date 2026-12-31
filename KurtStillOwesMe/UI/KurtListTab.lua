@@ -236,6 +236,26 @@ function KurtListTab.Create(frame)
   title:SetPoint("TOPLEFT", 0, 0)
   title:SetText("Kurt List")
   panel.title = title
+  panel.view = "ban"
+  local banView = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
+  banView:SetSize(80, 20)
+  banView:SetPoint("TOPRIGHT", panel, "TOPRIGHT", -90, 0)
+  banView:SetText("Ban list")
+  banView:SetScript("OnClick", function()
+    panel.view = "ban"
+    KurtListTab.Refresh(frame)
+  end)
+  local tabView = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
+  tabView:SetSize(70, 20)
+  tabView:SetPoint("LEFT", banView, "RIGHT", 6, 0)
+  tabView:SetText("Tabs")
+  tabView:SetScript("OnClick", function()
+    panel.view = "tabs"
+    KurtListTab.Refresh(frame)
+  end)
+  panel.banViewButton = banView
+  panel.tabViewButton = tabView
+  panel.tabActionRows = {}
 
   local hint = panel:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
   hint:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -4)
@@ -663,11 +683,65 @@ local function showFallbackRows(panel, rows, columns)
   end
 end
 
+function KurtListTab.RefreshTabs(frame)
+  local panel = frame.kurtListPanel
+  local TabLedger = ns.TabLedger
+  local rows = TabLedger and TabLedger.Rows(Database.Get().tabLedger) or {}
+  if panel.title then
+    panel.title:SetText("Tabs")
+  end
+  if panel.emptyText then
+    panel.emptyText:SetShown(#rows == 0)
+    panel.emptyText:SetText("No open tabs.")
+  end
+  panel.tabActionRows = panel.tabActionRows or {}
+  for i = 1, math.max(#panel.tabActionRows, #rows) do
+    local row = panel.tabActionRows[i]
+    local data = rows[i]
+    if data then
+      if not row then
+        row = CreateFrame("Frame", nil, panel.listBg)
+        row:SetHeight(22)
+        row.label = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        row.label:SetPoint("LEFT", 6, 0)
+        row.paid = CreateFrame("Button", nil, row, "UIPanelButtonTemplate")
+        row.paid:SetSize(70, 18)
+        row.paid:SetPoint("RIGHT", -78, 0)
+        row.paid:SetText("Mark paid")
+        row.forgive = CreateFrame("Button", nil, row, "UIPanelButtonTemplate")
+        row.forgive:SetSize(70, 18)
+        row.forgive:SetPoint("RIGHT", -4, 0)
+        row.forgive:SetText("Forgive")
+        panel.tabActionRows[i] = row
+      end
+      row:ClearAllPoints()
+      row:SetPoint("TOPLEFT", panel.listBg, "TOPLEFT", 4, -6 - (i - 1) * 24)
+      row:SetPoint("RIGHT", panel.listBg, "RIGHT", -4, 0)
+      row.label:SetText(string.format("%s  %sg  %s  %s", data.name or "?", tostring(data.owed or 0), data.date or "", data.round or ""))
+      row.paid:SetScript("OnClick", function()
+        TabLedger.Pay(Database.Get().tabLedger, data.name, data.owed, ns.Controller and ns.Controller.DealerRealm and ns.Controller.DealerRealm())
+        KurtListTab.Refresh(frame)
+      end)
+      row.forgive:SetScript("OnClick", function()
+        TabLedger.Forgive(Database.Get().tabLedger, data.name, ns.Controller and ns.Controller.DealerRealm and ns.Controller.DealerRealm())
+        KurtListTab.Refresh(frame)
+      end)
+      row:Show()
+    elseif row then
+      row:Hide()
+    end
+  end
+end
+
 function KurtListTab.Refresh(frame)
   if not frame or not frame.kurtListPanel or not KurtList then
     return
   end
   local panel = frame.kurtListPanel
+  if panel.view == "tabs" then
+    KurtListTab.RefreshTabs(frame)
+    return
+  end
   if KurtListTab.LayoutAddForm then
     KurtListTab.LayoutAddForm(panel)
   end

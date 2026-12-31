@@ -4,6 +4,7 @@
 ## Author: Colin OShea
 ## Version: 1.0.0
 ## SavedVariables: KurtStillOwesMeDB
+## SavedVariablesPerCharacter: KurtStillOwesMeCharDB
 ## IconTexture: Interface\AddOns\KurtStillOwesMe\Media\minimap_coin
 ## DefaultState: enabled
 ## X-Curse-Project-ID: 1904889
@@ -21,6 +22,9 @@ Core\Engine.lua
 Core\Stats.lua
 Core\KurtList.lua
 Core\Debts.lua
+Core\FlavorLines.lua
+Core\TabLedger.lua
+Core\CharStore.lua
 Core\Settings.lua
 Core\Minimap.lua
 Core\Database.lua
@@ -42,5 +46,8 @@ UI\MinimapButton.lua
 UI\GamblerFrame.lua
 UI\WagerPopup.lua
 UI\RolePrompt.lua
+UI\SetupWizard.lua
+UI\FlavorEditor.lua
+UI\StatsGraphs.lua
 UI\ExportFrame.lua
 Init.lua

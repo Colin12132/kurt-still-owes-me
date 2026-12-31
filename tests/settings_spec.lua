@@ -294,11 +294,12 @@ end
 do
   local fresh = Settings.ApplyRoleDefault({}, true)
   ok("a new install waits for the role prompt", fresh.needsRolePrompt == true and fresh.role == nil)
-  local upgraded = Settings.ApplyRoleDefault({}, false)
-  eq("an existing save without a role becomes dealer", upgraded.role, "dealer")
-  ok("an existing save skips the role prompt", upgraded.needsRolePrompt == false)
-  local chosen = Settings.ApplyRoleDefault({ role = "gambler" }, false)
+  local upgraded = Settings.ApplyRoleDefault({ role = "dealer" }, false)
+  eq("an existing save keeps its prefilled role", upgraded.role, "dealer")
+  ok("an existing character still sees setup once", upgraded.needsRolePrompt == true)
+  local chosen = Settings.ApplyRoleDefault({ role = "gambler", setupDone = true }, false)
   eq("a saved gambler role is kept", chosen.role, "gambler")
+  ok("finished setup does not prompt again", chosen.needsRolePrompt == false)
 end
 
 io.stdout:write(string.format("\n%d passed, %d failed\n", passed, failed))

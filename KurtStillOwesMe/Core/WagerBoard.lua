@@ -65,7 +65,7 @@ function WagerBoard.FromDealer(snapshot)
       highlight = "loser"
     end
     rows[#rows + 1] = {
-      name = shortName(entry.name),
+      name = (ns.Controller and ns.Controller.DisplayPlayerName and ns.Controller.DisplayPlayerName(entry.name)) or shortName(entry.name),
       roll = roll,
       text = rollText(roll, entry.status == "waiting" or entry.status == "tie_waiting"),
       highlight = highlight,

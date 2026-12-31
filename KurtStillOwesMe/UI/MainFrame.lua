@@ -408,6 +408,13 @@ function UI.Refresh()
   setButtonEnabled(frame.remindButton, actionEnabled(snapshot.state == "ROLLING" or snapshot.state == "TIEBREAKER", "remind"))
   setButtonEnabled(frame.finishButton, actionEnabled(snapshot.state == "ROLLING" or snapshot.state == "TIEBREAKER", "finish"))
   setButtonEnabled(frame.cancelButton, actionEnabled(not idleOrDone, "cancel"))
+  if frame.tabButton then
+    local settings = Database.Settings()
+    local debts = Database.Debts and Database.Debts() or {}
+    local open = ns.Debts and ns.Debts.OpenDebts and ns.Debts.OpenDebts(debts) or {}
+    local showTab = settings.allowTabs == true and snapshot.state == "COMPLETE" and open[1] ~= nil
+    frame.tabButton:SetShown(showTab)
+  end
   if frame.wagerBox.SetEnabled then
     frame.wagerBox:SetEnabled(not wagerLocked)
   elseif not wagerLocked then
@@ -448,7 +455,7 @@ local function initEntrantRow(row, data)
   row.name:SetText(data.name or "")
   row.status:SetText(data.statusText or "")
   row.status:SetTextColor(data.r or 0.85, data.g or 0.85, data.b or 0.85)
-  row.entrantName = data.name
+  row.entrantName = data.entrantName or data.name
   row:EnableMouse(true)
   row:SetScript("OnMouseUp", function(self, button)
     if button == "RightButton" and self.entrantName then
@@ -828,6 +835,19 @@ function UI.Create()
   end)
   frame.cancelButton = cancelButton
 
+  local tabButton = makeButton(frame, "Put on tab", 100)
+  tabButton:SetPoint("LEFT", cancelButton, "RIGHT", 6, 0)
+  tabButton:SetScript("OnClick", function()
+    local debts = Database.Debts and Database.Debts() or {}
+    local open = ns.Debts and ns.Debts.OpenDebts and ns.Debts.OpenDebts(debts) or {}
+    local debt = open[1]
+    if debt and ns.Controller and ns.Controller.PutDebtOnTab then
+      ns.Controller.PutDebtOnTab(debt.id)
+    end
+  end)
+  tabButton:Hide()
+  frame.tabButton = tabButton
+
   local footer = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
   footer:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 16, Layout.BUTTON_BLOCK)
   footer:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -20, Layout.BUTTON_BLOCK)
@@ -917,6 +937,7 @@ local function setDealerShown(shown)
     frame.remindButton,
     frame.finishButton,
     frame.cancelButton,
+    frame.tabButton,
   }
   for i = 1, #frame.channelButtons do
     widgets[#widgets + 1] = frame.channelButtons[i]
