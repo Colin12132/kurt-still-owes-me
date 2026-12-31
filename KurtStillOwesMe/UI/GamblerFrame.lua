@@ -58,6 +58,46 @@ local function savePosition()
   saved.gamblerHeight = frame:GetHeight()
 end
 
+local function screenMaxSize()
+  local width = UIParent and UIParent.GetWidth and UIParent:GetWidth()
+  local height = UIParent and UIParent.GetHeight and UIParent:GetHeight()
+  local scale = 1
+  if frame and frame.GetScale then
+    scale = frame:GetScale() or 1
+  else
+    scale = tonumber(settings().windowScale) or 1
+  end
+  return Layout.MaxSizeForScreen(width, height, scale)
+end
+
+local function applyResizeBounds()
+  if not frame then
+    return
+  end
+  local maxWidth, maxHeight = screenMaxSize()
+  if frame.SetResizeBounds then
+    frame:SetResizeBounds(Layout.MIN_WIDTH, Layout.MIN_HEIGHT, maxWidth, maxHeight)
+  elseif frame.SetMinResize then
+    frame:SetMinResize(Layout.MIN_WIDTH, Layout.MIN_HEIGHT)
+    if frame.SetMaxResize then
+      frame:SetMaxResize(maxWidth, maxHeight)
+    end
+  end
+end
+
+function GamblerUI.ApplyScreenBounds()
+  if not frame then
+    return
+  end
+  applyResizeBounds()
+  local maxWidth, maxHeight = screenMaxSize()
+  local width, height = Layout.ClampSize(frame:GetWidth(), frame:GetHeight(), maxWidth, maxHeight)
+  if width ~= frame:GetWidth() or height ~= frame:GetHeight() then
+    frame:SetSize(width, height)
+    savePosition()
+  end
+end
+
 local function restorePosition()
   local saved = settings()
   frame:ClearAllPoints()
@@ -255,6 +295,11 @@ function GamblerUI.Refresh()
   local lines = tab == "stats" and statsLines() or tableLines()
   if frame.body then
     frame.body:SetText(table.concat(lines, "\n"))
+    if frame.bodyChild and frame.bodyScroll then
+      local width = frame.bodyScroll:GetWidth() or 1
+      local height = math.max(frame.body:GetStringHeight() or 1, frame.bodyScroll:GetHeight() or 1)
+      frame.bodyChild:SetSize(width, height)
+    end
   end
   local buttons = Gambler.Buttons(current, playerName())
   setButtonReady(frame.joinButton, buttons.join, "gamblerJoin")
@@ -330,7 +375,14 @@ function GamblerUI.Create()
   end
 
   frame = CreateFrame("Frame", "KurtOwesMeGoldGamblerFrame", UIParent, "BasicFrameTemplateWithInset")
-  frame:SetSize(settings().gamblerWidth or Layout.DEFAULT_WIDTH, settings().gamblerHeight or Layout.DEFAULT_HEIGHT)
+  local startScale = tonumber(settings().windowScale) or 1
+  local maxWidth, maxHeight = Layout.MaxSizeForScreen(
+    UIParent and UIParent.GetWidth and UIParent:GetWidth(),
+    UIParent and UIParent.GetHeight and UIParent:GetHeight(),
+    startScale
+  )
+  local startWidth, startHeight = Layout.ClampSize(settings().gamblerWidth, settings().gamblerHeight, maxWidth, maxHeight)
+  frame:SetSize(startWidth, startHeight)
   frame:SetFrameStrata("DIALOG")
   frame:SetClampedToScreen(true)
   frame:SetMovable(true)
@@ -357,12 +409,7 @@ function GamblerUI.Create()
   restorePosition()
   tinsert(UISpecialFrames, frame:GetName())
 
-  if frame.SetResizeBounds then
-    frame:SetResizeBounds(Layout.MIN_WIDTH, Layout.MIN_HEIGHT, Layout.MAX_WIDTH, Layout.MAX_HEIGHT)
-  elseif frame.SetMinResize then
-    frame:SetMinResize(Layout.MIN_WIDTH, Layout.MIN_HEIGHT)
-    frame:SetMaxResize(Layout.MAX_WIDTH, Layout.MAX_HEIGHT)
-  end
+  applyResizeBounds()
 
   local grip = CreateFrame("Button", nil, frame)
   grip:SetSize(16, 16)
@@ -370,6 +417,7 @@ function GamblerUI.Create()
   grip:SetNormalTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Up")
   grip:SetScript("OnMouseDown", function()
     if not settings().lockWindow then
+      applyResizeBounds()
       frame:StartSizing("BOTTOMRIGHT")
     end
   end)
@@ -416,9 +464,19 @@ function GamblerUI.Create()
   stateText:SetPoint("LEFT", portrait, "RIGHT", 8, -10)
   frame.stateText = stateText
 
-  local body = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-  body:SetPoint("TOPLEFT", portrait, "BOTTOMLEFT", 0, -12)
-  body:SetPoint("RIGHT", frame, "RIGHT", -16, 0)
+  local bodyScroll = CreateFrame("ScrollFrame", nil, frame)
+  bodyScroll:SetPoint("TOPLEFT", portrait, "BOTTOMLEFT", 0, -12)
+  bodyScroll:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -16, 48)
+  frame.bodyScroll = bodyScroll
+
+  local bodyChild = CreateFrame("Frame", nil, bodyScroll)
+  bodyChild:SetSize(1, 1)
+  bodyScroll:SetScrollChild(bodyChild)
+  frame.bodyChild = bodyChild
+
+  local body = bodyChild:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+  body:SetPoint("TOPLEFT", bodyChild, "TOPLEFT", 0, 0)
+  body:SetPoint("TOPRIGHT", bodyChild, "TOPRIGHT", 0, 0)
   body:SetJustifyH("LEFT")
   body:SetJustifyV("TOP")
   frame.body = body
@@ -483,6 +541,7 @@ function GamblerUI.Show()
   GamblerUI.Create()
   frame:Show()
   frame:SetScale(settings().windowScale or 1)
+  GamblerUI.ApplyScreenBounds()
   GamblerUI.Refresh()
 end
 
@@ -507,7 +566,12 @@ function GamblerUI.ResetWindow()
     return
   end
   frame:SetScale(saved.windowScale or 1)
-  frame:SetSize(saved.gamblerWidth, saved.gamblerHeight)
+  applyResizeBounds()
+  local maxWidth, maxHeight = screenMaxSize()
+  local width, height = Layout.ClampSize(saved.gamblerWidth, saved.gamblerHeight, maxWidth, maxHeight)
+  saved.gamblerWidth = width
+  saved.gamblerHeight = height
+  frame:SetSize(width, height)
   restorePosition()
   GamblerUI.Refresh()
 end

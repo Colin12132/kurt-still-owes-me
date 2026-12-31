@@ -25,6 +25,15 @@ local function initRow(row, data)
     row.date:SetWidth(80)
     row.date:SetJustifyH("LEFT")
   end
+  local rowWidth = row.GetWidth and row:GetWidth() or 0
+  if rowWidth > 280 then
+    local nameWidth = math.max(120, math.floor(rowWidth * 0.28))
+    local dateWidth = 90
+    local reasonWidth = math.max(120, rowWidth - nameWidth - dateWidth - 24)
+    row.name:SetWidth(nameWidth)
+    row.reason:SetWidth(reasonWidth)
+    row.date:SetWidth(dateWidth)
+  end
   row.name:SetText(data.name or "")
   row.reason:SetText(data.reason or "")
   row.date:SetText(data.date or "")

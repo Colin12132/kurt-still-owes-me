@@ -53,7 +53,13 @@ end
 local function screenMaxSize()
   local width = UIParent and UIParent.GetWidth and UIParent:GetWidth()
   local height = UIParent and UIParent.GetHeight and UIParent:GetHeight()
-  return Layout.MaxSizeForScreen(width, height)
+  local scale = 1
+  if frame and frame.GetScale then
+    scale = frame:GetScale() or 1
+  else
+    scale = tonumber(Database.Settings().windowScale) or 1
+  end
+  return Layout.MaxSizeForScreen(width, height, scale)
 end
 
 local function applyResizeBounds()
@@ -899,6 +905,19 @@ function UI.RefreshPortrait()
   end
 end
 
+function UI.ApplyScreenBounds()
+  if not frame then
+    return
+  end
+  applyResizeBounds()
+  local maxWidth, maxHeight = screenMaxSize()
+  local width, height = Layout.ClampSize(frame:GetWidth(), frame:GetHeight(), maxWidth, maxHeight)
+  if width ~= frame:GetWidth() or height ~= frame:GetHeight() then
+    frame:SetSize(width, height)
+    Database.SaveSize(frame)
+  end
+end
+
 function UI.ApplySettings()
   if not frame then
     return
@@ -906,6 +925,7 @@ function UI.ApplySettings()
   local settings = Database.Settings()
   local scale = tonumber(settings.windowScale) or 1
   frame:SetScale(scale)
+  UI.ApplyScreenBounds()
   frame:SetMovable(not settings.lockWindow)
   UI.ApplyWindowTitle()
   UI.RefreshPortrait()
@@ -947,7 +967,10 @@ function UI.ResetWindow()
     return
   end
   frame:SetScale(settings.windowScale or 1)
-  frame:SetSize(settings.width or Layout.DEFAULT_WIDTH, settings.height or Layout.DEFAULT_HEIGHT)
+  applyResizeBounds()
+  local maxWidth, maxHeight = screenMaxSize()
+  local width, height = Layout.ClampSize(settings.width, settings.height, maxWidth, maxHeight)
+  frame:SetSize(width, height)
   Database.RestorePosition(frame)
   UI.ApplySettings()
   UI.LayoutTabs()

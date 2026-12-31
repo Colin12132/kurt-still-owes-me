@@ -880,6 +880,8 @@ eventFrame:SetScript("OnEvent", function(_, event, ...)
     eventFrame:RegisterEvent("CHAT_MSG_SYSTEM")
     eventFrame:RegisterEvent("UNIT_PORTRAIT_UPDATE")
     eventFrame:RegisterEvent("PLAYER_ENTERING_WORLD")
+    eventFrame:RegisterEvent("DISPLAY_SIZE_CHANGED")
+    eventFrame:RegisterEvent("UI_SCALE_CHANGED")
     eventFrame:RegisterEvent("TRADE_SHOW")
     eventFrame:RegisterEvent("TRADE_MONEY_CHANGED")
     eventFrame:RegisterEvent("TRADE_ACCEPT_UPDATE")
@@ -902,6 +904,16 @@ eventFrame:SetScript("OnEvent", function(_, event, ...)
       end)
     end
     Compat.Print("Loaded. Type /ksom to open Kurt's table.")
+    return
+  end
+
+  if event == "DISPLAY_SIZE_CHANGED" or event == "UI_SCALE_CHANGED" then
+    if UI and UI.ApplyScreenBounds then
+      UI.ApplyScreenBounds()
+    end
+    if GamblerUI and GamblerUI.ApplyScreenBounds then
+      GamblerUI.ApplyScreenBounds()
+    end
     return
   end
 

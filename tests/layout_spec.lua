@@ -63,8 +63,8 @@ do
   eq("stats tab stays selected", Layout.NormalizeTab("stats"), "stats")
   eq("kurt list tab stays selected", Layout.NormalizeTab("kurtlist"), "kurtlist")
   ok("stats list has room at the default height", Layout.StatsListHeight(Layout.DEFAULT_HEIGHT) > 80)
-  ok("default size is within min/max", Layout.DEFAULT_WIDTH >= Layout.MIN_WIDTH and Layout.DEFAULT_WIDTH <= Layout.MAX_WIDTH)
-  ok("default height is within min/max", Layout.DEFAULT_HEIGHT >= Layout.MIN_HEIGHT and Layout.DEFAULT_HEIGHT <= Layout.MAX_HEIGHT)
+  ok("stats tab reserves space for a later chart", Layout.STATS_CHART_HEIGHT >= 100)
+  ok("default size is at least the minimum", Layout.DEFAULT_WIDTH >= Layout.MIN_WIDTH and Layout.DEFAULT_HEIGHT >= Layout.MIN_HEIGHT)
 end
 
 -- Size clamping
@@ -77,9 +77,9 @@ do
   eq("tiny width clamps to minimum", width, Layout.MIN_WIDTH)
   eq("tiny height clamps to minimum", height, Layout.MIN_HEIGHT)
 
-  width, height = Layout.ClampSize(2000, 2000)
-  eq("huge width clamps to maximum", width, Layout.MAX_WIDTH)
-  eq("huge height clamps to maximum", height, Layout.MAX_HEIGHT)
+  width, height = Layout.ClampSize(2000, 2000, 1880, 1040)
+  eq("huge width clamps to the screen maximum", width, 1880)
+  eq("huge height clamps to the screen maximum", height, 1040)
 
   width, height = Layout.ClampSize(500.4, 600.6)
   eq("width rounds to nearest pixel", width, 500)
@@ -93,8 +93,12 @@ end
 -- Screen / UI scale: layout uses UIParent size, not raw monitor resolution.
 do
   local maxWidth, maxHeight = Layout.MaxSizeForScreen(1920, 1080)
-  eq("large UIParent keeps addon max width", maxWidth, Layout.MAX_WIDTH)
-  eq("large UIParent keeps addon max height", maxHeight, Layout.MAX_HEIGHT)
+  eq("large UIParent uses the screen width minus the margin", maxWidth, 1880)
+  eq("large UIParent uses the screen height minus the margin", maxHeight, 1040)
+
+  maxWidth, maxHeight = Layout.MaxSizeForScreen(1920, 1080, 2)
+  eq("frame scale shrinks the usable screen width", maxWidth, 920)
+  eq("frame scale shrinks the usable screen height", maxHeight, 500)
 
   maxWidth, maxHeight = Layout.MaxSizeForScreen(400, 400)
   eq("small UIParent still allows minimum width", maxWidth, Layout.MIN_WIDTH)
@@ -116,6 +120,18 @@ do
   ok("raid-sized list needs a scrollbar", Layout.NeedsScrollbar(40, 12))
   ok("short list does not need a scrollbar", not Layout.NeedsScrollbar(8, 12))
   ok("exactly full list does not need a scrollbar", not Layout.NeedsScrollbar(12, 12))
+end
+
+do
+  local columns = {
+    { key = "name", label = "Player", width = 100 },
+    { key = "net", label = "Net", width = 50 },
+  }
+  local scaled = Layout.ScaleColumns(columns, 300)
+  eq("scaled first column grows with the table", scaled[1].width, 200)
+  eq("scaled last column fills the remaining width", scaled[2].width, 100)
+  local narrow = Layout.ScaleColumns(columns, 80)
+  eq("narrow tables keep the original column widths", narrow[1].width, 100)
 end
 
 -- Entrant row display

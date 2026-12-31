@@ -431,8 +431,14 @@ function StatsTab.Create(frame)
   panel.headerButtons = {}
 
   local listBg = Compat.CreateBackdropFrame("Frame", nil, panel)
+  local chartArea = CreateFrame("Frame", nil, panel)
+  chartArea:SetPoint("BOTTOMLEFT", panel, "BOTTOMLEFT", 0, 34)
+  chartArea:SetPoint("BOTTOMRIGHT", panel, "BOTTOMRIGHT", 0, 34)
+  chartArea:SetHeight(Layout.STATS_CHART_HEIGHT)
+  panel.chartArea = chartArea
+
   listBg:SetPoint("TOPLEFT", header, "BOTTOMLEFT", 0, -4)
-  listBg:SetPoint("BOTTOMRIGHT", panel, "BOTTOMRIGHT", 0, 34)
+  listBg:SetPoint("BOTTOMRIGHT", chartArea, "TOPRIGHT", 0, 4)
   Compat.ApplyBackdrop(listBg)
   panel.listBg = listBg
 
@@ -499,8 +505,20 @@ function StatsTab.Create(frame)
   return panel
 end
 
-local function rebuildHeaders(panel, frame)
+local function scaledColumns(panel)
   local columns = columnsForView()
+  local width = 0
+  if panel and panel.header and panel.header.GetWidth then
+    width = (panel.header:GetWidth() or 0) - 8
+  end
+  if Layout.ScaleColumns then
+    return Layout.ScaleColumns(columns, width)
+  end
+  return columns
+end
+
+local function rebuildHeaders(panel, frame)
+  local columns = scaledColumns(panel)
   for i = 1, #panel.headerButtons do
     panel.headerButtons[i]:Hide()
   end
@@ -565,6 +583,7 @@ function StatsTab.Refresh(frame)
   end
 
   rebuildHeaders(panel, frame)
+  local columns = scaledColumns(panel)
 
   if panel.promptButton then
     if ns.pendingKurtListRemoval then
@@ -579,7 +598,6 @@ function StatsTab.Refresh(frame)
   end
 
   local rows = {}
-  local columns = columnsForView()
   local debtTotals = Debts and Debts.PlayerTotals(Database.Debts(), ns.Controller and ns.Controller.DealerRealm and ns.Controller.DealerRealm()) or {}
   if sortState.view == "debts" then
     local debts = Database.Debts()

@@ -171,7 +171,7 @@ Existing saved settings are kept. Missing keys are filled with defaults when the
 
 Open Entries, Start Rolls, Remind, Finish, Cancel, and Stats each wait 3 seconds after a successful chat post before that same action can post again. Channel buttons only change the selected channel and do not post to chat.
 
-The dealer window uses fixed UI coordinates, so it does not depend on monitor resolution. At a high UI scale the window can take more of the screen; drag the bottom-right corner to resize it, and the addon remembers the size.
+The dealer and Gambler windows can be resized almost to the screen, minus a small margin. The maximum size follows the current UIParent size and the window scale. Saved sizes that no longer fit a smaller screen are clamped. Drag the bottom-right corner to resize a window, and the addon remembers the size. The Stats tab keeps a reserved area under the table for a later chart.
 
 ## Roadmap
 

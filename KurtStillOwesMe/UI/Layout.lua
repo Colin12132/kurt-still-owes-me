@@ -11,9 +11,12 @@ Layout.DEFAULT_WIDTH = 480
 Layout.DEFAULT_HEIGHT = 560
 Layout.MIN_WIDTH = 440
 Layout.MIN_HEIGHT = 440
+-- Fallback caps used only when the screen size is unknown.
 Layout.MAX_WIDTH = 720
 Layout.MAX_HEIGHT = 860
 Layout.SCREEN_MARGIN = 40
+-- Reserved under the Stats list for a later chart. No chart is drawn yet.
+Layout.STATS_CHART_HEIGHT = 120
 Layout.TAB_HEIGHT = 32
 -- Character-frame tabs hang below the window, so they do not use interior height.
 Layout.TAB_BOTTOM_INSET = 11
@@ -80,14 +83,18 @@ local function clampNumber(value, minValue, maxValue, fallback)
   return math.floor(value + 0.5)
 end
 
-function Layout.MaxSizeForScreen(screenWidth, screenHeight)
+function Layout.MaxSizeForScreen(screenWidth, screenHeight, scale)
+  scale = tonumber(scale) or 1
+  if scale <= 0 then
+    scale = 1
+  end
   local maxWidth = Layout.MAX_WIDTH
   local maxHeight = Layout.MAX_HEIGHT
   if type(screenWidth) == "number" and screenWidth > 0 then
-    maxWidth = math.min(maxWidth, math.max(Layout.MIN_WIDTH, screenWidth - Layout.SCREEN_MARGIN))
+    maxWidth = math.max(Layout.MIN_WIDTH, math.floor((screenWidth / scale) - Layout.SCREEN_MARGIN + 0.5))
   end
   if type(screenHeight) == "number" and screenHeight > 0 then
-    maxHeight = math.min(maxHeight, math.max(Layout.MIN_HEIGHT, screenHeight - Layout.SCREEN_MARGIN))
+    maxHeight = math.max(Layout.MIN_HEIGHT, math.floor((screenHeight / scale) - Layout.SCREEN_MARGIN + 0.5))
   end
   return maxWidth, maxHeight
 end
@@ -98,6 +105,40 @@ function Layout.ClampSize(width, height, maxWidth, maxHeight)
   local clampedWidth = clampNumber(width, Layout.MIN_WIDTH, maxWidth, Layout.DEFAULT_WIDTH)
   local clampedHeight = clampNumber(height, Layout.MIN_HEIGHT, maxHeight, Layout.DEFAULT_HEIGHT)
   return clampedWidth, clampedHeight
+end
+
+function Layout.ScaleColumns(columns, availableWidth)
+  columns = columns or {}
+  availableWidth = tonumber(availableWidth) or 0
+  local total = 0
+  for i = 1, #columns do
+    total = total + (tonumber(columns[i].width) or 0)
+  end
+  local scaled = {}
+  if total <= 0 or availableWidth <= total then
+    for i = 1, #columns do
+      scaled[i] = {
+        key = columns[i].key,
+        label = columns[i].label,
+        width = columns[i].width,
+      }
+    end
+    return scaled
+  end
+  local used = 0
+  for i = 1, #columns do
+    local width = math.floor((columns[i].width / total) * availableWidth)
+    if i == #columns then
+      width = math.max(columns[i].width, availableWidth - used)
+    end
+    scaled[i] = {
+      key = columns[i].key,
+      label = columns[i].label,
+      width = width,
+    }
+    used = used + width
+  end
+  return scaled
 end
 
 function Layout.StatusText(entry)
@@ -251,9 +292,9 @@ end
 
 function Layout.StatsListHeight(frameHeight)
   frameHeight = tonumber(frameHeight) or 0
-  -- Title, summary header, view buttons, column headers, and the
-  -- bottom action row. Tabs hang below the frame.
-  return frameHeight - 142 - 48
+  -- Title, summary header, view buttons, column headers, the reserved
+  -- chart area, and the bottom action row. Tabs hang below the frame.
+  return frameHeight - 142 - 48 - Layout.STATS_CHART_HEIGHT
 end
 
 function Layout.EntrantRows(entrants)
