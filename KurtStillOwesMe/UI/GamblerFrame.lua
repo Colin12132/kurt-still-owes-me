@@ -461,18 +461,43 @@ function GamblerUI.Refresh()
       subtitleText = Settings.DealerSubtitle({ dealerName = dealerName, dealerTitle = dealerTitle })
     end
     frame.subtitle:SetText(subtitleText)
-    if frame.GetRegions then
-      local regions = { frame:GetRegions() }
-      for i = 1, #regions do
-        local region = regions[i]
-        if region ~= frame.subtitle and region.GetObjectType and region:GetObjectType() == "FontString" and region.GetText then
-          local text = region:GetText() or ""
-          if text == subtitleText or (Settings and Settings.IsDuplicateSubtitle and Settings.IsDuplicateSubtitle(text, { dealerName = dealerName, dealerTitle = dealerTitle })) then
-            region:SetText("")
-            region:Hide()
-          end
+    frame.subtitle:SetWordWrap(false)
+    if frame.subtitle.SetMaxLines then
+      frame.subtitle:SetMaxLines(1)
+    end
+    local function consider(region)
+      if not region or region == frame.subtitle or not region.GetObjectType then
+        return
+      end
+      if region:GetObjectType() ~= "FontString" or not region.GetText then
+        return
+      end
+      local text = region:GetText() or ""
+      if text == subtitleText or (Settings and Settings.IsDuplicateSubtitle and Settings.IsDuplicateSubtitle(text, { dealerName = dealerName, dealerTitle = dealerTitle })) then
+        region:SetText("")
+        region:Hide()
+      end
+    end
+    local function scan(owner, depth)
+      if not owner or depth > 4 then
+        return
+      end
+      if owner.GetRegions then
+        local regions = { owner:GetRegions() }
+        for i = 1, #regions do
+          consider(regions[i])
         end
       end
+      if owner.GetChildren then
+        local children = { owner:GetChildren() }
+        for i = 1, #children do
+          scan(children[i], depth + 1)
+        end
+      end
+    end
+    scan(frame, 0)
+    if frame.TitleText then
+      consider(frame.TitleText)
     end
   end
   if frame.stateText then
@@ -535,6 +560,9 @@ end
 function GamblerUI.SelectTab(tab)
   if not frame then
     return
+  end
+  if ns.Menus and ns.Menus.CloseAll then
+    ns.Menus.CloseAll()
   end
   frame.selectedTab = tab == "stats" and "stats" or "table"
   settings().gamblerLastTab = frame.selectedTab
@@ -618,8 +646,16 @@ function GamblerUI.Create()
     if frame.selectedTab == "stats" then
       GamblerUI.RefreshStatsList()
     end
+    if ns.Menus and ns.Menus.CloseAll then
+      ns.Menus.CloseAll()
+    end
   end)
-  frame:SetScript("OnHide", savePosition)
+  frame:SetScript("OnHide", function()
+    savePosition()
+    if ns.Menus and ns.Menus.CloseAll then
+      ns.Menus.CloseAll()
+    end
+  end)
   frame:Hide()
   restorePosition()
   tinsert(UISpecialFrames, frame:GetName())
@@ -639,6 +675,7 @@ function GamblerUI.Create()
   grip:SetScript("OnMouseUp", function()
     frame:StopMovingOrSizing()
     savePosition()
+    layoutTabs()
   end)
   frame.resizeGrip = grip
 
@@ -663,12 +700,20 @@ function GamblerUI.Create()
   Tabs.PlaceBelowBar(portrait, frame)
   frame.portrait = portrait
 
-  local subtitle = frame.subtitle
+  local subtitle = frame.subtitle or _G.KurtOwesMeGoldGamblerSubtitle
   if not subtitle then
-    subtitle = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    subtitle = frame:CreateFontString("KurtOwesMeGoldGamblerSubtitle", "OVERLAY", "GameFontHighlightSmall")
     frame.subtitle = subtitle
   end
+  frame.subtitle = subtitle
+  subtitle:ClearAllPoints()
   subtitle:SetPoint("LEFT", portrait, "RIGHT", 8, 8)
+  subtitle:SetPoint("RIGHT", frame, "RIGHT", -16, 0)
+  subtitle:SetJustifyH("LEFT")
+  subtitle:SetWordWrap(false)
+  if subtitle.SetMaxLines then
+    subtitle:SetMaxLines(1)
+  end
   local Settings = ns.Settings
   if Settings and Settings.DealerSubtitle then
     subtitle:SetText(Settings.DealerSubtitle(settings()))

@@ -114,7 +114,7 @@ The dealer window uses Kurt's full photo:
 
 `KurtStillOwesMe/Media/kurt.tga`
 
-The minimap button, Addon Compartment, and WoW AddOn list use the gold coin icon `KurtStillOwesMe/Media/minimap_coin.tga` by default. Your Casino can switch the minimap icon to the casino picture. **Ban list name** on Your Casino renames the Kurt List tab, buttons, and public chat line. The default stays Kurt List. `/ksom kurtlist` and `/ksom banlist` both manage the list.
+The minimap button, Addon Compartment, and WoW AddOn list always use the gold coin icon `KurtStillOwesMe/Media/minimap_coin.tga`. **Ban list name** on Your Casino renames the Kurt List tab, buttons, and public chat line. The default stays Kurt List. `/ksom kurtlist` and `/ksom banlist` both manage the list.
 
 1. Save the photo as a power-of-two `.tga`, ideally 128x128 or 256x256.
 2. Place it at `KurtStillOwesMe/Media/kurt.tga`.

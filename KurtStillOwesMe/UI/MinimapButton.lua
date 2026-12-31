@@ -64,35 +64,16 @@ local function resolveIcon()
   return MinimapMath.ResolveIcon(Database.Settings(), textureExists)
 end
 
-local function cropIcon(texture, resolved)
+local function cropIcon(texture)
   if not texture then
     return
   end
-  if resolved and resolved.kind == "coin" then
-    local crop = MinimapMath.FULL_CROP or { 0, 1, 0, 1 }
-    if texture.SetTexCoord then
-      texture:SetTexCoord(crop[1], crop[2], crop[3], crop[4])
-    end
-    if texture.SetMask then
-      pcall(texture.SetMask, texture, "")
-    end
-    return
-  end
-  if resolved and resolved.kind == "icon" then
-    if texture.SetTexCoord then
-      texture:SetTexCoord(0.08, 0.92, 0.08, 0.92)
-    end
-    if texture.SetMask and MinimapMath.ICON_MASK then
-      texture:SetMask(MinimapMath.ICON_MASK)
-    end
-    return
-  end
-  local crop = MinimapMath.ICON_CROP
-  if texture.SetTexCoord and crop then
+  local crop = MinimapMath.FULL_CROP or { 0, 1, 0, 1 }
+  if texture.SetTexCoord then
     texture:SetTexCoord(crop[1], crop[2], crop[3], crop[4])
   end
-  if texture.SetMask and MinimapMath.ICON_MASK then
-    texture:SetMask(MinimapMath.ICON_MASK)
+  if texture.SetMask then
+    pcall(texture.SetMask, texture, "")
   end
 end
 
@@ -100,12 +81,8 @@ local function applyTexture(texture, resolved)
   if not texture or not resolved then
     return
   end
-  if resolved.kind == "player" and SetPortraitTexture then
-    SetPortraitTexture(texture, "player")
-  else
-    texture:SetTexture(resolved.texture)
-  end
-  cropIcon(texture, resolved)
+  texture:SetTexture(resolved.texture)
+  cropIcon(texture)
 end
 
 local function updateCompartmentIcon(resolved)
@@ -174,7 +151,7 @@ local function createFallback()
   local icon = fallbackButton:CreateTexture(nil, "BACKGROUND")
   icon:SetSize(20, 20)
   icon:SetPoint("CENTER", 0, 1)
-  cropIcon(icon, resolveIcon())
+  cropIcon(icon)
   fallbackButton.icon = icon
 
   local border = fallbackButton:CreateTexture(nil, "OVERLAY")
@@ -213,7 +190,7 @@ function MinimapButton.UpdateIcon()
   local resolved = resolveIcon()
   if dataObject then
     dataObject.icon = resolved.texture
-    dataObject.iconCoords = resolved.kind == "coin" and (MinimapMath.FULL_CROP or { 0, 1, 0, 1 }) or MinimapMath.ICON_CROP
+    dataObject.iconCoords = MinimapMath.FULL_CROP or { 0, 1, 0, 1 }
   end
   local _, iconLib = libraries()
   local ldbButton = iconLib and iconLib.GetMinimapButton and iconLib:GetMinimapButton(BUTTON_NAME)
@@ -254,7 +231,7 @@ function MinimapButton.Create()
         type = "launcher",
         text = addonTitle(),
         icon = resolveIcon().texture,
-        iconCoords = resolveIcon().kind == "coin" and (MinimapMath.FULL_CROP or { 0, 1, 0, 1 }) or MinimapMath.ICON_CROP,
+        iconCoords = MinimapMath.FULL_CROP or { 0, 1, 0, 1 },
         OnClick = function(_, mouseButton)
           handleClick(mouseButton)
         end,

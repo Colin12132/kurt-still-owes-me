@@ -6,6 +6,7 @@ local KurtList = ns.KurtList
 local Layout = ns.Layout
 local Compat = ns.Compat
 local ListBox = ns.ListBox
+local Menus = ns.Menus
 
 local KurtListTab = {}
 ns.KurtListTab = KurtListTab
@@ -82,7 +83,8 @@ end
 function KurtListTab.ShowReasonPopup(entryName, currentReason)
   local popup = KurtListTab.reasonPopup
   if not popup then
-    popup = CreateFrame("Frame", "KSOMKurtListReasonPopup", UIParent, BackdropTemplateMixin and "BackdropTemplate" or nil)
+    local owner = ns.UI and ns.UI.GetFrame and ns.UI.GetFrame() or UIParent
+    popup = CreateFrame("Frame", "KSOMKurtListReasonPopup", owner, BackdropTemplateMixin and "BackdropTemplate" or nil)
     popup:SetSize(280, 110)
     popup:SetPoint("CENTER")
     popup:SetFrameStrata("FULLSCREEN_DIALOG")
@@ -132,6 +134,12 @@ function KurtListTab.ShowReasonPopup(entryName, currentReason)
   end
   popup.entryName = entryName
   popup.box:SetText(currentReason ~= "" and currentReason or KurtList.DEFAULT_REASON)
+  local owner = ns.UI and ns.UI.GetFrame and ns.UI.GetFrame()
+  if Menus and Menus.Attach then
+    Menus.Attach(popup, owner)
+  end
+  popup:ClearAllPoints()
+  popup:SetPoint("CENTER", owner or UIParent, "CENTER", 0, 0)
   popup:Show()
   popup.box:SetFocus()
   popup.box:HighlightText()
@@ -140,7 +148,8 @@ end
 function KurtListTab.ShowEntryMenu(anchor, entryName, currentReason)
   local menu = KurtListTab.entryMenu
   if not menu then
-    menu = CreateFrame("Frame", "KSOMKurtListEntryMenu", UIParent, BackdropTemplateMixin and "BackdropTemplate" or nil)
+    local owner = ns.UI and ns.UI.GetFrame and ns.UI.GetFrame() or UIParent
+    menu = CreateFrame("Frame", "KSOMKurtListEntryMenu", owner, BackdropTemplateMixin and "BackdropTemplate" or nil)
     menu:SetSize(140, 82)
     menu:SetFrameStrata("FULLSCREEN_DIALOG")
     if menu.SetBackdrop then
@@ -158,7 +167,11 @@ function KurtListTab.ShowEntryMenu(anchor, entryName, currentReason)
     editButton:SetText("Edit reason")
     editButton:SetScript("OnClick", function()
       KurtListTab.ShowReasonPopup(menu.entryName, menu.currentReason)
-      menu:Hide()
+      if Menus and Menus.Close then
+        Menus.Close(menu)
+      else
+        menu:Hide()
+      end
     end)
     local removeButton = CreateFrame("Button", nil, menu, "UIPanelButtonTemplate")
     removeButton:SetSize(128, 22)
@@ -168,7 +181,11 @@ function KurtListTab.ShowEntryMenu(anchor, entryName, currentReason)
       if menu.entryName and ns.Controller then
         ns.Controller.KurtListRemove(menu.entryName)
       end
-      menu:Hide()
+      if Menus and Menus.Close then
+        Menus.Close(menu)
+      else
+        menu:Hide()
+      end
     end)
     local neverButton = CreateFrame("Button", nil, menu, "UIPanelButtonTemplate")
     neverButton:SetSize(128, 22)
@@ -178,7 +195,11 @@ function KurtListTab.ShowEntryMenu(anchor, entryName, currentReason)
       if menu.entryName and ns.Controller and ns.Controller.SetNeverAutoBan then
         ns.Controller.SetNeverAutoBan(menu.entryName, true)
       end
-      menu:Hide()
+      if Menus and Menus.Close then
+        Menus.Close(menu)
+      else
+        menu:Hide()
+      end
     end)
     menu:SetHeight(82)
     menu:Hide()
@@ -186,9 +207,14 @@ function KurtListTab.ShowEntryMenu(anchor, entryName, currentReason)
   end
   menu.entryName = entryName
   menu.currentReason = currentReason
-  menu:ClearAllPoints()
-  menu:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", 0, 0)
-  menu:Show()
+  local owner = ns.UI and ns.UI.GetFrame and ns.UI.GetFrame()
+  if Menus and Menus.OpenOrToggle then
+    Menus.OpenOrToggle(menu, anchor, owner, anchor)
+  else
+    menu:ClearAllPoints()
+    menu:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", 0, 0)
+    menu:Show()
+  end
 end
 
 function KurtListTab.Create(frame)
@@ -521,7 +547,8 @@ function KurtListTab.ShowFriendPicker(panel)
   end
   local picker = panel.friendPicker
   if not picker then
-    picker = CreateFrame("Frame", "KSOMBnetFriendPicker", UIParent, BackdropTemplateMixin and "BackdropTemplate" or nil)
+    local owner = ns.UI and ns.UI.GetFrame and ns.UI.GetFrame() or UIParent
+    picker = CreateFrame("Frame", "KSOMBnetFriendPicker", owner, BackdropTemplateMixin and "BackdropTemplate" or nil)
     picker:SetSize(280, 220)
     picker:SetPoint("CENTER")
     picker:SetFrameStrata("DIALOG")
@@ -560,10 +587,20 @@ function KurtListTab.ShowFriendPicker(panel)
       if ns.Controller and ns.Controller.KurtListAddBnet then
         ns.Controller.KurtListAddBnet(friend, panel.reasonBox:GetText())
       end
-      picker:Hide()
+      if Menus and Menus.Close then
+        Menus.Close(picker)
+      else
+        picker:Hide()
+      end
     end)
     button:Show()
   end
+  local owner = ns.UI and ns.UI.GetFrame and ns.UI.GetFrame()
+  if Menus and Menus.Attach then
+    Menus.Attach(picker, owner)
+  end
+  picker:ClearAllPoints()
+  picker:SetPoint("CENTER", owner or UIParent, "CENTER", 0, 0)
   picker:Show()
 end
 
@@ -677,6 +714,9 @@ function KurtListTab.Refresh(frame)
 end
 
 function KurtListTab.SetShown(frame, shown)
+  if not shown and Menus and Menus.CloseAll then
+    Menus.CloseAll()
+  end
   if frame and frame.kurtListPanel then
     frame.kurtListPanel:SetShown(shown and true or false)
     if shown then
