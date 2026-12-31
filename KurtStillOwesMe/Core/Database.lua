@@ -13,6 +13,8 @@ local DEFAULTS = {
   relativePoint = "CENTER",
   x = 0,
   y = 0,
+  width = 480,
+  height = 560,
 }
 
 local function ensureTable(value)
@@ -74,6 +76,15 @@ function Database.RestorePosition(frame)
     settings.x or 0,
     settings.y or 0
   )
+end
+
+function Database.SaveSize(frame)
+  if not frame then
+    return
+  end
+  local settings = Database.Settings()
+  settings.width = frame:GetWidth()
+  settings.height = frame:GetHeight()
 end
 
 function Database.ApplyResult(result)

@@ -4,14 +4,10 @@ ns = ns or {}
 local Compat = ns.Compat
 local Database = ns.Database
 local Engine = ns.Engine
+local Layout = ns.Layout
 
 local UI = {}
 ns.UI = UI
-
-local FRAME_WIDTH = 480
-local FRAME_HEIGHT = 520
-local ROW_HEIGHT = 20
-local VISIBLE_ROWS = 12
 
 local CHANNELS = {
   { id = "PARTY", label = "Party" },
@@ -29,33 +25,6 @@ local STATE_LABELS = {
 }
 
 local frame
-local rows = {}
-
-local function colorForStatus(status)
-  if status == "rolled" or status == "tie_rolled" then
-    return 0.45, 0.95, 0.55
-  end
-  if status == "waiting" or status == "tie_waiting" then
-    return 1.00, 0.82, 0.25
-  end
-  return 0.85, 0.85, 0.85
-end
-
-local function statusText(entry)
-  if entry.status == "waiting" then
-    return "waiting"
-  end
-  if entry.status == "tie_waiting" then
-    return "tie-break"
-  end
-  if entry.status == "tie_rolled" and entry.tieRoll then
-    return "tie " .. tostring(entry.tieRoll)
-  end
-  if entry.roll then
-    return tostring(entry.roll)
-  end
-  return "in"
-end
 
 local function setButtonEnabled(button, enabled)
   if not button then
@@ -68,8 +37,88 @@ local function setButtonEnabled(button, enabled)
   end
 end
 
+local function screenMaxSize()
+  local width = UIParent and UIParent.GetWidth and UIParent:GetWidth()
+  local height = UIParent and UIParent.GetHeight and UIParent:GetHeight()
+  return Layout.MaxSizeForScreen(width, height)
+end
+
+local function applyResizeBounds()
+  if not frame then
+    return
+  end
+  local maxWidth, maxHeight = screenMaxSize()
+  if frame.SetResizeBounds then
+    frame:SetResizeBounds(Layout.MIN_WIDTH, Layout.MIN_HEIGHT, maxWidth, maxHeight)
+  else
+    if frame.SetMinResize then
+      frame:SetMinResize(Layout.MIN_WIDTH, Layout.MIN_HEIGHT)
+    end
+    if frame.SetMaxResize then
+      frame:SetMaxResize(maxWidth, maxHeight)
+    end
+  end
+end
+
+local function restoreSize()
+  if not frame then
+    return
+  end
+  local settings = Database.Settings()
+  local maxWidth, maxHeight = screenMaxSize()
+  local width, height = Layout.ClampSize(settings.width, settings.height, maxWidth, maxHeight)
+  frame:SetSize(width, height)
+end
+
+local function refreshScrollBox()
+  if frame and frame.scrollBox and frame.scrollBox.FullUpdate then
+    frame.scrollBox:FullUpdate()
+  end
+end
+
 function UI.GetFrame()
   return frame
+end
+
+local function footerText(snapshot, entrants)
+  if snapshot.state == "COMPLETE" and snapshot.result then
+    if snapshot.result.push then
+      return "Push — nobody owes gold."
+    end
+    return string.format(
+      "%s owes %s %sg",
+      snapshot.result.loser or "?",
+      snapshot.result.winner or "?",
+      Engine.FormatGold(snapshot.result.payout or 0)
+    )
+  end
+  if snapshot.state == "TIEBREAKER" then
+    return "Tie-breaker in progress. Only tied players roll."
+  end
+  if snapshot.state == "ROLLING" then
+    return #(snapshot.pending or {}) .. " player(s) still need to roll."
+  end
+  if snapshot.state == "ACCEPTING_ENTRIES" then
+    return #entrants .. " entered. Type 1 in " .. (snapshot.channel or "chat") .. " to join."
+  end
+  return "Kurt is ready to deal."
+end
+
+local function refreshEntrants(entrants)
+  if not frame or not CreateDataProvider then
+    return
+  end
+  local rows = Layout.EntrantRows(entrants)
+  local provider = CreateDataProvider(rows)
+  local retain = ScrollBoxConstants and ScrollBoxConstants.RetainScrollPosition
+  if frame.scrollBox and frame.scrollBox.SetDataProvider then
+    frame.scrollBox:SetDataProvider(provider, retain)
+  elseif frame.scrollView and frame.scrollView.SetDataProvider then
+    frame.scrollView:SetDataProvider(provider)
+  else
+    return
+  end
+  frame.dataProvider = provider
 end
 
 function UI.Refresh()
@@ -96,42 +145,8 @@ function UI.Refresh()
   frame.flavorCheck:SetChecked(settings.flavor ~= false)
 
   local entrants = snapshot.entrants or {}
-  FauxScrollFrame_Update(frame.scroll, #entrants, VISIBLE_ROWS, ROW_HEIGHT)
-  local offset = FauxScrollFrame_GetOffset(frame.scroll)
-  for i = 1, VISIBLE_ROWS do
-    local row = rows[i]
-    local entry = entrants[i + offset]
-    if entry then
-      row.name:SetText(entry.name)
-      row.status:SetText(statusText(entry))
-      local r, g, b = colorForStatus(entry.status)
-      row.status:SetTextColor(r, g, b)
-      row:Show()
-    else
-      row:Hide()
-    end
-  end
-
-  if snapshot.state == "COMPLETE" and snapshot.result then
-    if snapshot.result.push then
-      frame.footer:SetText("Push — nobody owes gold.")
-    else
-      frame.footer:SetText(string.format(
-        "%s owes %s %sg",
-        snapshot.result.loser or "?",
-        snapshot.result.winner or "?",
-        Engine.FormatGold(snapshot.result.payout or 0)
-      ))
-    end
-  elseif snapshot.state == "TIEBREAKER" then
-    frame.footer:SetText("Tie-breaker in progress. Only tied players roll.")
-  elseif snapshot.state == "ROLLING" then
-    frame.footer:SetText(#snapshot.pending .. " player(s) still need to roll.")
-  elseif snapshot.state == "ACCEPTING_ENTRIES" then
-    frame.footer:SetText(#entrants .. " entered. Type 1 in " .. (snapshot.channel or "chat") .. " to join.")
-  else
-    frame.footer:SetText("Kurt is ready to deal.")
-  end
+  refreshEntrants(entrants)
+  frame.footer:SetText(footerText(snapshot, entrants))
 
   local idleOrDone = snapshot.state == "IDLE" or snapshot.state == "COMPLETE"
   setButtonEnabled(frame.openButton, idleOrDone)
@@ -155,22 +170,95 @@ local function makeButton(parent, text, width)
   return button
 end
 
+local function initEntrantRow(row, data)
+  row:SetHeight(Layout.ROW_HEIGHT)
+  if not row.name then
+    row.name = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    row.name:SetJustifyH("LEFT")
+    row.name:SetPoint("LEFT", 4, 0)
+    row.status = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    row.status:SetJustifyH("RIGHT")
+    row.status:SetPoint("RIGHT", -4, 0)
+    row.status:SetWidth(88)
+    row.name:SetPoint("RIGHT", row.status, "LEFT", -8, 0)
+  end
+  row.name:SetText(data.name or "")
+  row.status:SetText(data.statusText or "")
+  row.status:SetTextColor(data.r or 0.85, data.g or 0.85, data.b or 0.85)
+end
+
+local function createEntrantList(listBg)
+  local scrollBox = CreateFrame("Frame", "KurtStillOwesMeScrollBox", listBg, "WowScrollBoxList")
+  scrollBox:SetPoint("TOPLEFT", listBg, "TOPLEFT", Layout.LIST_PADDING, -Layout.LIST_PADDING)
+  scrollBox:SetPoint("BOTTOMRIGHT", listBg, "BOTTOMRIGHT", -Layout.SCROLLBAR_GUTTER, Layout.LIST_PADDING)
+
+  local scrollBar = CreateFrame("EventFrame", "KurtStillOwesMeScrollBar", listBg, "MinimalScrollBar")
+  scrollBar:SetPoint("TOPLEFT", scrollBox, "TOPRIGHT", 4, 0)
+  scrollBar:SetPoint("BOTTOMLEFT", scrollBox, "BOTTOMRIGHT", 4, 0)
+
+  local scrollView = CreateScrollBoxListLinearView()
+  scrollView:SetElementExtent(Layout.ROW_HEIGHT)
+  scrollView:SetElementInitializer("Frame", initEntrantRow)
+  ScrollUtil.InitScrollBoxListWithScrollBar(scrollBox, scrollBar, scrollView)
+
+  frame.scrollBox = scrollBox
+  frame.scrollBar = scrollBar
+  frame.scrollView = scrollView
+end
+
+local function createResizeGrip()
+  local grip = CreateFrame("Button", nil, frame)
+  grip:SetSize(16, 16)
+  grip:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -4, 4)
+  grip:SetFrameLevel(frame:GetFrameLevel() + 8)
+  grip:SetNormalTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Up")
+  grip:SetHighlightTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Highlight")
+  grip:SetPushedTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Down")
+  grip:SetScript("OnMouseDown", function()
+    applyResizeBounds()
+    frame:StartSizing("BOTTOMRIGHT")
+  end)
+  grip:SetScript("OnMouseUp", function()
+    frame:StopMovingOrSizing()
+    Database.SavePosition(frame)
+    Database.SaveSize(frame)
+    refreshScrollBox()
+  end)
+  grip:SetScript("OnEnter", function(self)
+    if GameTooltip then
+      GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+      GameTooltip:SetText("Drag to resize")
+      GameTooltip:Show()
+    end
+  end)
+  grip:SetScript("OnLeave", function()
+    if GameTooltip then
+      GameTooltip:Hide()
+    end
+  end)
+  frame.resizeGrip = grip
+end
+
 function UI.Create()
   if frame then
     return frame
   end
 
   frame = CreateFrame("Frame", "KurtStillOwesMeFrame", UIParent, "BasicFrameTemplateWithInset")
-  frame:SetSize(FRAME_WIDTH, FRAME_HEIGHT)
+  frame:SetSize(Layout.DEFAULT_WIDTH, Layout.DEFAULT_HEIGHT)
   frame:SetFrameStrata("DIALOG")
   frame:SetClampedToScreen(true)
   frame:SetMovable(true)
+  frame:SetResizable(true)
   frame:EnableMouse(true)
   frame:RegisterForDrag("LeftButton")
   frame:SetScript("OnDragStart", frame.StartMoving)
   frame:SetScript("OnDragStop", function(self)
     self:StopMovingOrSizing()
     Database.SavePosition(self)
+  end)
+  frame:SetScript("OnSizeChanged", function()
+    refreshScrollBox()
   end)
   frame:Hide()
 
@@ -180,6 +268,8 @@ function UI.Create()
     frame.title:SetText("Kurt Still Owes Me - Gambling WoW addon")
   end
 
+  applyResizeBounds()
+  restoreSize()
   Database.RestorePosition(frame)
   tinsert(UISpecialFrames, frame:GetName())
 
@@ -256,43 +346,6 @@ function UI.Create()
   listTitle:SetPoint("TOPLEFT", flavorCheck, "BOTTOMLEFT", 4, -8)
   listTitle:SetText("Entrants")
 
-  local listBg = Compat.CreateBackdropFrame("Frame", nil, frame)
-  listBg:SetPoint("TOPLEFT", listTitle, "BOTTOMLEFT", 0, -6)
-  listBg:SetSize(390, VISIBLE_ROWS * ROW_HEIGHT + 10)
-  Compat.ApplyBackdrop(listBg)
-
-  local scroll = CreateFrame("ScrollFrame", "KurtStillOwesMeScroll", listBg, "FauxScrollFrameTemplate")
-  scroll:SetPoint("TOPLEFT", 6, -4)
-  scroll:SetPoint("BOTTOMRIGHT", -26, 4)
-  scroll:SetScript("OnVerticalScroll", function(self, offset)
-    FauxScrollFrame_OnVerticalScroll(self, offset, ROW_HEIGHT, UI.Refresh)
-  end)
-  frame.scroll = scroll
-
-  for i = 1, VISIBLE_ROWS do
-    local row = CreateFrame("Frame", nil, listBg)
-    row:SetSize(350, ROW_HEIGHT)
-    if i == 1 then
-      row:SetPoint("TOPLEFT", listBg, "TOPLEFT", 8, -6)
-    else
-      row:SetPoint("TOPLEFT", rows[i - 1], "BOTTOMLEFT", 0, 0)
-    end
-    row.name = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    row.name:SetPoint("LEFT", 0, 0)
-    row.name:SetWidth(240)
-    row.name:SetJustifyH("LEFT")
-    row.status = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    row.status:SetPoint("RIGHT", 0, 0)
-    row.status:SetJustifyH("RIGHT")
-    rows[i] = row
-  end
-
-  local footer = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-  footer:SetPoint("TOPLEFT", listBg, "BOTTOMLEFT", 0, -8)
-  footer:SetPoint("RIGHT", frame, "RIGHT", -16, 0)
-  footer:SetJustifyH("LEFT")
-  frame.footer = footer
-
   local openButton = makeButton(frame, "Open Entries", 120)
   openButton:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 16, 42)
   openButton:SetScript("OnClick", function()
@@ -334,6 +387,29 @@ function UI.Create()
     ns.Controller.Stats()
   end)
   frame.statsButton = statsButton
+
+  local footer = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+  footer:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 16, Layout.BUTTON_BLOCK)
+  footer:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -20, Layout.BUTTON_BLOCK)
+  footer:SetHeight(Layout.FOOTER_HEIGHT)
+  footer:SetJustifyH("LEFT")
+  footer:SetJustifyV("MIDDLE")
+  footer:SetWordWrap(true)
+  frame.footer = footer
+
+  local listBg = Compat.CreateBackdropFrame("Frame", nil, frame)
+  local listBottom = Layout.BUTTON_BLOCK + Layout.FOOTER_HEIGHT + Layout.LIST_GAP
+  listBg:SetPoint("TOPLEFT", listTitle, "BOTTOMLEFT", 0, -6)
+  listBg:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -16, listBottom)
+  Compat.ApplyBackdrop(listBg)
+  frame.listBg = listBg
+
+  local ok, err = pcall(createEntrantList, listBg)
+  if not ok then
+    Compat.Print("Could not create the entrant list scrollbar: " .. tostring(err))
+  end
+
+  createResizeGrip()
 
   UI.Refresh()
   return frame
