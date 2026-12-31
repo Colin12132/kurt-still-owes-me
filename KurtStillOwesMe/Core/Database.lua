@@ -114,6 +114,9 @@ function Database.Init()
   else
     db.gamblerStats = db.gamblerStats or {}
   end
+  if type(db.dealerRollStats) ~= "table" then
+    db.dealerRollStats = { wins = 0, losses = 0, goldWon = 0, goldLost = 0, games = 0, biggestWin = 0, net = 0, winRate = 0 }
+  end
   if Gambler and Gambler.MigrateHistory then
     db.gamblerHistory = Gambler.MigrateHistory(db.gamblerHistory)
   else

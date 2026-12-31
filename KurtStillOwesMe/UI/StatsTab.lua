@@ -440,7 +440,7 @@ function StatsTab.Create(frame)
 
   local playersButton = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
   playersButton:SetSize(80, 20)
-  playersButton:SetPoint("TOPLEFT", panel, "TOPLEFT", 0, -200)
+  playersButton:SetPoint("TOPLEFT", panel, "TOPLEFT", 0, -216)
   playersButton:SetText("Players")
   playersButton:SetScript("OnClick", function()
     sortState.view = "players"
@@ -664,6 +664,19 @@ function StatsTab.Refresh(frame)
   if ns.StatsGraphs and ns.StatsGraphs.Refresh then
     ns.StatsGraphs.Refresh(panel, view.history, dealerName, filter)
   end
+  if not panel.myRolls then
+    panel.myRolls = panel:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    panel.myRolls:SetPoint("TOPLEFT", panel, "TOPLEFT", 4, -56)
+    panel.myRolls:SetPoint("RIGHT", panel, "RIGHT", -4, 0)
+    panel.myRolls:SetJustifyH("LEFT")
+  end
+  local rolls = Database.Get().dealerRollStats or {}
+  panel.myRolls:SetText(string.format(
+    "My rolls: %d wins, %d losses, net %dg",
+    rolls.wins or 0,
+    rolls.losses or 0,
+    rolls.net or ((rolls.goldWon or 0) - (rolls.goldLost or 0))
+  ))
 
   rebuildHeaders(panel, frame)
   local columns = scaledColumns(panel)

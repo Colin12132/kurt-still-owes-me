@@ -48,6 +48,8 @@ jobs:
         run: lua5.1 tests/wagerboard_spec.lua
       - name: Run feature tests
         run: lua5.1 tests/features_spec.lua
+      - name: Run winner tests
+        run: lua5.1 tests/winner_spec.lua
       - name: Syntax-check addon Lua
         run: |
           set -euo pipefail

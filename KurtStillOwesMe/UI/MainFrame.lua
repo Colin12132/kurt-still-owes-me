@@ -1187,6 +1187,12 @@ function UI.ApplySettings()
     frame.resizeGrip:SetShown(not settings.lockWindow)
   end
   UI.LayoutTabs()
+  if ns.Sizing and ns.Sizing.Register then
+    ns.Sizing.Register(frame)
+  end
+  if ns.Sizing and ns.Sizing.Apply then
+    ns.Sizing.Apply()
+  end
 end
 
 function UI.ResetWindow()

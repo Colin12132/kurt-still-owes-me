@@ -173,6 +173,9 @@ local function createFallback()
     if not GameTooltip then
       return
     end
+    if ns.Sizing and ns.Sizing.ApplyTooltip then
+      ns.Sizing.ApplyTooltip(GameTooltip)
+    end
     GameTooltip:SetOwner(self, "ANCHOR_LEFT")
     GameTooltip:ClearLines()
     fillTooltip(GameTooltip)
@@ -181,6 +184,9 @@ local function createFallback()
   fallbackButton:SetScript("OnLeave", function()
     if GameTooltip then
       GameTooltip:Hide()
+    end
+    if ns.Sizing and ns.Sizing.RestoreTooltip then
+      ns.Sizing.RestoreTooltip(GameTooltip)
     end
   end)
   return fallbackButton
@@ -269,6 +275,9 @@ function KurtOwesMeGold_OnAddonCompartmentEnter(_, menuButtonFrame)
   if not GameTooltip then
     return
   end
+  if ns.Sizing and ns.Sizing.ApplyTooltip then
+    ns.Sizing.ApplyTooltip(GameTooltip)
+  end
   GameTooltip:SetOwner(menuButtonFrame, "ANCHOR_LEFT")
   GameTooltip:ClearLines()
   fillTooltip(GameTooltip)
@@ -278,6 +287,9 @@ end
 function KurtOwesMeGold_OnAddonCompartmentLeave()
   if GameTooltip then
     GameTooltip:Hide()
+  end
+  if ns.Sizing and ns.Sizing.RestoreTooltip then
+    ns.Sizing.RestoreTooltip(GameTooltip)
   end
 end
 

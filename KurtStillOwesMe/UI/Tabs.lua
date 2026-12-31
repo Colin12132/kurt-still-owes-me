@@ -132,7 +132,8 @@ function Tabs.AnchorBar(frame)
     y = -(Layout.TAB_TITLE_GAP or 5),
   }
   bar:ClearAllPoints()
-  bar:SetHeight(Layout.TAB_ROW_HEIGHT)
+  local textSize = ns.Sizing and ns.Sizing.TextSize and ns.Sizing.TextSize() or 1
+  bar:SetHeight(Layout.Scaled and Layout.Scaled(Layout.TAB_ROW_HEIGHT, textSize) or Layout.TAB_ROW_HEIGHT)
   -- Always the same relative anchor. Resize must not recompute this from height.
   bar:SetPoint(anchor.point, titleBar, anchor.relativePoint, anchor.x, anchor.y)
   bar:SetPoint("RIGHT", frame, "RIGHT", -Layout.TAB_INSET, 0)
@@ -210,7 +211,8 @@ function Tabs.Create(parent, name, text, onClick)
   line:Hide()
   tab.selectedLine = line
   tab:SetText(text or "")
-  tab:SetHeight(Layout.TAB_HEIGHT)
+  local textSize = ns.Sizing and ns.Sizing.TextSize and ns.Sizing.TextSize() or 1
+  tab:SetHeight(Layout.Scaled and Layout.Scaled(Layout.TAB_HEIGHT, textSize) or Layout.TAB_HEIGHT)
   tab:SetScript("OnClick", onClick)
   tab:SetScript("OnEnter", function(self)
     styleCustom(self, self.ksomSelected, not self.ksomSelected)
@@ -228,7 +230,8 @@ function Tabs.SetSelected(tab, selected)
   end
   selected = selected and true or false
   tab.ksomSelected = selected
-  tab:SetHeight(Layout.TAB_HEIGHT)
+  local textSize = ns.Sizing and ns.Sizing.TextSize and ns.Sizing.TextSize() or 1
+  tab:SetHeight(Layout.Scaled and Layout.Scaled(Layout.TAB_HEIGHT, textSize) or Layout.TAB_HEIGHT)
   if tab.Enable then
     tab:Enable()
   end
@@ -249,11 +252,13 @@ function Tabs.Layout(frame)
     frame.CloseButton:SetPoint("TOPRIGHT", frame, "TOPRIGHT", 1, 0)
   end
   if bar and bar.SetHeight then
-    bar:SetHeight(Layout.TAB_ROW_HEIGHT)
+    local textSize = ns.Sizing and ns.Sizing.TextSize and ns.Sizing.TextSize() or 1
+    bar:SetHeight(Layout.Scaled and Layout.Scaled(Layout.TAB_ROW_HEIGHT, textSize) or Layout.TAB_ROW_HEIGHT)
   end
   for i = 1, #frame.tabs do
     local tab = frame.tabs[i]
-    tab:SetHeight(Layout.TAB_HEIGHT)
+    local textSize = ns.Sizing and ns.Sizing.TextSize and ns.Sizing.TextSize() or 1
+    tab:SetHeight(Layout.Scaled and Layout.Scaled(Layout.TAB_HEIGHT, textSize) or Layout.TAB_HEIGHT)
     tab:SetWidth(Layout.TabButtonWidth(textWidth(tab)))
     tab:ClearAllPoints()
     if i == 1 then

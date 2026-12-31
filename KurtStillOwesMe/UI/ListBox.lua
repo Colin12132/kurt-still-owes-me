@@ -32,7 +32,8 @@ function ListBox.CreateScroll(parent, initializer)
   scrollBar:SetPoint("BOTTOMLEFT", scrollBox, "BOTTOMRIGHT", 4, 0)
 
   local scrollView = CreateScrollBoxListLinearView()
-  scrollView:SetElementExtent(Layout.ROW_HEIGHT)
+  local textSize = ns.Sizing and ns.Sizing.TextSize and ns.Sizing.TextSize() or 1
+  scrollView:SetElementExtent(Layout.RowHeight and Layout.RowHeight(textSize) or Layout.ROW_HEIGHT)
   scrollView:SetElementInitializer("Frame", initializer)
   ScrollUtil.InitScrollBoxListWithScrollBar(scrollBox, scrollBar, scrollView)
   return scrollBox, scrollBar, scrollView

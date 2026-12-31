@@ -35,7 +35,7 @@ function Graphs.Create(panel)
     return panel.graphs
   end
   local graphs = CreateFrame("Frame", nil, panel)
-  graphs:SetPoint("TOPLEFT", panel, "TOPLEFT", 0, -58)
+  graphs:SetPoint("TOPLEFT", panel, "TOPLEFT", 0, -74)
   graphs:SetPoint("RIGHT", panel, "RIGHT", 0, 0)
   graphs:SetHeight(132)
   panel.graphs = graphs
