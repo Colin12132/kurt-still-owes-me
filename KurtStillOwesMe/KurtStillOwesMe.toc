@@ -1,6 +1,6 @@
 ## Interface: 120107, 120200
 ## Title: Kurt Still Owes Me - Gambling WoW addon
-## Notes: Kurt Still Owes Me - Gambling WoW addon. Guild, raid, and party high-low gold rolls hosted by Kurt, the Undermine goblin dealer.
+## Notes: Gold rolls for your guild, raid, or party. Kurt deals. Losers pay.
 ## Author: Colin OShea
 ## Version: 1.0.0
 ## SavedVariables: KurtStillOwesMeDB
@@ -12,6 +12,7 @@ Core\Compat.lua
 Core\Engine.lua
 Core\Stats.lua
 Core\KurtList.lua
+Core\Debts.lua
 Core\Settings.lua
 Core\Database.lua
 Core\Throttle.lua

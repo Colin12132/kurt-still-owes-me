@@ -51,6 +51,10 @@ do
   eq("default picture source is Kurt", Settings.DEFAULTS.pictureSource, "kurt")
   eq("default casino icon is the coin icon", Settings.DEFAULTS.casinoIcon, 134400)
   eq("kurt list public line defaults on", Settings.DEFAULTS.kurtListAnnounce, true)
+  eq("dealer collects defaults off", Settings.DEFAULTS.dealerCollects, false)
+  eq("unpaid deadline defaults to 7 days", Settings.DEFAULTS.debtOverdueDays, 7)
+  eq("auto-add non-payers defaults on", Settings.DEFAULTS.autoAddNonPayers, true)
+  eq("public payment announcements default off", Settings.DEFAULTS.announcePayments, false)
   eq("settings version is 1", Settings.DEFAULTS.settingsVersion, 1)
   ok("schema is a list the options panel can walk", type(Settings.SCHEMA) == "table" and #Settings.SCHEMA >= 8)
 end
@@ -69,6 +73,10 @@ do
   eq("empty table gets Kurt as the picture source", settings.pictureSource, "kurt")
   eq("empty table gets the default casino icon", settings.casinoIcon, 134400)
   eq("empty table turns the Kurt List public line on", settings.kurtListAnnounce, true)
+  eq("empty table keeps dealer collects off", settings.dealerCollects, false)
+  eq("empty table gets a 7 day unpaid deadline", settings.debtOverdueDays, 7)
+  eq("empty table turns auto-add non-payers on", settings.autoAddNonPayers, true)
+  eq("empty table keeps public payment announcements off", settings.announcePayments, false)
   eq("empty table gets centered point", settings.point, "CENTER")
   eq("empty table gets default width", settings.width, 480)
   eq("empty table gets default height", settings.height, 560)
@@ -136,6 +144,8 @@ do
   local unchangedOldDefault = Settings.Migrate({ defaultWager = 10000 })
   eq("saved 10000 wager is kept because a custom choice cannot be distinguished", unchangedOldDefault.defaultWager, 10000)
   eq("sanitize clamps cooldown below zero", Settings.SanitizeValue("chatCooldown", -4), 0)
+  eq("sanitize clamps the unpaid deadline to 30 days", Settings.SanitizeValue("debtOverdueDays", 90), 30)
+  eq("sanitize clamps the unpaid deadline to 1 day", Settings.SanitizeValue("debtOverdueDays", 0), 1)
 end
 
 do

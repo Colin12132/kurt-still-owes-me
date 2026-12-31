@@ -331,6 +331,7 @@ function Panel.Register()
     layout:AddInitializer(CreateSettingsListSectionHeaderInitializer("Dealer defaults"))
   end
 
+  local debtsHeaderAdded = false
   for i = 1, #Settings.SCHEMA do
     local option = Settings.SCHEMA[i]
     local setting = SettingsAPI.RegisterAddOnSetting(
@@ -346,6 +347,11 @@ function Panel.Register()
       applyChange(option.key, value)
     end)
     registeredSettings[option.key] = setting
+
+    if option.panel == "debts" and not debtsHeaderAdded and layout and layout.AddInitializer and CreateSettingsListSectionHeaderInitializer then
+      layout:AddInitializer(CreateSettingsListSectionHeaderInitializer("Kurt List / debts"))
+      debtsHeaderAdded = true
+    end
 
     if option.panel == "casino" then
       -- Your Casino uses a custom canvas so the name box, picture radios,

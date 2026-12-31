@@ -407,6 +407,10 @@ function Announcer.Help()
     "/ksom kurtlist remove <name> — remove a character from the Kurt List",
     "/ksom kurtlist list — show the Kurt List",
     "/ksom kurtlist reason <name> <text> — edit a private ban reason",
+    "/ksom kurtlist never <name> — never auto-ban this player",
+    "/ksom kurtlist autoban <name> — allow auto-ban again",
+    "/ksom debts — list recorded debts",
+    "/ksom debt paid|partial|unpaid|forgiven <id> — update a debt",
     "/ksom config — open the settings panel",
     "/ksom help — show this list",
   }
