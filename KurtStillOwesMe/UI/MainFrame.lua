@@ -37,6 +37,16 @@ local function setButtonEnabled(button, enabled)
   end
 end
 
+local function actionEnabled(stateEnabled, key)
+  if not stateEnabled then
+    return false
+  end
+  if ns.throttle and not ns.throttle:Ready(key) then
+    return false
+  end
+  return true
+end
+
 local function screenMaxSize()
   local width = UIParent and UIParent.GetWidth and UIParent:GetWidth()
   local height = UIParent and UIParent.GetHeight and UIParent:GetHeight()
@@ -149,11 +159,12 @@ function UI.Refresh()
   frame.footer:SetText(footerText(snapshot, entrants))
 
   local idleOrDone = snapshot.state == "IDLE" or snapshot.state == "COMPLETE"
-  setButtonEnabled(frame.openButton, idleOrDone)
-  setButtonEnabled(frame.startButton, snapshot.state == "ACCEPTING_ENTRIES")
-  setButtonEnabled(frame.remindButton, snapshot.state == "ROLLING" or snapshot.state == "TIEBREAKER")
-  setButtonEnabled(frame.finishButton, snapshot.state == "ROLLING" or snapshot.state == "TIEBREAKER")
-  setButtonEnabled(frame.cancelButton, not idleOrDone)
+  setButtonEnabled(frame.openButton, actionEnabled(idleOrDone, "open"))
+  setButtonEnabled(frame.startButton, actionEnabled(snapshot.state == "ACCEPTING_ENTRIES", "start"))
+  setButtonEnabled(frame.remindButton, actionEnabled(snapshot.state == "ROLLING" or snapshot.state == "TIEBREAKER", "remind"))
+  setButtonEnabled(frame.finishButton, actionEnabled(snapshot.state == "ROLLING" or snapshot.state == "TIEBREAKER", "finish"))
+  setButtonEnabled(frame.cancelButton, actionEnabled(not idleOrDone, "cancel"))
+  setButtonEnabled(frame.statsButton, actionEnabled(true, "stats"))
   if frame.wagerBox.SetEnabled then
     frame.wagerBox:SetEnabled(idleOrDone)
   elseif idleOrDone then

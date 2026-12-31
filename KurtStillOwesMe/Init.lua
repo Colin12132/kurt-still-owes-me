@@ -5,6 +5,7 @@ local Compat = ns.Compat
 local Database = ns.Database
 local Engine = ns.Engine
 local Announcer = ns.Announcer
+local Throttle = ns.Throttle
 local UI = ns.UI
 
 local Controller = {}
@@ -25,6 +26,28 @@ local function refresh()
   end
 end
 
+local function ensureThrottle()
+  if not ns.throttle and Throttle then
+    ns.throttle = Throttle.new()
+  end
+  return ns.throttle
+end
+
+local function actionReady(key)
+  local throttle = ensureThrottle()
+  return not throttle or throttle:Ready(key)
+end
+
+local function beginActionCooldown(key)
+  local throttle = ensureThrottle()
+  if not throttle then
+    return
+  end
+  throttle:Trigger(key)
+  refresh()
+  Compat.After(throttle.cooldown or Throttle.DEFAULT_COOLDOWN, refresh)
+end
+
 local function announcePhase()
   local engine = ns.engine
   if engine.state == Engine.STATE.TIEBREAKER then
@@ -40,6 +63,10 @@ local function announcePhase()
 end
 
 function Controller.OpenEntries(wagerText, channel)
+  if not actionReady("open") then
+    return false
+  end
+
   local settings = Database.Settings()
   local wager = wagerText
   if wager == nil or tostring(wager) == "" then
@@ -58,11 +85,15 @@ function Controller.OpenEntries(wagerText, channel)
   settings.lastChannel = ns.engine.channel
   ns.payoutApplied = false
   Announcer.Open(ns.engine)
-  refresh()
+  beginActionCooldown("open")
   return true
 end
 
 function Controller.StartRolls()
+  if not actionReady("start") then
+    return false
+  end
+
   local ok, err = ns.engine:StartRolls()
   if not ok then
     Compat.Print(err)
@@ -70,21 +101,30 @@ function Controller.StartRolls()
     return false
   end
   Announcer.StartRolls(ns.engine)
-  refresh()
+  beginActionCooldown("start")
   return true
 end
 
 function Controller.Remind()
+  if not actionReady("remind") then
+    return false
+  end
+
   local state = ns.engine:GetState()
   if state ~= Engine.STATE.ROLLING and state ~= Engine.STATE.TIEBREAKER then
     Compat.Print("Remind is available while rolls are in progress.")
     return false
   end
   Announcer.Remind(ns.engine)
+  beginActionCooldown("remind")
   return true
 end
 
 function Controller.Finish()
+  if not actionReady("finish") then
+    return false
+  end
+
   local before = ns.engine:GetState()
   local ok, result = ns.engine:Finish()
   if not ok then
@@ -97,10 +137,15 @@ function Controller.Finish()
   else
     refresh()
   end
+  beginActionCooldown("finish")
   return true
 end
 
 function Controller.Cancel()
+  if not actionReady("cancel") then
+    return false
+  end
+
   local channel = ns.engine.channel
   local ok, err = ns.engine:Cancel()
   if not ok then
@@ -109,13 +154,19 @@ function Controller.Cancel()
   end
   ns.payoutApplied = false
   Announcer.Cancel(channel)
-  refresh()
+  beginActionCooldown("cancel")
   return true
 end
 
 function Controller.Stats()
+  if not actionReady("stats") then
+    return false
+  end
+
   local channel = ns.engine.channel or Database.Settings().lastChannel or "SAY"
   Announcer.Stats(channel)
+  beginActionCooldown("stats")
+  return true
 end
 
 function Controller.ResetStats()
@@ -221,6 +272,7 @@ eventFrame:SetScript("OnEvent", function(_, event, ...)
     end
     Database.Init()
     ns.engine = Engine.new({ rollFormat = Compat.GetRollFormat() })
+    ensureThrottle()
     SLASH_KURTSTILLOWESME1 = "/ksom"
     SLASH_KURTSTILLOWESME2 = "/kurt"
     SlashCmdList.KURTSTILLOWESME = handleSlash
@@ -235,6 +287,7 @@ eventFrame:SetScript("OnEvent", function(_, event, ...)
     else
       ns.engine:SetRollFormat(Compat.GetRollFormat())
     end
+    ensureThrottle()
     UI.Create()
     for chatEvent in pairs(CHAT_EVENTS) do
       eventFrame:RegisterEvent(chatEvent)

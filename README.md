@@ -13,6 +13,7 @@ Players type `1` to enter a wager. Everyone `/roll`s that amount. The highest ro
 - Automatic high and low tie-breakers
 - Session and all-time gold ledgers
 - Slash commands for every dealer action
+- 3-second cooldown on chat-posting dealer buttons so spam clicks post once
 - Pure Lua engine that can be unit-tested outside the game
 
 ## How a round works
@@ -87,10 +88,13 @@ Session gold lasts until logout, `/reload`, or `/ksom resetstats`.
 ```bash
 lua5.1 tests/engine_spec.lua
 lua5.1 tests/layout_spec.lua
+lua5.1 tests/throttle_spec.lua
 find KurtStillOwesMe -name '*.lua' -exec luac5.1 -p {} \;
 ```
 
-`Core/Engine.lua` and `UI/Layout.lua` have no WoW API calls. `Core/Compat.lua` wraps chat, name, and backdrop APIs so other game flavors can be added later.
+`Core/Engine.lua`, `Core/Throttle.lua`, and `UI/Layout.lua` have no WoW API calls. `Core/Compat.lua` wraps chat, name, and backdrop APIs so other game flavors can be added later.
+
+Open Entries, Start Rolls, Remind, Finish, Cancel, and Stats each wait 3 seconds after a successful chat post before that same action can post again. Channel buttons only change the selected channel and do not post to chat.
 
 The dealer window uses fixed UI coordinates, so it does not depend on monitor resolution. At a high UI scale the window can take more of the screen; drag the bottom-right corner to resize it, and the addon remembers the size.
 
