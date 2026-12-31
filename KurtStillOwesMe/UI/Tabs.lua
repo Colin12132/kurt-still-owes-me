@@ -49,6 +49,36 @@ local function styleCustom(tab, selected)
   end
 end
 
+function Tabs.CreateBar(frame)
+  if not frame then
+    return nil
+  end
+  if frame.tabBar then
+    return frame.tabBar
+  end
+  local bar = CreateFrame("Frame", nil, frame)
+  bar:SetHeight(Layout.TAB_ROW_HEIGHT)
+  bar:SetPoint("TOPLEFT", frame, "TOPLEFT", Layout.TAB_INSET, -Layout.TAB_TOP)
+  bar:SetPoint("RIGHT", frame, "RIGHT", -Layout.TAB_INSET, 0)
+  if bar.SetFrameLevel and frame.GetFrameLevel then
+    bar:SetFrameLevel((frame:GetFrameLevel() or 1) + 6)
+  end
+  frame.tabBar = bar
+  return bar
+end
+
+function Tabs.PlaceBelowBar(region, frame, xOffset)
+  if not region or not frame then
+    return
+  end
+  xOffset = tonumber(xOffset) or 0
+  if frame.tabBar then
+    region:SetPoint("TOPLEFT", frame.tabBar, "BOTTOMLEFT", xOffset, -Layout.TAB_CONTENT_GAP)
+  else
+    region:SetPoint("TOPLEFT", frame, "TOPLEFT", Layout.TAB_INSET + xOffset, -Layout.CONTENT_TOP)
+  end
+end
+
 function Tabs.Create(parent, name, text, onClick)
   local tab
   local ok, created = pcall(CreateFrame, "Button", name, parent, SYSTEM_TEMPLATE)
@@ -77,7 +107,11 @@ function Tabs.Create(parent, name, text, onClick)
     end
   end
   tab:SetText(text or "")
-  tab:SetHeight(Layout.TAB_HEIGHT)
+  if tab.ksomTabStyle == "custom" then
+    tab:SetHeight(Layout.TAB_HEIGHT)
+  elseif (tab.GetHeight and (tab:GetHeight() or 0) or 0) < Layout.TAB_HEIGHT then
+    tab:SetHeight(Layout.TAB_HEIGHT)
+  end
   tab:SetScript("OnClick", onClick)
   Tabs.SetSelected(tab, false)
   return tab
@@ -88,6 +122,7 @@ function Tabs.SetSelected(tab, selected)
     return
   end
   selected = selected and true or false
+  tab.ksomSelected = selected
   if tab.ksomTabStyle == "system" then
     if tab.SetTabSelected then
       tab:SetTabSelected(selected)
@@ -98,6 +133,9 @@ function Tabs.SetSelected(tab, selected)
       return
     end
   end
+  if tab.ksomTabStyle == "custom" then
+    tab:SetHeight(selected and (Layout.TAB_HEIGHT + Layout.TAB_SELECTED_EXTRA) or Layout.TAB_HEIGHT)
+  end
   styleCustom(tab, selected)
 end
 
@@ -105,16 +143,31 @@ function Tabs.Layout(frame)
   if not frame or not frame.tabs then
     return
   end
+  local bar = frame.tabBar or Tabs.CreateBar(frame)
+  local rowHeight = Layout.TAB_ROW_HEIGHT
   for i = 1, #frame.tabs do
     local tab = frame.tabs[i]
-    tab:SetHeight(Layout.TAB_HEIGHT)
+    local height = tab.GetHeight and tab:GetHeight() or Layout.TAB_HEIGHT
+    if tab.ksomTabStyle == "custom" then
+      height = tab.ksomSelected and (Layout.TAB_HEIGHT + Layout.TAB_SELECTED_EXTRA) or Layout.TAB_HEIGHT
+      tab:SetHeight(height)
+    elseif height < Layout.TAB_HEIGHT then
+      height = Layout.TAB_HEIGHT
+      tab:SetHeight(height)
+    end
+    if height > rowHeight then
+      rowHeight = height
+    end
     tab:SetWidth(Layout.TabButtonWidth(textWidth(tab)))
     tab:ClearAllPoints()
     if i == 1 then
-      tab:SetPoint("TOPLEFT", frame, "TOPLEFT", Layout.TAB_INSET, -Layout.TAB_TOP)
+      tab:SetPoint("TOPLEFT", bar, "TOPLEFT", 0, 0)
     else
       tab:SetPoint("LEFT", frame.tabs[i - 1], "RIGHT", Layout.TAB_GAP, 0)
     end
+  end
+  if bar and bar.SetHeight then
+    bar:SetHeight(rowHeight)
   end
 end
 

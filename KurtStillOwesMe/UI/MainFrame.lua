@@ -431,10 +431,11 @@ function UI.Create()
   tinsert(UISpecialFrames, frame:GetName())
 
   -- Tabs sit inside the window, under the title bar and above the content.
+  Tabs.CreateBar(frame)
   frame.tabs = {}
 
   local function makeTab(id, text, index)
-    local tab = Tabs.Create(frame, "KurtStillOwesMeFrameTab" .. index, text, function()
+    local tab = Tabs.Create(frame.tabBar, "KurtStillOwesMeFrameTab" .. index, text, function()
       UI.SelectTab(id)
     end)
     tab:SetID(index)
@@ -450,7 +451,7 @@ function UI.Create()
 
   local portrait = frame:CreateTexture(nil, "ARTWORK")
   portrait:SetSize(48, 48)
-  portrait:SetPoint("TOPLEFT", frame, "TOPLEFT", 12, -Layout.CONTENT_TOP)
+  Tabs.PlaceBelowBar(portrait, frame)
   Compat.SetPortrait(portrait, Database.Settings())
   frame.portrait = portrait
 

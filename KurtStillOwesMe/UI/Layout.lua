@@ -16,17 +16,22 @@ Layout.MIN_HEIGHT = 470
 Layout.MAX_WIDTH = 720
 Layout.MAX_HEIGHT = 860
 Layout.SCREEN_MARGIN = 40
--- Reserved under the Stats list for a later chart. No chart is drawn yet.
+-- Kept for older layout callers. The Stats list no longer reserves this gap.
 Layout.STATS_CHART_HEIGHT = 120
-Layout.TAB_HEIGHT = 24
+Layout.TAB_HEIGHT = 26
+-- Selected tabs draw a taller highlight, so the row is taller than one tab.
+Layout.TAB_SELECTED_EXTRA = 8
+Layout.TAB_ROW_HEIGHT = Layout.TAB_HEIGHT + Layout.TAB_SELECTED_EXTRA
 -- Tab row starts just under the title bar.
 Layout.TAB_TOP = 30
 Layout.TAB_INSET = 12
 Layout.TAB_PADDING = 16
 Layout.TAB_GAP = 6
 Layout.TAB_MIN_WIDTH = 56
--- Content starts below the in-frame tab row.
-Layout.CONTENT_TOP = Layout.TAB_TOP + Layout.TAB_HEIGHT + 6
+-- Breathing room between the tab row and the content under it.
+Layout.TAB_CONTENT_GAP = 10
+-- Fallback offset when a window has no tab bar yet.
+Layout.CONTENT_TOP = Layout.TAB_TOP + Layout.TAB_ROW_HEIGHT + Layout.TAB_CONTENT_GAP
 
 Layout.ROW_HEIGHT = 20
 Layout.LIST_PADDING = 6
@@ -35,7 +40,7 @@ Layout.SCROLLBAR_GUTTER = 22
 -- Distances used by the anchored layout. Header is measured from the top of
 -- the frame down to the top of the Entrants box. Bottom reserve is the space
 -- kept under the list for the status line and the two button rows.
-Layout.HEADER_BOTTOM = 228
+Layout.HEADER_BOTTOM = 242
 Layout.FOOTER_HEIGHT = 28
 Layout.BUTTON_BLOCK = 70
 Layout.LIST_GAP = 8
@@ -384,9 +389,9 @@ end
 
 function Layout.StatsListHeight(frameHeight)
   frameHeight = tonumber(frameHeight) or 0
-  -- Title, in-frame tabs, summary header, view buttons, column headers,
-  -- the reserved chart area, and the bottom action row.
-  return frameHeight - Layout.CONTENT_TOP - 110 - 48 - Layout.STATS_CHART_HEIGHT
+  -- Content below the tabs, summary, view buttons, column headers,
+  -- and the bottom action row. The list runs down to those buttons.
+  return frameHeight - Layout.CONTENT_TOP - 110 - 36
 end
 
 function Layout.EntrantRows(entrants)
