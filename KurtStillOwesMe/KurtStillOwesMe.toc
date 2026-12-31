@@ -4,7 +4,7 @@
 ## Author: Colin OShea
 ## Version: 1.0.0
 ## SavedVariables: KurtStillOwesMeDB
-## IconTexture: Interface\AddOns\KurtStillOwesMe\Media\kurt
+## IconTexture: Interface\AddOns\KurtStillOwesMe\Media\kurt_icon
 ## DefaultState: enabled
 ## X-Curse-Project-ID: 1904889
 ## AddonCompartmentFunc: KurtOwesMeGold_OnAddonCompartmentClick

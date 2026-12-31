@@ -52,10 +52,13 @@ do
   eq("unset picture falls back to the gold coin", Minimap.Icon({}), Minimap.DEFAULT_ICON)
   eq("picked casino icon is used", Minimap.Icon({ pictureSource = "icon", casinoIcon = 133784 }), 133784)
   eq("missing casino icon falls back to the gold coin", Minimap.Icon({ pictureSource = "icon" }), Minimap.DEFAULT_ICON)
-  eq("kurt picture uses the Kurt texture", Minimap.Icon({ pictureSource = "kurt" }), Minimap.KURT_TEXTURE)
-  eq("kurt picture can use the extensionless TOC path", Minimap.Icon({ pictureSource = "kurt" }, function(path)
-    return path == Minimap.KURT_TEXTURE_NO_EXT
-  end), Minimap.KURT_TEXTURE_NO_EXT)
+  eq("kurt picture uses the small Kurt icon", Minimap.Icon({ pictureSource = "kurt" }), Minimap.KURT_ICON)
+  eq("kurt picture can use the extensionless icon path", Minimap.Icon({ pictureSource = "kurt" }, function(path)
+    return path == Minimap.KURT_ICON_NO_EXT
+  end), Minimap.KURT_ICON_NO_EXT)
+  eq("kurt picture falls back to the full portrait if the icon is missing", Minimap.Icon({ pictureSource = "kurt" }, function(path)
+    return path == Minimap.KURT_TEXTURE
+  end), Minimap.KURT_TEXTURE)
   eq("missing Kurt texture falls back to the gold coin", Minimap.Icon({ pictureSource = "kurt" }, function()
     return false
   end), Minimap.DEFAULT_ICON)
@@ -68,9 +71,10 @@ do
   eq("missing custom image falls back to the gold coin", Minimap.Icon({ pictureSource = "custom" }, function()
     return false
   end), Minimap.DEFAULT_ICON)
-  eq("player picture keeps a texture for LibDBIcon", Minimap.Icon({ pictureSource = "player" }), Minimap.KURT_TEXTURE)
+  eq("player picture keeps a texture for LibDBIcon", Minimap.Icon({ pictureSource = "player" }), Minimap.KURT_ICON)
   eq("player picture is marked for a live portrait", Minimap.ResolveIcon({ pictureSource = "player" }).kind, "player")
-  eq("minimap crop starts at 5 percent", Minimap.ICON_CROP[1], 0.05)
+  eq("minimap crop starts at 8 percent", Minimap.ICON_CROP[1], 0.08)
+  eq("minimap crop ends at 92 percent", Minimap.ICON_CROP[2], 0.92)
   eq("minimap mask is the round portrait mask", Minimap.ICON_MASK, "Interface\\CharacterFrame\\TempPortraitAlphaMask")
 
   local settings = { showMinimapButton = true, minimapAngle = 45 }

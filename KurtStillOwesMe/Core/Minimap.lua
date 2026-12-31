@@ -8,10 +8,12 @@ Minimap.DEFAULT_RADIUS = 80
 Minimap.DEFAULT_ICON = 134400
 Minimap.KURT_TEXTURE = "Interface\\AddOns\\KurtStillOwesMe\\Media\\kurt.tga"
 Minimap.KURT_TEXTURE_NO_EXT = "Interface\\AddOns\\KurtStillOwesMe\\Media\\kurt"
+Minimap.KURT_ICON = "Interface\\AddOns\\KurtStillOwesMe\\Media\\kurt_icon.tga"
+Minimap.KURT_ICON_NO_EXT = "Interface\\AddOns\\KurtStillOwesMe\\Media\\kurt_icon"
 Minimap.CUSTOM_IMAGE_INTERFACE = "Interface\\KSOMCasino.tga"
 Minimap.CUSTOM_IMAGE_ADDON = "Interface\\AddOns\\KurtStillOwesMe\\Custom\\casino.tga"
 Minimap.ICON_MASK = "Interface\\CharacterFrame\\TempPortraitAlphaMask"
-Minimap.ICON_CROP = { 0.05, 0.95, 0.05, 0.95 }
+Minimap.ICON_CROP = { 0.08, 0.92, 0.08, 0.92 }
 
 function Minimap.NormalizeAngle(angle)
   angle = tonumber(angle) or Minimap.DEFAULT_ANGLE
@@ -46,7 +48,13 @@ local function textureExists(existsFn, path)
   return existsFn(path) and true or false
 end
 
-local function kurtTexture(existsFn)
+local function kurtIcon(existsFn)
+  if textureExists(existsFn, Minimap.KURT_ICON) then
+    return Minimap.KURT_ICON
+  end
+  if textureExists(existsFn, Minimap.KURT_ICON_NO_EXT) then
+    return Minimap.KURT_ICON_NO_EXT
+  end
   if textureExists(existsFn, Minimap.KURT_TEXTURE) then
     return Minimap.KURT_TEXTURE
   end
@@ -76,10 +84,10 @@ function Minimap.ResolveIcon(settings, existsFn)
     return { kind = "default", texture = Minimap.DEFAULT_ICON }
   end
   if source == "player" then
-    return { kind = "player", texture = kurtTexture(existsFn) or Minimap.DEFAULT_ICON }
+    return { kind = "player", texture = kurtIcon(existsFn) or Minimap.DEFAULT_ICON }
   end
   if source == "kurt" then
-    local texture = kurtTexture(existsFn)
+    local texture = kurtIcon(existsFn)
     if texture then
       return { kind = "texture", texture = texture }
     end

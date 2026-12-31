@@ -200,6 +200,7 @@ function MinimapButton.UpdateIcon()
   local resolved = resolveIcon()
   if dataObject then
     dataObject.icon = resolved.texture
+    dataObject.iconCoords = MinimapMath.ICON_CROP
   end
   local _, iconLib = libraries()
   local ldbButton = iconLib and iconLib.GetMinimapButton and iconLib:GetMinimapButton(BUTTON_NAME)
@@ -240,6 +241,7 @@ function MinimapButton.Create()
         type = "launcher",
         text = addonTitle(),
         icon = resolveIcon().texture,
+        iconCoords = MinimapMath.ICON_CROP,
         OnClick = function(_, mouseButton)
           handleClick(mouseButton)
         end,

@@ -105,9 +105,13 @@ The Gambler window follows the dealer's `[KSOM]` chat lines and the system `/rol
 
 ## Kurt portrait
 
-The addon uses Kurt's photo as its picture in the dealer window, on the minimap button, and in WoW's AddOn list:
+The dealer window uses Kurt's full photo:
 
 `KurtStillOwesMe/Media/kurt.tga`
+
+The minimap button, Addon Compartment, and WoW AddOn list use the smaller icon:
+
+`KurtStillOwesMe/Media/kurt_icon.tga`
 
 1. Save the photo as a power-of-two `.tga`, ideally 128x128 or 256x256.
 2. Place it at `KurtStillOwesMe/Media/kurt.tga`.
