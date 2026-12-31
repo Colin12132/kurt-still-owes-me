@@ -135,7 +135,9 @@ If that file is not present yet, the dealer window falls back to the built-in go
 - Kurt List, debts, payment matches, and never-auto-ban names
 - Default wager, default announce channel, window position and size
 - Minimap button visibility and position
-- Flavor lines, chat button cooldown, window lock, window scale, portrait visibility, For Fun mode, the For Fun roll range, casino name, dealer name and title, picture, and debt settings
+- Flavor lines, chat button cooldown, window lock, window scale, portrait visibility, For Fun mode, the For Fun roll range, picture, and debt settings
+
+`KurtStillOwesMeCharDB` stores the per-character setup: role, casino name, dealer name and title, flavor toggle, CurseForge ad toggle, auto-close, entry time, last channel, last tab, gambler nickname, wager pop-up, and minimap button. Updating the addon folder does not clear either file. On load, missing keys are filled and saved values stay.
 
 Session gold lasts until logout, `/reload`, or `/ksom resetstats`.
 
@@ -146,6 +148,7 @@ lua5.1 tests/engine_spec.lua
 lua5.1 tests/layout_spec.lua
 lua5.1 tests/throttle_spec.lua
 lua5.1 tests/settings_spec.lua
+lua5.1 tests/persist_spec.lua
 lua5.1 tests/announcer_spec.lua
 lua5.1 tests/database_spec.lua
 lua5.1 tests/stats_spec.lua

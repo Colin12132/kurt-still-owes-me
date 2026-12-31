@@ -55,6 +55,7 @@ function Database.Init()
   local db = KurtStillOwesMeDB
 
   db.settings = ensureTable(db.settings)
+  local previousVersion = tonumber(db.settings.settingsVersion) or 0
   if Settings and Settings.Migrate then
     Settings.Migrate(db.settings)
   else
@@ -122,7 +123,7 @@ function Database.Init()
   else
     db.gamblerHistory = db.gamblerHistory or {}
   end
-  if db.settings.gamblerLastTab ~= "stats" then
+  if db.settings.gamblerLastTab ~= "stats" and db.settings.gamblerLastTab ~= "table" then
     db.settings.gamblerLastTab = "table"
   end
   db.settings.plugRoundCount = tonumber(db.settings.plugRoundCount) or 0
@@ -140,11 +141,25 @@ function Database.Init()
   if CharStore then
     KurtStillOwesMeCharDB = CharStore.Ensure(KurtStillOwesMeCharDB)
     CharStore.Prefill(KurtStillOwesMeCharDB, db.settings)
+    if previousVersion < 4 or not db.settings.charSettingsRecovered then
+      CharStore.Recover(KurtStillOwesMeCharDB, db.settings, Settings and Settings.DEFAULTS)
+    else
+      CharStore.AdoptSetup(KurtStillOwesMeCharDB, db.settings)
+    end
+    if Settings and Settings.SanitizeValue then
+      for key in pairs(CharStore.KEYS) do
+        if KurtStillOwesMeCharDB[key] ~= nil and Settings.GetOption and Settings.GetOption(key) then
+          KurtStillOwesMeCharDB[key] = Settings.SanitizeValue(key, KurtStillOwesMeCharDB[key])
+        end
+      end
+    end
     db.char = KurtStillOwesMeCharDB
   end
   if MinimapMath and MinimapMath.MigrateShow then
     MinimapMath.MigrateShow(db.settings, db.char)
   end
+  db.settings.settingsVersion = (Settings and Settings.VERSION) or db.settings.settingsVersion or 4
+  db.settings.charSettingsRecovered = true
   -- Session gold is kept in memory for this login / reload cycle.
   ns.session = ns.session or {}
   ns.funSession = ns.funSession or {}

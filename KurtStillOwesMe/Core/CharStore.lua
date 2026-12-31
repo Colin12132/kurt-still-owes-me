@@ -93,6 +93,49 @@ function CharStore.Skip(charDb, accountSettings)
   return charDb
 end
 
+-- A character that already finished setup on the account save should not see
+-- the wizard again. The wizard would otherwise rewrite the draft on Finish.
+function CharStore.AdoptSetup(charDb, accountSettings)
+  charDb = CharStore.Ensure(charDb)
+  accountSettings = accountSettings or {}
+  if charDb.setupDone ~= true and accountSettings.setupDone == true then
+    charDb.setupDone = true
+  end
+  return charDb
+end
+
+local function isDefaultValue(value, defaultValue)
+  return defaultValue ~= nil and value == defaultValue
+end
+
+-- One-time recovery after the per-character split. Prefer a custom value that
+-- still lives on the account table when the character table is empty or was
+-- reset to the schema default. Later loads leave both tables alone.
+function CharStore.Recover(charDb, accountSettings, defaults)
+  charDb = CharStore.Ensure(charDb)
+  accountSettings = accountSettings or {}
+  defaults = defaults or {}
+  if accountSettings.charSettingsRecovered then
+    return charDb
+  end
+  for key in pairs(CharStore.KEYS) do
+    if key ~= "setupDone" then
+      local accountValue = accountSettings[key]
+      local charValue = charDb[key]
+      if accountValue ~= nil then
+        if charValue == nil then
+          charDb[key] = accountValue
+        elseif isDefaultValue(charValue, defaults[key]) and accountValue ~= defaults[key] then
+          charDb[key] = accountValue
+        end
+      end
+    end
+  end
+  CharStore.AdoptSetup(charDb, accountSettings)
+  accountSettings.charSettingsRecovered = true
+  return charDb
+end
+
 function CharStore.DisplayName(characterName, nickname)
   characterName = trim(characterName or "")
   nickname = CharStore.SanitizeNickname(nickname)

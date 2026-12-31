@@ -54,6 +54,8 @@ jobs:
         run: lua5.1 tests/chart_spec.lua
       - name: Run simulation tests
         run: lua5.1 tests/simulate_spec.lua
+      - name: Run settings persistence tests
+        run: lua5.1 tests/persist_spec.lua
       - name: Syntax-check addon Lua
         run: |
           set -euo pipefail
