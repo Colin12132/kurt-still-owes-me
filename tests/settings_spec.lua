@@ -53,7 +53,9 @@ do
   eq("auto-open gambler defaults on", Settings.DEFAULTS.autoOpenGambler, true)
   eq("auto-open toggle label is clear", Settings.GetOption("autoOpenGambler").label, "Auto-open when a game starts")
   eq("curseforge plug defaults on", Settings.DEFAULTS.announcePlug, true)
-  eq("curseforge ad toggle label is clear", Settings.GetOption("announcePlug").label, "Post CurseForge ad in chat")
+  eq("curseforge ad toggle label is clear", Settings.GetOption("announcePlug").label, "Post CurseForge ad (every 5 rounds)")
+  eq("default dealer name is Kurt", Settings.DEFAULTS.dealerName, "Kurt")
+  eq("default dealer title is the casino dealer line", Settings.DEFAULTS.dealerTitle, "Undermine casino dealer")
   eq("default casino name is the current name", Settings.DEFAULTS.casinoName, "Kurt Owes Me Gold")
   eq("default picture source is Kurt", Settings.DEFAULTS.pictureSource, "kurt")
   eq("default casino icon is the coin icon", Settings.DEFAULTS.casinoIcon, 134400)
@@ -210,6 +212,10 @@ do
   local longName = Settings.SanitizeCasinoName(string.rep("A", 40))
   eq("casino name is capped at the max length", #longName, Settings.CASINO_NAME_MAX)
   eq("window title uses the casino name", Settings.WindowTitle("Lucky Shoe"), "Lucky Shoe")
+  eq("dealer name drops pipes and trims", Settings.DealerName("  Ruby|cff00ff00  "), "Rubycff00ff00")
+  eq("blank dealer name falls back to Kurt", Settings.DealerName("   "), "Kurt")
+  eq("dealer title is capped", #Settings.DealerTitle(string.rep("T", 50)), Settings.DEALER_TITLE_MAX)
+  eq("subtitle uses dealer name and title", Settings.DealerSubtitle({ dealerName = "Ruby", dealerTitle = "High roller" }), "Ruby  ·  High roller")
 
   local renamed = Settings.Migrate({
     casinoName = "Kurt Still Owes Me",

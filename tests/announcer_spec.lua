@@ -60,7 +60,8 @@ local function openFlavorLine(message)
   if message:sub(1, #prefix) ~= prefix then
     return nil
   end
-  return message:sub(#prefix + 1)
+  local line = message:sub(#prefix + 1)
+  return line:gsub("^Kurt: ", "")
 end
 
 do
@@ -102,28 +103,28 @@ end
 
 do
   local required = {
-    open = "Kurt: Step right up, the house is open!",
-    rolls = "Kurt: Dice don't lie. The vig does.",
-    remind = "Kurt: Somebody still owes the table a roll.",
-    payout = "Kurt: Pay up. Funny how that works.",
-    push = "Kurt: Dead even. Nobody pays. This time.",
-    tie = "Kurt: Tied dice! Roll again, hotshot.",
-    cancel = "Kurt: Table's closed. Come back flush.",
+    open = "Step right up, the house is open!",
+    rolls = "Dice don't lie. The vig does.",
+    remind = "Somebody still owes the table a roll.",
+    payout = "Pay up. Funny how that works.",
+    push = "Dead even. Nobody pays. This time.",
+    tie = "Tied dice! Roll again, hotshot.",
+    cancel = "Table's closed. Come back flush.",
   }
   for key, line in pairs(required) do
     ok("keeps original " .. key .. " flavor", poolContains(Announcer.FLAVOR[key], line))
     local maxLines = (key == "remind" or key == "payout") and 8 or 4
     ok(key .. " pool stays within its line budget", #Announcer.FLAVOR[key] >= 2 and #Announcer.FLAVOR[key] <= maxLines)
   end
-  ok("owner starsplinter line is in the payout pool", poolContains(Announcer.FLAVOR.payout, "Kurt: Bro that wasn't my starsplinter"))
-  ok("owner starsplinter line is in the remind pool", poolContains(Announcer.FLAVOR.remind, "Kurt: Bro that wasn't my starsplinter"))
-  ok("owner hit line is in the payout pool", poolContains(Announcer.FLAVOR.payout, "Kurt: Dude I never get hit by those"))
-  ok("owner hit line is in the remind pool", poolContains(Announcer.FLAVOR.remind, "Kurt: Dude I never get hit by those"))
+  ok("owner starsplinter line is in the payout pool", poolContains(Announcer.FLAVOR.payout, "Bro that wasn't my starsplinter"))
+  ok("owner starsplinter line is in the remind pool", poolContains(Announcer.FLAVOR.remind, "Bro that wasn't my starsplinter"))
+  ok("owner hit line is in the payout pool", poolContains(Announcer.FLAVOR.payout, "Dude I never get hit by those"))
+  ok("owner hit line is in the remind pool", poolContains(Announcer.FLAVOR.remind, "Dude I never get hit by those"))
   local ownerLines = {
-    "Kurt: I swear that guy is trolling",
-    "Kurt: I cant make it to raid new WOOF patch just dropped",
-    "Kurt: Im telling you man that guy T-Boned me. I'm in the hospital rn",
-    "Kurt: THIS GUYS TROLLING",
+    "I swear that guy is trolling",
+    "I cant make it to raid new WOOF patch just dropped",
+    "Im telling you man that guy T-Boned me. I'm in the hospital rn",
+    "THIS GUYS TROLLING",
   }
   for i = 1, #ownerLines do
     ok("owner line is in the payout pool: " .. ownerLines[i], poolContains(Announcer.FLAVOR.payout, ownerLines[i]))
@@ -170,7 +171,7 @@ do
   ok("fun open line says type 1", messages[1]:find("Type 1 to enter", 1, true) ~= nil)
   ok("fun open line says no gold", messages[1]:find("No gold, just bragging rights.", 1, true) ~= nil)
   ok("fun open line does not mention a gold wager", messages[1]:find("open for", 1, true) == nil)
-  local flavorLine = messages[1]:match("bragging rights%. (.+)$")
+  local flavorLine = messages[1]:match("bragging rights%. Kurt: (.+)$")
   ok("fun open includes a fun flavor line", flavorLine ~= nil and poolContains(Announcer.FLAVOR.fun_open, flavorLine))
   eq("fun open still sends the curseforge plug", messages[2], Announcer.PLUG_MESSAGE)
   underLimit("fun open line stays under the chat limit", messages[1])
@@ -232,8 +233,8 @@ do
     local maxLines = (key == "fun_remind" or key == "fun_payout") and 8 or 4
     ok(key .. " pool stays within its line budget", Announcer.FLAVOR[key] and #Announcer.FLAVOR[key] >= 2 and #Announcer.FLAVOR[key] <= maxLines)
   end
-  ok("fun payout pool avoids pay-up gold lines", not poolContains(Announcer.FLAVOR.fun_payout, "Kurt: Pay up. Funny how that works."))
-  ok("fun open pool avoids gold-on-the-table lines", not poolContains(Announcer.FLAVOR.fun_open, "Kurt: Gold on the table. Excuses stay outside."))
+  ok("fun payout pool avoids pay-up gold lines", not poolContains(Announcer.FLAVOR.fun_payout, "Pay up. Funny how that works."))
+  ok("fun open pool avoids gold-on-the-table lines", not poolContains(Announcer.FLAVOR.fun_open, "Gold on the table. Excuses stay outside."))
 
   local longWinner = string.rep("A", 80)
   local longLoser = string.rep("B", 80)
@@ -312,6 +313,29 @@ do
   local funStart = Announcer.BuildStartMessage(2, 100, true, true)
   ok("high-low roll start uses a Kurt line", highLowStart:find("Kurt:", 1, true) ~= nil)
   ok("for fun roll start uses a Kurt line", funStart:find("Kurt:", 1, true) ~= nil)
+  eq("default dealer prefix is Kurt", Announcer.PrefixedFlavor("THIS GUYS TROLLING"), "Kurt: THIS GUYS TROLLING")
+end
+
+do
+  local cancel = Announcer.BuildCancelMessage(false, true)
+  ok("cancel line does not include the curseforge ad", cancel:find("curseforge.com", 1, true) == nil)
+  ok("cancel line does not include the plug url", cancel:find(Announcer.PLUG_URL, 1, true) == nil)
+  local funCancel = Announcer.BuildCancelMessage(true, false)
+  eq("plain cancel line stays the cancel announcement", funCancel, "[KSOM] Round cancelled.")
+
+  local settings = { announcePlug = true, plugRoundCount = 0 }
+  ok("no ad before any round is opened", Announcer.ShouldPostPlug(settings) == false)
+  Announcer.NoteRoundOpened(settings)
+  ok("ad posts on the first opened round", Announcer.ShouldPostPlug(settings) == true)
+  for _ = 1, 4 do
+    Announcer.NoteRoundOpened(settings)
+    ok("ad stays quiet on rounds 2 through 5", Announcer.ShouldPostPlug(settings) == false)
+  end
+  Announcer.NoteRoundOpened(settings)
+  eq("sixth opened round is counted", settings.plugRoundCount, 6)
+  ok("ad posts again on the sixth opened round", Announcer.ShouldPostPlug(settings) == true)
+  settings.announcePlug = false
+  ok("ad never posts when the setting is off", Announcer.ShouldPostPlug(settings) == false)
 end
 
 io.stdout:write(string.format("\n%d passed, %d failed\n", passed, failed))

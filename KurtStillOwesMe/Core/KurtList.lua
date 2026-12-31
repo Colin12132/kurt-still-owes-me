@@ -10,6 +10,7 @@ local KurtList = {}
 
 KurtList.DEFAULT_REASON = "Didn't pay"
 KurtList.REASON_MAX = 100
+KurtList.PUBLIC_BODY = "You're on the Kurt List, pal. Pay up first."
 KurtList.PUBLIC_LINE = "Kurt: You're on the Kurt List, pal. Pay up first."
 
 local function trim(value)

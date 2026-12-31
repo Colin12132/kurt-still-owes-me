@@ -233,6 +233,11 @@ function GamblerUI.Refresh()
   if frame.portrait then
     Compat.SetPortrait(frame.portrait, settings())
   end
+  if frame.subtitle then
+    local dealerName = current.dealerName or "Kurt"
+    local dealerTitle = current.dealerTitle or "Undermine casino dealer"
+    frame.subtitle:SetText(dealerName .. "  ·  " .. dealerTitle)
+  end
   if frame.stateText then
     if current.state == "entries" then
       frame.stateText:SetText("Entries are open")
@@ -402,8 +407,13 @@ function GamblerUI.Create()
   portrait:SetPoint("TOPLEFT", frame, "TOPLEFT", 12, -Layout.CONTENT_TOP)
   frame.portrait = portrait
 
+  local subtitle = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+  subtitle:SetPoint("LEFT", portrait, "RIGHT", 8, 8)
+  subtitle:SetText("Kurt  ·  Undermine casino dealer")
+  frame.subtitle = subtitle
+
   local stateText = frame:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-  stateText:SetPoint("LEFT", portrait, "RIGHT", 8, 0)
+  stateText:SetPoint("LEFT", portrait, "RIGHT", 8, -10)
   frame.stateText = stateText
 
   local body = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
@@ -585,9 +595,19 @@ function GamblerUI.HandleAddon(prefix, message, _, sender)
   if prefix ~= Gambler.ADDON_PREFIX or type(message) ~= "string" then
     return
   end
-  local casinoName = message:match("^OPEN\t(.+)$")
+  local casinoName, dealerName, dealerTitle = message:match("^OPEN\t([^\t]+)\t([^\t]+)\t(.+)$")
+  if not casinoName then
+    casinoName = message:match("^OPEN\t(.+)$")
+  end
   if casinoName and session().active then
-    session().casinoName = casinoName
+    local Settings = ns.Settings
+    session().casinoName = Settings and Settings.SanitizeCasinoName and Settings.SanitizeCasinoName(casinoName) or casinoName
+    if dealerName then
+      session().dealerName = Settings and Settings.DealerName and Settings.DealerName(dealerName) or dealerName
+    end
+    if dealerTitle then
+      session().dealerTitle = Settings and Settings.DealerTitle and Settings.DealerTitle(dealerTitle) or dealerTitle
+    end
     GamblerUI.Refresh()
   end
 end
@@ -600,8 +620,15 @@ function GamblerUI.AnnounceCasino()
   if channel == "SAY" then
     return
   end
+  local Settings = ns.Settings
   local casinoName = settings().casinoName or "Kurt Owes Me Gold"
-  C_ChatInfo.SendAddonMessage(Gambler.ADDON_PREFIX, "OPEN\t" .. casinoName, channel)
+  local dealerName = Settings and Settings.DealerName and Settings.DealerName(settings().dealerName) or "Kurt"
+  local dealerTitle = Settings and Settings.DealerTitle and Settings.DealerTitle(settings().dealerTitle) or "Undermine casino dealer"
+  C_ChatInfo.SendAddonMessage(
+    Gambler.ADDON_PREFIX,
+    "OPEN\t" .. casinoName .. "\t" .. dealerName .. "\t" .. dealerTitle,
+    channel
+  )
 end
 
 return GamblerUI

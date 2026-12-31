@@ -76,6 +76,13 @@ do
 
   local kurt = Gambler.ParseAnnouncement("Kurt: You're on the Kurt List, pal. Pay up first.")
   eq("kurt list announcement is recognized", kurt.kind, "kurtlist")
+  local rubyList = Gambler.ParseAnnouncement("Ruby: You're on the Kurt List, pal. Pay up first.")
+  eq("kurt list announcement works with another dealer name", rubyList.kind, "kurtlist")
+  local rubyOpen = Gambler.ParseAnnouncement("[KSOM] Lucky Shoe is open for 10,000g — type 1 to enter or -1 to opt out. Ruby: THIS GUYS TROLLING")
+  eq("open line still parses with a custom dealer prefix", rubyOpen.kind, "open")
+  local remind = Gambler.ParseAnnouncement("[KSOM] Still waiting on: Alice, Bob Ruby: THIS GUYS TROLLING")
+  eq("remind still finds the first waiting player", remind.names[1], "Alice")
+  eq("remind still finds the second waiting player", remind.names[2], "Bob")
 
   local name, roll, minRoll, maxRoll = Engine.ParseRollMessage("Alice rolls 9000 (1-10000)")
   eq("english roll line keeps the name", name, "Alice")

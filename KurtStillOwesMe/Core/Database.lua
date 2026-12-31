@@ -113,6 +113,7 @@ function Database.Init()
   if db.settings.gamblerLastTab ~= "stats" then
     db.settings.gamblerLastTab = "table"
   end
+  db.settings.plugRoundCount = tonumber(db.settings.plugRoundCount) or 0
   -- Session gold is kept in memory for this login / reload cycle.
   ns.session = ns.session or {}
   ns.funSession = ns.funSession or {}

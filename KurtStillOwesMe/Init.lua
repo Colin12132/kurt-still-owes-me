@@ -113,6 +113,9 @@ function Controller.OpenEntries(wagerText, channel, forFun)
   settings.lastChannel = ns.engine.channel
   ns.payoutApplied = false
   ns.kurtListAnnounced = {}
+  if Announcer.NoteRoundOpened then
+    Announcer.NoteRoundOpened(settings)
+  end
   Announcer.Open(ns.engine)
   if GamblerUI and GamblerUI.AnnounceCasino then
     GamblerUI.AnnounceCasino()
@@ -348,7 +351,11 @@ function Controller.NotePayment(payer, gold)
   if gold <= 0 then
     return
   end
-  Compat.Print(string.format("Kurt: %s paid up %sg. Miracles happen.", payer or "Someone", Engine.FormatGold(gold)))
+  local dealerName = "Kurt"
+  if Announcer and Announcer.DealerName then
+    dealerName = Announcer.DealerName()
+  end
+  Compat.Print(string.format("%s: %s paid up %sg. Miracles happen.", dealerName, payer or "Someone", Engine.FormatGold(gold)))
   local settings = Database.Settings()
   if settings.announcePayments and settings.flavor ~= false and ns.engine and ns.engine.channel then
     Announcer.Send(ns.engine.channel, string.format("[KSOM] %s paid %sg.", payer or "Someone", Engine.FormatGold(gold)))

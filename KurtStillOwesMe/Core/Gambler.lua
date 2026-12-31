@@ -142,10 +142,16 @@ function Gambler.ParseAnnouncement(message)
 
   local waiting = text:match("^%[KSOM%] Still waiting on: (.+)$")
   if waiting then
-    waiting = waiting:gsub("%s+Kurt:.*$", "")
     local names = {}
     for name in waiting:gmatch("[^,]+") do
       names[#names + 1] = trim(name)
+    end
+    local last = names[#names]
+    if last then
+      local cleaned = last:match("^(.-)%s+[%w][%w%s]*:%s.+$")
+      if cleaned and cleaned ~= "" then
+        names[#names] = trim(cleaned)
+      end
     end
     return { kind = "remind", names = names }
   end
@@ -264,6 +270,8 @@ function Gambler.NewSession()
     forFun = false,
     practice = false,
     casinoName = nil,
+    dealerName = "Kurt",
+    dealerTitle = "Undermine casino dealer",
     dealer = nil,
     channel = nil,
     wager = nil,
@@ -326,6 +334,8 @@ function Gambler.ApplyAnnouncement(session, event, meta)
     session.mode = event.mode or "highlow"
     session.forFun = event.forFun and true or false
     session.casinoName = event.casinoName
+    session.dealerName = event.dealerName or session.dealerName
+    session.dealerTitle = event.dealerTitle or session.dealerTitle
     session.wager = event.wager
     session.dealer = meta.sender
     session.channel = meta.channel

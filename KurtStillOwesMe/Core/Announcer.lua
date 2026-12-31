@@ -11,133 +11,134 @@ ns.Announcer = Announcer
 Announcer.CHAT_LIMIT = 255
 Announcer.PLUG_URL = "curseforge.com/wow/addons/kurt-owes-me-gold"
 Announcer.PLUG_MESSAGE = "[KSOM] Download the addon as a gambler for a better experience! Stats tracking, In game rolling interface and more! curseforge.com/wow/addons/kurt-owes-me-gold"
+Announcer.PLUG_EVERY = 5
 
 Announcer.FLAVOR = {
   open = {
-    "Kurt: Step right up, the house is open!",
-    "Kurt: Gold on the table. Excuses stay outside.",
-    "Kurt: Ante up. The house always grins.",
+    "Step right up, the house is open!",
+    "Gold on the table. Excuses stay outside.",
+    "Ante up. The house always grins.",
   },
   rolls = {
-    "Kurt: Dice don't lie. The vig does.",
-    "Kurt: Roll it. The table is watching.",
-    "Kurt: Highest eats. Lowest pays.",
+    "Dice don't lie. The vig does.",
+    "Roll it. The table is watching.",
+    "Highest eats. Lowest pays.",
   },
   remind = {
-    "Kurt: Somebody still owes the table a roll.",
-    "Kurt: Bro that wasn't my starsplinter",
-    "Kurt: Dude I never get hit by those",
-    "Kurt: I swear that guy is trolling",
-    "Kurt: I cant make it to raid new WOOF patch just dropped",
-    "Kurt: Im telling you man that guy T-Boned me. I'm in the hospital rn",
-    "Kurt: THIS GUYS TROLLING",
-    "Kurt: Roll already. Kurt is not waiting forever.",
+    "Somebody still owes the table a roll.",
+    "Bro that wasn't my starsplinter",
+    "Dude I never get hit by those",
+    "I swear that guy is trolling",
+    "I cant make it to raid new WOOF patch just dropped",
+    "Im telling you man that guy T-Boned me. I'm in the hospital rn",
+    "THIS GUYS TROLLING",
+    "Roll already. Kurt is not waiting forever.",
   },
   payout = {
-    "Kurt: Pay up. Funny how that works.",
-    "Kurt: Bro that wasn't my starsplinter",
-    "Kurt: Dude I never get hit by those",
-    "Kurt: I swear that guy is trolling",
-    "Kurt: I cant make it to raid new WOOF patch just dropped",
-    "Kurt: Im telling you man that guy T-Boned me. I'm in the hospital rn",
-    "Kurt: THIS GUYS TROLLING",
-    "Kurt: Loser pays. Kurt collects. Eventually.",
+    "Pay up. Funny how that works.",
+    "Bro that wasn't my starsplinter",
+    "Dude I never get hit by those",
+    "I swear that guy is trolling",
+    "I cant make it to raid new WOOF patch just dropped",
+    "Im telling you man that guy T-Boned me. I'm in the hospital rn",
+    "THIS GUYS TROLLING",
+    "Loser pays. Kurt collects. Eventually.",
   },
   push = {
-    "Kurt: Dead even. Nobody pays. This time.",
-    "Kurt: A push. Kurt keeps the grin anyway.",
-    "Kurt: Nobody wins. Kurt still smiles.",
+    "Dead even. Nobody pays. This time.",
+    "A push. Kurt keeps the grin anyway.",
+    "Nobody wins. Kurt still smiles.",
   },
   tie = {
-    "Kurt: Tied dice! Roll again, hotshot.",
-    "Kurt: Same roll? Again. Kurt loves a rematch.",
-    "Kurt: Tie means nobody leaves flush yet.",
+    "Tied dice! Roll again, hotshot.",
+    "Same roll? Again. Kurt loves a rematch.",
+    "Tie means nobody leaves flush yet.",
   },
   cancel = {
-    "Kurt: Table's closed. Come back flush.",
-    "Kurt: No gold moved. Kurt is shocked.",
-    "Kurt: Round's dead. The debt can wait.",
+    "Table's closed. Come back flush.",
+    "No gold moved. Kurt is shocked.",
+    "Round's dead. The debt can wait.",
   },
   practice = {
-    "Kurt: Practice counts. Paying still doesn't.",
-    "Kurt: Solo roll. Kurt calls that a warm-up.",
-    "Kurt: Nice roll. Kurt still isn't paying.",
+    "Practice counts. Paying still doesn't.",
+    "Solo roll. Kurt calls that a warm-up.",
+    "Nice roll. Kurt still isn't paying.",
   },
   fun_open = {
-    "Kurt: No gold. Just glory. And Kurt's grin.",
-    "Kurt: Bragging rights only. The vault stays shut.",
-    "Kurt: Play for pride. Kurt still watches the dice.",
+    "No gold. Just glory. And Kurt's grin.",
+    "Bragging rights only. The vault stays shut.",
+    "Play for pride. Kurt still watches the dice.",
   },
   fun_rolls = {
-    "Kurt: Dice don't lie. Pride does.",
-    "Kurt: Roll it. Bragging rights are on the table.",
-    "Kurt: Highest grins. Lowest hears about it.",
+    "Dice don't lie. Pride does.",
+    "Roll it. Bragging rights are on the table.",
+    "Highest grins. Lowest hears about it.",
   },
   fun_remind = {
-    "Kurt: Somebody still owes the table a roll.",
-    "Kurt: Bro that wasn't my starsplinter",
-    "Kurt: Dude I never get hit by those",
-    "Kurt: I swear that guy is trolling",
-    "Kurt: I cant make it to raid new WOOF patch just dropped",
-    "Kurt: Im telling you man that guy T-Boned me. I'm in the hospital rn",
-    "Kurt: THIS GUYS TROLLING",
-    "Kurt: Roll already. Kurt is not waiting forever.",
+    "Somebody still owes the table a roll.",
+    "Bro that wasn't my starsplinter",
+    "Dude I never get hit by those",
+    "I swear that guy is trolling",
+    "I cant make it to raid new WOOF patch just dropped",
+    "Im telling you man that guy T-Boned me. I'm in the hospital rn",
+    "THIS GUYS TROLLING",
+    "Roll already. Kurt is not waiting forever.",
   },
   fun_payout = {
-    "Kurt: Winner takes the brag. Nobody pays.",
-    "Kurt: Bro that wasn't my starsplinter",
-    "Kurt: Dude I never get hit by those",
-    "Kurt: I swear that guy is trolling",
-    "Kurt: I cant make it to raid new WOOF patch just dropped",
-    "Kurt: Im telling you man that guy T-Boned me. I'm in the hospital rn",
-    "Kurt: THIS GUYS TROLLING",
-    "Kurt: Glory is free. Kurt likes free.",
+    "Winner takes the brag. Nobody pays.",
+    "Bro that wasn't my starsplinter",
+    "Dude I never get hit by those",
+    "I swear that guy is trolling",
+    "I cant make it to raid new WOOF patch just dropped",
+    "Im telling you man that guy T-Boned me. I'm in the hospital rn",
+    "THIS GUYS TROLLING",
+    "Glory is free. Kurt likes free.",
   },
   fun_push = {
-    "Kurt: Dead even. Bragging rights stay put.",
-    "Kurt: A push. Kurt keeps the grin anyway.",
-    "Kurt: Nobody wins. Kurt still smiles.",
+    "Dead even. Bragging rights stay put.",
+    "A push. Kurt keeps the grin anyway.",
+    "Nobody wins. Kurt still smiles.",
   },
   fun_tie = {
-    "Kurt: Tied dice! Roll again, hotshot.",
-    "Kurt: Same roll? Again. Kurt loves a rematch.",
-    "Kurt: Tie means nobody leaves with the brag yet.",
+    "Tied dice! Roll again, hotshot.",
+    "Same roll? Again. Kurt loves a rematch.",
+    "Tie means nobody leaves with the brag yet.",
   },
   fun_cancel = {
-    "Kurt: Table's closed. Come back proud.",
-    "Kurt: No bragging rights moved. Kurt is shocked.",
-    "Kurt: Round's dead. The glory can wait.",
+    "Table's closed. Come back proud.",
+    "No bragging rights moved. Kurt is shocked.",
+    "Round's dead. The glory can wait.",
   },
   fun_practice = {
-    "Kurt: Practice counts. Bragging still can.",
-    "Kurt: Solo roll. Kurt calls that a warm-up.",
-    "Kurt: Nice roll. Kurt still isn't paying.",
+    "Practice counts. Bragging still can.",
+    "Solo roll. Kurt calls that a warm-up.",
+    "Nice roll. Kurt still isn't paying.",
   },
   death_open = {
-    "Kurt: Two seats. One loser. Pay attention.",
-    "Kurt: Deathroll. Somebody is walking home lighter.",
-    "Kurt: Sit down. The dice already picked a victim.",
+    "Two seats. One loser. Pay attention.",
+    "Deathroll. Somebody is walking home lighter.",
+    "Sit down. The dice already picked a victim.",
   },
   death_rolls = {
-    "Kurt: First roll sets the trap.",
-    "Kurt: Lower and lower. Somebody hits 1.",
-    "Kurt: Don't roll a 1. Kurt is watching.",
+    "First roll sets the trap.",
+    "Lower and lower. Somebody hits 1.",
+    "Don't roll a 1. Kurt is watching.",
   },
   death_step = {
-    "Kurt: Keep going. The floor is lava.",
-    "Kurt: Nice. Now the other one sweats.",
+    "Keep going. The floor is lava.",
+    "Nice. Now the other one sweats.",
   },
   death_remind = {
-    "Kurt: Your turn. The table is waiting.",
-    "Kurt: Roll already. Kurt is not waiting forever.",
+    "Your turn. The table is waiting.",
+    "Roll already. Kurt is not waiting forever.",
   },
   death_payout = {
-    "Kurt: Rolled a 1. Pay up.",
-    "Kurt: That's the deathroll. Loser pays.",
+    "Rolled a 1. Pay up.",
+    "That's the deathroll. Loser pays.",
   },
   fun_death_payout = {
-    "Kurt: Rolled a 1. Bragging rights change hands.",
-    "Kurt: Deathroll for glory. Nobody pays.",
+    "Rolled a 1. Bragging rights change hands.",
+    "Deathroll for glory. Nobody pays.",
   },
 }
 
@@ -216,6 +217,22 @@ function Announcer.Clip(message)
   return message:sub(1, Announcer.CHAT_LIMIT)
 end
 
+function Announcer.DealerName()
+  local settings = Database and Database.Settings and Database.Settings()
+  local Settings = ns.Settings or _G.KSOM_Settings
+  if Settings and Settings.DealerName then
+    return Settings.DealerName(settings and settings.dealerName)
+  end
+  return "Kurt"
+end
+
+function Announcer.PrefixedFlavor(line)
+  if type(line) ~= "string" or line == "" then
+    return line
+  end
+  return Announcer.DealerName() .. ": " .. line
+end
+
 local function withFlavor(message, key, flavorOn)
   if flavorOn == nil then
     flavorOn = flavorEnabled()
@@ -223,7 +240,7 @@ local function withFlavor(message, key, flavorOn)
   if not flavorOn then
     return Announcer.Clip(message)
   end
-  local line = Announcer.PickFlavor(key)
+  local line = Announcer.PrefixedFlavor(Announcer.PickFlavor(key))
   if not line then
     return Announcer.Clip(message)
   end
@@ -297,12 +314,28 @@ function Announcer.BuildOpenMessages(wager, flavorOn, plugOn, forFun, name, mode
   return messages
 end
 
+function Announcer.NoteRoundOpened(settings)
+  settings = settings or {}
+  settings.plugRoundCount = (tonumber(settings.plugRoundCount) or 0) + 1
+  return settings.plugRoundCount
+end
+
+function Announcer.ShouldPostPlug(settings)
+  settings = settings or {}
+  if settings.announcePlug == false then
+    return false
+  end
+  local count = tonumber(settings.plugRoundCount) or 0
+  -- Post on the 1st opened round, then the 6th, 11th, and so on.
+  return count > 0 and ((count - 1) % Announcer.PLUG_EVERY) == 0
+end
+
 local function plugEnabled()
   local settings = Database and Database.Settings and Database.Settings()
   if not settings then
     return true
   end
-  return settings.announcePlug ~= false
+  return Announcer.ShouldPostPlug(settings)
 end
 
 function Announcer.Open(engine)
@@ -536,19 +569,25 @@ end
 
 local function kurtListLine()
   local KurtList = ns.KurtList or _G.KSOM_KurtList
-  if KurtList and KurtList.PUBLIC_LINE then
-    return KurtList.PUBLIC_LINE
+  local body = "You're on the Kurt List, pal. Pay up first."
+  if KurtList and KurtList.PUBLIC_BODY then
+    body = KurtList.PUBLIC_BODY
   end
-  return "Kurt: You're on the Kurt List, pal. Pay up first."
+  return Announcer.PrefixedFlavor(body)
 end
 
 function Announcer.KurtList(channel)
   Announcer.Send(channel or "SAY", kurtListLine())
 end
 
-function Announcer.Cancel(channel, forFun)
+function Announcer.BuildCancelMessage(forFun, flavorOn)
   local flavorKey = forFun and "fun_cancel" or "cancel"
-  Announcer.Send(channel or "SAY", withFlavor("[KSOM] Round cancelled.", flavorKey))
+  return withFlavor("[KSOM] Round cancelled.", flavorKey, flavorOn)
+end
+
+function Announcer.Cancel(channel, forFun)
+  -- Cancel never posts the CurseForge ad.
+  Announcer.Send(channel or "SAY", Announcer.BuildCancelMessage(forFun, flavorEnabled()))
 end
 
 function Announcer.Stats(channel)
