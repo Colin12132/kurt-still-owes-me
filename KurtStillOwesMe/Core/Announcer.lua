@@ -346,10 +346,23 @@ function Announcer.Open(engine)
   end
 end
 
+function Announcer.Plural(count, singular, plural)
+  count = tonumber(count) or 0
+  if count == 1 then
+    return singular
+  end
+  return plural or (singular .. "s")
+end
+
 function Announcer.BuildStartMessage(count, range, flavorOn, forFun)
+  count = tonumber(count) or 0
+  local noun = Announcer.Plural(count, "player")
+  local verb = count == 1 and "is" or "are"
   local message = string.format(
-    "[KSOM] %d players are in. Everyone roll /roll %d now!",
+    "[KSOM] %d %s %s in. Everyone roll /roll %d now!",
     count,
+    noun,
+    verb,
     range
   )
   if forFun then
@@ -610,6 +623,7 @@ function Announcer.Help()
     "/ksom finish — settle with the rolls recorded so far",
     "/ksom cancel — cancel the current round",
     "/ksom stats — post the all-time ledger",
+    "/ksom export — copy stats as CSV for a spreadsheet",
     "/ksom resetstats — wipe session and all-time gold",
     "/ksom kurtlist add <name> [reason] — add a character to the Kurt List",
     "/ksom kurtlist remove <name> — remove a character from the Kurt List",

@@ -5,43 +5,76 @@ local Database = ns.Database
 local KurtList = ns.KurtList
 local Layout = ns.Layout
 local Compat = ns.Compat
+local ListBox = ns.ListBox
 
 local KurtListTab = {}
 ns.KurtListTab = KurtListTab
 
+local KURT_COLUMNS = {
+  { key = "name", label = "Name-Realm", width = 130, minWidth = 90, align = "LEFT" },
+  { key = "reason", label = "Reason", width = 140, minWidth = 80, align = "LEFT" },
+  { key = "date", label = "Added", width = 90, minWidth = 72, align = "LEFT" },
+  { key = "kind", label = "Type", width = 80, minWidth = 64, align = "LEFT" },
+}
+
+local function scaledKurtColumns(panel)
+  local width = 0
+  if panel and panel.header and panel.header.GetWidth then
+    width = (panel.header:GetWidth() or 0) - 8
+  end
+  if Layout.ScaleColumns then
+    return Layout.ScaleColumns(KURT_COLUMNS, width)
+  end
+  return KURT_COLUMNS
+end
+
 local function initRow(row, data)
   row:SetHeight(Layout.ROW_HEIGHT)
-  if not row.name then
-    row.name = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    row.name:SetPoint("LEFT", 4, 0)
-    row.name:SetWidth(150)
-    row.name:SetJustifyH("LEFT")
-    row.reason = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    row.reason:SetPoint("LEFT", row.name, "RIGHT", 6, 0)
-    row.reason:SetWidth(140)
-    row.reason:SetJustifyH("LEFT")
-    row.date = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    row.date:SetPoint("LEFT", row.reason, "RIGHT", 6, 0)
-    row.date:SetWidth(80)
-    row.date:SetJustifyH("LEFT")
+  if ListBox and ListBox.PaintRow then
+    ListBox.PaintRow(row, data.index)
   end
-  local rowWidth = row.GetWidth and row:GetWidth() or 0
-  if rowWidth > 280 then
-    local nameWidth = math.max(120, math.floor(rowWidth * 0.28))
-    local dateWidth = 90
-    local reasonWidth = math.max(120, rowWidth - nameWidth - dateWidth - 24)
-    row.name:SetWidth(nameWidth)
-    row.reason:SetWidth(reasonWidth)
-    row.date:SetWidth(dateWidth)
+  if not row.cells then
+    row.cells = {}
+    local previous
+    for i = 1, #KURT_COLUMNS do
+      local cell = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+      cell:SetJustifyH("LEFT")
+      cell:SetWordWrap(false)
+      if cell.SetMaxLines then
+        cell:SetMaxLines(1)
+      end
+      if i == 1 then
+        cell:SetPoint("LEFT", 4, 0)
+      else
+        cell:SetPoint("LEFT", previous, "RIGHT", 4, 0)
+      end
+      row.cells[i] = cell
+      previous = cell
+    end
   end
-  row.name:SetText(data.name or "")
-  row.reason:SetText(data.reason or "")
-  row.date:SetText(data.date or "")
+  local columns = data.columns or KURT_COLUMNS
+  for i = 1, #row.cells do
+    local cell = row.cells[i]
+    local column = columns[i]
+    if column then
+      cell:SetWidth(column.width)
+      cell:SetWordWrap(false)
+      if cell.SetMaxLines then
+        cell:SetMaxLines(1)
+      end
+      cell:SetText(data[column.key] or "")
+      cell:Show()
+    else
+      cell:SetText("")
+      cell:Hide()
+    end
+  end
   row.entryName = data.name
+  row.entryReason = data.reason
   row:EnableMouse(true)
   row:SetScript("OnMouseUp", function(self, button)
     if button == "RightButton" and self.entryName then
-      KurtListTab.ShowEntryMenu(self, self.entryName, self.reason and self.reason:GetText())
+      KurtListTab.ShowEntryMenu(self, self.entryName, self.entryReason)
     end
   end)
 end
@@ -375,11 +408,28 @@ function KurtListTab.Create(frame)
   end)
   panel.friendButton = friendButton
 
-  local listBg = Compat.CreateBackdropFrame("Frame", nil, panel)
-  listBg:SetPoint("TOPLEFT", bnetCheck, "BOTTOMLEFT", 4, -8)
+  local header = CreateFrame("Frame", nil, panel)
+  header:SetPoint("TOPLEFT", bnetCheck, "BOTTOMLEFT", 4, -10)
+  header:SetPoint("RIGHT", panel, "RIGHT", -Layout.SCROLLBAR_GUTTER, 0)
+  header:SetHeight(18)
+  panel.header = header
+  panel.headerButtons = {}
+
+  local listBg = ListBox and ListBox.CreateContainer and ListBox.CreateContainer(panel) or Compat.CreateBackdropFrame("Frame", nil, panel)
+  listBg:SetPoint("TOPLEFT", header, "BOTTOMLEFT", 0, -4)
   listBg:SetPoint("BOTTOMRIGHT", panel, "BOTTOMRIGHT", 0, 0)
-  Compat.ApplyBackdrop(listBg)
+  if not ListBox or not ListBox.CreateContainer then
+    Compat.ApplyBackdrop(listBg)
+  end
   panel.listBg = listBg
+
+  local emptyText = listBg:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+  emptyText:SetPoint("TOPLEFT", listBg, "TOPLEFT", 10, -10)
+  emptyText:SetPoint("RIGHT", listBg, "RIGHT", -10, 0)
+  emptyText:SetJustifyH("LEFT")
+  emptyText:SetText(KurtList.EMPTY_TEXT)
+  emptyText:Hide()
+  panel.emptyText = emptyText
 
   function KurtListTab.LayoutAddForm(panelRef)
     panelRef = panelRef or panel
@@ -408,6 +458,16 @@ function KurtListTab.Create(frame)
     else
       panelRef.addButton:SetPoint("TOPLEFT", panelRef.errorText, "BOTTOMLEFT", 0, -6)
     end
+    if panelRef.header then
+      panelRef.header:ClearAllPoints()
+      panelRef.header:SetPoint("TOPLEFT", panelRef.bnetCheck, "BOTTOMLEFT", 4, -10)
+      panelRef.header:SetPoint("RIGHT", panelRef, "RIGHT", -Layout.SCROLLBAR_GUTTER, 0)
+    end
+    if panelRef.listBg then
+      panelRef.listBg:ClearAllPoints()
+      panelRef.listBg:SetPoint("TOPLEFT", panelRef.header or panelRef.bnetCheck, "BOTTOMLEFT", 0, -4)
+      panelRef.listBg:SetPoint("BOTTOMRIGHT", panelRef, "BOTTOMRIGHT", 0, 0)
+    end
     local realm = dealerRealm()
     if (panelRef.realmBox:GetText() or "") == "" and realm then
       panelRef.realmBox:SetText(realm)
@@ -415,6 +475,13 @@ function KurtListTab.Create(frame)
   end
 
   local ok, err = pcall(function()
+    if ListBox and ListBox.CreateScroll then
+      local scrollBox, scrollBar, scrollView = ListBox.CreateScroll(listBg, initRow)
+      panel.scrollBox = scrollBox
+      panel.scrollBar = scrollBar
+      panel.scrollView = scrollView
+      return
+    end
     local scrollBox = CreateFrame("Frame", nil, listBg, "WowScrollBoxList")
     scrollBox:SetPoint("TOPLEFT", listBg, "TOPLEFT", Layout.LIST_PADDING, -Layout.LIST_PADDING)
     scrollBox:SetPoint("BOTTOMRIGHT", listBg, "BOTTOMRIGHT", -Layout.SCROLLBAR_GUTTER, Layout.LIST_PADDING)
@@ -429,6 +496,7 @@ function KurtListTab.Create(frame)
   end)
   if not ok then
     Compat.Print("Could not create the Kurt List scrollbar: " .. tostring(err))
+    panel.fallbackRows = {}
   end
 
   KurtListTab.LayoutAddForm(panel)
@@ -493,26 +561,111 @@ function KurtListTab.ShowFriendPicker(panel)
   picker:Show()
 end
 
+local function rebuildHeaders(panel)
+  local columns = scaledKurtColumns(panel)
+  for i = 1, #panel.headerButtons do
+    panel.headerButtons[i]:Hide()
+  end
+  local previous
+  for i = 1, #columns do
+    local column = columns[i]
+    local button = panel.headerButtons[i]
+    if not button then
+      if ListBox and ListBox.MakeHeaderButton then
+        button = ListBox.MakeHeaderButton(panel.header, column)
+      else
+        button = CreateFrame("Button", nil, panel.header)
+        button:SetSize(column.width, 18)
+        local label = button:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+        label:SetAllPoints()
+        label:SetJustifyH("LEFT")
+        button.label = label
+      end
+      panel.headerButtons[i] = button
+    end
+    button:SetSize(column.width, 18)
+    button:ClearAllPoints()
+    if i == 1 then
+      button:SetPoint("LEFT", panel.header, "LEFT", 4, 0)
+    else
+      button:SetPoint("LEFT", previous, "RIGHT", 4, 0)
+    end
+    button.label:SetText(column.label)
+    button.columnKey = column.key
+    button:Show()
+    previous = button
+  end
+  return columns
+end
+
+local function showFallbackRows(panel, rows, columns)
+  panel.fallbackRows = panel.fallbackRows or {}
+  for i = 1, #panel.fallbackRows do
+    panel.fallbackRows[i]:Hide()
+  end
+  for i = 1, #rows do
+    local row = panel.fallbackRows[i]
+    if not row then
+      row = CreateFrame("Frame", nil, panel.listBg)
+      row:SetHeight(Layout.ROW_HEIGHT)
+      panel.fallbackRows[i] = row
+    end
+    row:ClearAllPoints()
+    row:SetPoint("TOPLEFT", panel.listBg, "TOPLEFT", Layout.LIST_PADDING, -Layout.LIST_PADDING - (i - 1) * Layout.ROW_HEIGHT)
+    row:SetPoint("RIGHT", panel.listBg, "RIGHT", -Layout.SCROLLBAR_GUTTER, 0)
+    rows[i].columns = columns
+    rows[i].index = i
+    initRow(row, rows[i])
+    row:Show()
+  end
+end
+
 function KurtListTab.Refresh(frame)
   if not frame or not frame.kurtListPanel or not KurtList then
     return
   end
   local panel = frame.kurtListPanel
-  local rows = KurtList.Rows(Database.KurtList())
   if KurtListTab.LayoutAddForm then
     KurtListTab.LayoutAddForm(panel)
   end
-  if panel.scrollBox and panel.scrollBox.SetDataProvider and CreateDataProvider then
-    panel.scrollBox:SetDataProvider(CreateDataProvider(rows), ScrollBoxConstants and ScrollBoxConstants.RetainScrollPosition)
+  local state = KurtList.ListState(Database.KurtList())
+  local columns = rebuildHeaders(panel)
+  local rows = {}
+  for i = 1, #state.rows do
+    local entry = state.rows[i]
+    rows[i] = {
+      name = entry.name,
+      reason = entry.reason,
+      date = entry.date,
+      kind = entry.kind,
+      columns = columns,
+      index = i,
+    }
   end
-  if panel.scrollBox and panel.scrollBox.FullUpdate then
-    panel.scrollBox:FullUpdate()
+  if panel.emptyText then
+    panel.emptyText:SetShown(state.empty)
+    panel.emptyText:SetText(state.emptyText)
+  end
+  if panel.scrollBox then
+    if ListBox and ListBox.SetData then
+      ListBox.SetData(panel.scrollBox, rows)
+    elseif panel.scrollBox.SetDataProvider and CreateDataProvider then
+      panel.scrollBox:SetDataProvider(CreateDataProvider(rows), ScrollBoxConstants and ScrollBoxConstants.RetainScrollPosition)
+      if panel.scrollBox.FullUpdate then
+        panel.scrollBox:FullUpdate()
+      end
+    end
+  else
+    showFallbackRows(panel, rows, columns)
   end
 end
 
 function KurtListTab.SetShown(frame, shown)
   if frame and frame.kurtListPanel then
     frame.kurtListPanel:SetShown(shown and true or false)
+    if shown then
+      KurtListTab.Refresh(frame)
+    end
   end
 end
 

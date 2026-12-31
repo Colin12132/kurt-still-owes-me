@@ -5,15 +5,20 @@ local Minimap = {}
 
 Minimap.DEFAULT_ANGLE = 220
 Minimap.DEFAULT_RADIUS = 80
-Minimap.DEFAULT_ICON = 134400
+-- Retail FileDataID for Interface\Icons\INV_Misc_Dice_01.
+Minimap.DICE_ICON = 237284
+Minimap.DEFAULT_ICON = Minimap.DICE_ICON
+Minimap.CASINO_FALLBACK_ICON = 134400
 Minimap.KURT_TEXTURE = "Interface\\AddOns\\KurtStillOwesMe\\Media\\kurt.tga"
 Minimap.KURT_TEXTURE_NO_EXT = "Interface\\AddOns\\KurtStillOwesMe\\Media\\kurt"
-Minimap.KURT_ICON = "Interface\\AddOns\\KurtStillOwesMe\\Media\\kurt_icon.tga"
-Minimap.KURT_ICON_NO_EXT = "Interface\\AddOns\\KurtStillOwesMe\\Media\\kurt_icon"
 Minimap.CUSTOM_IMAGE_INTERFACE = "Interface\\KSOMCasino.tga"
 Minimap.CUSTOM_IMAGE_ADDON = "Interface\\AddOns\\KurtStillOwesMe\\Custom\\casino.tga"
 Minimap.ICON_MASK = "Interface\\CharacterFrame\\TempPortraitAlphaMask"
 Minimap.ICON_CROP = { 0.08, 0.92, 0.08, 0.92 }
+Minimap.ICON_SOURCES = {
+  { value = "dice", label = "Dice" },
+  { value = "casino", label = "Casino picture" },
+}
 
 function Minimap.NormalizeAngle(angle)
   angle = tonumber(angle) or Minimap.DEFAULT_ANGLE
@@ -48,13 +53,7 @@ local function textureExists(existsFn, path)
   return existsFn(path) and true or false
 end
 
-local function kurtIcon(existsFn)
-  if textureExists(existsFn, Minimap.KURT_ICON) then
-    return Minimap.KURT_ICON
-  end
-  if textureExists(existsFn, Minimap.KURT_ICON_NO_EXT) then
-    return Minimap.KURT_ICON_NO_EXT
-  end
+local function kurtPortrait(existsFn)
   if textureExists(existsFn, Minimap.KURT_TEXTURE) then
     return Minimap.KURT_TEXTURE
   end
@@ -64,7 +63,14 @@ local function kurtIcon(existsFn)
   return nil
 end
 
-function Minimap.ResolveIcon(settings, existsFn)
+function Minimap.NormalizeIconSource(source)
+  if source == "casino" then
+    return "casino"
+  end
+  return "dice"
+end
+
+function Minimap.ResolveCasinoIcon(settings, existsFn)
   settings = settings or {}
   local source = settings.pictureSource
   if source == "icon" then
@@ -72,7 +78,7 @@ function Minimap.ResolveIcon(settings, existsFn)
     if icon and icon > 0 then
       return { kind = "icon", texture = icon }
     end
-    return { kind = "default", texture = Minimap.DEFAULT_ICON }
+    return { kind = "default", texture = Minimap.CASINO_FALLBACK_ICON }
   end
   if source == "custom" then
     if textureExists(existsFn, Minimap.CUSTOM_IMAGE_INTERFACE) then
@@ -81,19 +87,27 @@ function Minimap.ResolveIcon(settings, existsFn)
     if textureExists(existsFn, Minimap.CUSTOM_IMAGE_ADDON) then
       return { kind = "texture", texture = Minimap.CUSTOM_IMAGE_ADDON }
     end
-    return { kind = "default", texture = Minimap.DEFAULT_ICON }
+    return { kind = "default", texture = Minimap.CASINO_FALLBACK_ICON }
   end
   if source == "player" then
-    return { kind = "player", texture = kurtIcon(existsFn) or Minimap.DEFAULT_ICON }
+    return { kind = "player", texture = kurtPortrait(existsFn) or Minimap.CASINO_FALLBACK_ICON }
   end
   if source == "kurt" then
-    local texture = kurtIcon(existsFn)
+    local texture = kurtPortrait(existsFn)
     if texture then
       return { kind = "texture", texture = texture }
     end
-    return { kind = "default", texture = Minimap.DEFAULT_ICON }
+    return { kind = "default", texture = Minimap.CASINO_FALLBACK_ICON }
   end
-  return { kind = "default", texture = Minimap.DEFAULT_ICON }
+  return { kind = "default", texture = Minimap.CASINO_FALLBACK_ICON }
+end
+
+function Minimap.ResolveIcon(settings, existsFn)
+  settings = settings or {}
+  if Minimap.NormalizeIconSource(settings.minimapIconSource) ~= "casino" then
+    return { kind = "icon", texture = Minimap.DICE_ICON }
+  end
+  return Minimap.ResolveCasinoIcon(settings, existsFn)
 end
 
 function Minimap.Icon(settings, existsFn)

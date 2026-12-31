@@ -191,6 +191,7 @@ end
 do
   local startMessage = Announcer.BuildStartMessage(2, 100, false, true)
   eq("fun start line asks for the fun roll range", startMessage, "[KSOM] 2 players are in. Everyone roll /roll 100 now!")
+  eq("one entrant uses singular start grammar", Announcer.BuildStartMessage(1, 10000, false, false), "[KSOM] 1 player is in. Everyone roll /roll 10000 now!")
   underLimit("fun start line stays under the chat limit", startMessage)
 
   local result = Announcer.BuildResultMessage({

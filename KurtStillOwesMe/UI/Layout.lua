@@ -20,8 +20,9 @@ Layout.STATS_CHART_HEIGHT = 120
 Layout.TAB_HEIGHT = 32
 -- Character-frame tabs hang below the window, so they do not use interior height.
 Layout.TAB_BOTTOM_INSET = 11
--- 0 keeps the tab tops on the window's bottom edge without overlapping the border.
-Layout.TAB_BOTTOM_OVERLAP = 0
+-- Positive values hang the tabs below the window so the bottom border does not cover them.
+Layout.TAB_BOTTOM_OVERLAP = 8
+Layout.TAB_FRAME_LEVEL = 40
 Layout.TAB_PADDING = 28
 Layout.TAB_GAP = 6
 Layout.TAB_MIN_WIDTH = 78
@@ -94,7 +95,8 @@ function Layout.MaxSizeForScreen(screenWidth, screenHeight, scale)
     maxWidth = math.max(Layout.MIN_WIDTH, math.floor((screenWidth / scale) - Layout.SCREEN_MARGIN + 0.5))
   end
   if type(screenHeight) == "number" and screenHeight > 0 then
-    maxHeight = math.max(Layout.MIN_HEIGHT, math.floor((screenHeight / scale) - Layout.SCREEN_MARGIN + 0.5))
+    -- Leave room for the tabs that hang below the window.
+    maxHeight = math.max(Layout.MIN_HEIGHT, math.floor((screenHeight / scale) - Layout.SCREEN_MARGIN - Layout.TAB_HEIGHT + 0.5))
   end
   return maxWidth, maxHeight
 end
@@ -107,38 +109,111 @@ function Layout.ClampSize(width, height, maxWidth, maxHeight)
   return clampedWidth, clampedHeight
 end
 
+local function columnMin(column)
+  return tonumber(column.minWidth) or tonumber(column.width) or 24
+end
+
 function Layout.ScaleColumns(columns, availableWidth)
   columns = columns or {}
   availableWidth = tonumber(availableWidth) or 0
-  local total = 0
-  for i = 1, #columns do
-    total = total + (tonumber(columns[i].width) or 0)
-  end
   local scaled = {}
-  if total <= 0 or availableWidth <= total then
+  local preferredTotal, minTotal = 0, 0
+  for i = 1, #columns do
+    preferredTotal = preferredTotal + (tonumber(columns[i].width) or 0)
+    minTotal = minTotal + columnMin(columns[i])
+  end
+  if #columns == 0 then
+    return scaled
+  end
+  if availableWidth <= 0 or preferredTotal <= 0 then
     for i = 1, #columns do
       scaled[i] = {
         key = columns[i].key,
         label = columns[i].label,
         width = columns[i].width,
+        minWidth = columnMin(columns[i]),
+        align = columns[i].align,
       }
     end
     return scaled
   end
+
   local used = 0
+  if availableWidth >= preferredTotal then
+    for i = 1, #columns do
+      local width = math.floor(((tonumber(columns[i].width) or 0) / preferredTotal) * availableWidth)
+      if i == #columns then
+        width = math.max(columnMin(columns[i]), availableWidth - used)
+      end
+      scaled[i] = {
+        key = columns[i].key,
+        label = columns[i].label,
+        width = width,
+        minWidth = columnMin(columns[i]),
+        align = columns[i].align,
+      }
+      used = used + width
+    end
+    return scaled
+  end
+
+  local floorTotal = math.min(minTotal, availableWidth)
+  local extra = math.max(0, availableWidth - floorTotal)
+  local growTotal = math.max(0, preferredTotal - minTotal)
   for i = 1, #columns do
-    local width = math.floor((columns[i].width / total) * availableWidth)
+    local minWidth = columnMin(columns[i])
+    if minTotal > availableWidth then
+      minWidth = math.max(16, math.floor((minWidth / minTotal) * availableWidth))
+    end
+    local grow = math.max(0, (tonumber(columns[i].width) or 0) - columnMin(columns[i]))
+    local width = minWidth
+    if growTotal > 0 and extra > 0 then
+      width = minWidth + math.floor((grow / growTotal) * extra)
+    end
     if i == #columns then
-      width = math.max(columns[i].width, availableWidth - used)
+      width = math.max(minWidth, availableWidth - used)
     end
     scaled[i] = {
       key = columns[i].key,
       label = columns[i].label,
       width = width,
+      minWidth = columnMin(columns[i]),
+      align = columns[i].align,
     }
     used = used + width
   end
   return scaled
+end
+
+function Layout.DisplayDate(stamp, columnWidth)
+  stamp = tostring(stamp or "")
+  if (tonumber(columnWidth) or 0) >= 108 or stamp == "" then
+    return stamp
+  end
+  local year, month, day, clock = stamp:match("^(%d%d%d%d)%-(%d%d)%-(%d%d)%s+(.+)$")
+  if year then
+    return month .. "-" .. day .. " " .. clock
+  end
+  return stamp
+end
+
+function Layout.DisplayRoll(amount, columnWidth)
+  amount = tonumber(amount) or 0
+  local full = tostring(amount)
+  if (tonumber(columnWidth) or 0) >= 56 or amount < 10000 then
+    return full
+  end
+  if amount >= 1000000 and amount % 100000 == 0 then
+    local millions = amount / 1000000
+    if millions == math.floor(millions) then
+      return tostring(millions) .. "M"
+    end
+    return string.format("%.1fM", millions)
+  end
+  if amount >= 1000 and amount % 1000 == 0 then
+    return tostring(amount / 1000) .. "k"
+  end
+  return full
 end
 
 function Layout.StatusText(entry)
@@ -195,6 +270,19 @@ function Layout.AmountBoxSuffix(forFun)
   return "gold"
 end
 
+function Layout.Plural(count, singular, plural)
+  count = tonumber(count) or 0
+  if count == 1 then
+    return singular
+  end
+  return plural or (singular .. "s")
+end
+
+function Layout.CountText(count, singular, plural)
+  count = tonumber(count) or 0
+  return tostring(count) .. " " .. Layout.Plural(count, singular, plural)
+end
+
 function Layout.FooterText(snapshot, entrantCount)
   snapshot = snapshot or {}
   local result = snapshot.result
@@ -225,11 +313,15 @@ function Layout.FooterText(snapshot, entrantCount)
     return "Tie-breaker in progress. Only tied players roll."
   end
   if snapshot.state == "ROLLING" then
-    return #(snapshot.pending or {}) .. " player(s) still need to roll."
+    local pending = #(snapshot.pending or {})
+    local verb = pending == 1 and "needs" or "need"
+    return Layout.CountText(pending, "player") .. " still " .. verb .. " to roll."
   end
   if snapshot.state == "ACCEPTING_ENTRIES" then
     local prefix = snapshot.forFun and "For Fun. " or ""
-    return prefix .. (tonumber(entrantCount) or 0) .. " entered. Type 1 in " .. (snapshot.channel or "chat") .. " to join."
+    local count = tonumber(entrantCount) or 0
+    local verb = count == 1 and "has" or "have"
+    return prefix .. Layout.CountText(count, "player") .. " " .. verb .. " entered. Type 1 in " .. (snapshot.channel or "chat") .. " to join."
   end
   if snapshot.forFun then
     return "Kurt is ready to deal a For Fun round."

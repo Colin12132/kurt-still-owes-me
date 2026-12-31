@@ -761,6 +761,7 @@ function Engine:_completeRound(winnerKey, loserKey, payout, push, practice)
     deathroll = self.mode == Engine.MODE.DEATHROLL,
     mode = self.mode,
     startRoll = self.startRoll,
+    entrants = self:GetEntrantNames(),
   }
   return self.result
 end

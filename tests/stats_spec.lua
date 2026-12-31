@@ -141,6 +141,10 @@ do
   ok("summary mentions gold moved", lines[2]:find("Gold moved: 5000g", 1, true) ~= nil)
   ok("summary names the top earner", lines[3]:find("Alice", 1, true) ~= nil)
   ok("summary is Kurt-style about who owes", lines[4]:find("Bob still owes 5000g", 1, true) ~= nil)
+  local named = Stats.SummaryLines({ owesMost = nil }, tostring, "Ruby")
+  eq("empty debt summary uses the custom dealer name", named[4], "Ruby is still waiting: nobody owes gold")
+  local namedOwes = Stats.SummaryLines(summary, tostring, "Ruby")
+  ok("owing summary uses the custom dealer name", namedOwes[4]:find("Ruby says Bob still owes", 1, true) ~= nil)
 end
 
 do

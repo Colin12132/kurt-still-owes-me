@@ -12,6 +12,7 @@ local SettingsPanel = ns.SettingsPanel
 local MinimapButton = ns.MinimapButton
 local GamblerUI = ns.GamblerUI
 local Gambler = ns.Gambler
+local ExportFrame = ns.ExportFrame
 
 local Controller = {}
 ns.Controller = Controller
@@ -745,6 +746,18 @@ local function handleSlash(msg)
   end
   if command == "stats" then
     Controller.Stats()
+    return
+  end
+  if command == "export" then
+    local gamblerOpen = GamblerUI and GamblerUI.IsShown and GamblerUI.IsShown()
+    local dealing = Gambler and Gambler.IsDealing and Gambler.IsDealing(ns.engine)
+    if ExportFrame and ExportFrame.Open then
+      if gamblerOpen and not dealing then
+        ExportFrame.Open("gambler")
+      else
+        ExportFrame.Open("dealer")
+      end
+    end
     return
   end
   if command == "resetstats" then

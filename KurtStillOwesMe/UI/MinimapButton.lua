@@ -70,8 +70,17 @@ local function resolveIcon()
   return MinimapMath.ResolveIcon(Database.Settings(), textureExists)
 end
 
-local function cropIcon(texture)
+local function cropIcon(texture, resolved)
   if not texture then
+    return
+  end
+  if resolved and resolved.kind == "icon" then
+    if texture.SetTexCoord then
+      texture:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    end
+    if texture.SetMask and MinimapMath.ICON_MASK then
+      texture:SetMask(MinimapMath.ICON_MASK)
+    end
     return
   end
   local crop = MinimapMath.ICON_CROP
@@ -92,7 +101,7 @@ local function applyTexture(texture, resolved)
   else
     texture:SetTexture(resolved.texture)
   end
-  cropIcon(texture)
+  cropIcon(texture, resolved)
 end
 
 local function updateCompartmentIcon(resolved)
@@ -161,7 +170,7 @@ local function createFallback()
   local icon = fallbackButton:CreateTexture(nil, "BACKGROUND")
   icon:SetSize(20, 20)
   icon:SetPoint("CENTER", 0, 1)
-  cropIcon(icon)
+  cropIcon(icon, resolveIcon())
   fallbackButton.icon = icon
 
   local border = fallbackButton:CreateTexture(nil, "OVERLAY")

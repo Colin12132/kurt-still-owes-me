@@ -4,7 +4,7 @@
 ## Author: Colin OShea
 ## Version: 1.0.0
 ## SavedVariables: KurtStillOwesMeDB
-## IconTexture: Interface\AddOns\KurtStillOwesMe\Media\kurt_icon
+## IconTexture: 237284
 ## DefaultState: enabled
 ## X-Curse-Project-ID: 1904889
 ## AddonCompartmentFunc: KurtOwesMeGold_OnAddonCompartmentClick
@@ -27,11 +27,14 @@ Core\Database.lua
 Core\Throttle.lua
 Core\Announcer.lua
 Core\Gambler.lua
+Core\Export.lua
 UI\Layout.lua
+UI\ListBox.lua
 UI\StatsTab.lua
 UI\KurtListTab.lua
 UI\MainFrame.lua
 UI\SettingsPanel.lua
 UI\MinimapButton.lua
 UI\GamblerFrame.lua
+UI\ExportFrame.lua
 Init.lua

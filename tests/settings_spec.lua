@@ -59,6 +59,8 @@ do
   eq("default casino name is the current name", Settings.DEFAULTS.casinoName, "Kurt Owes Me Gold")
   eq("default picture source is Kurt", Settings.DEFAULTS.pictureSource, "kurt")
   eq("default casino icon is the coin icon", Settings.DEFAULTS.casinoIcon, 134400)
+  eq("minimap icon defaults to dice", Settings.DEFAULTS.minimapIconSource, "dice")
+  eq("minimap icon label is clear", Settings.GetOption("minimapIconSource").label, "Minimap icon")
   eq("kurt list public line defaults on", Settings.DEFAULTS.kurtListAnnounce, true)
   eq("dealer collects defaults off", Settings.DEFAULTS.dealerCollects, false)
   eq("unpaid deadline defaults to 7 days", Settings.DEFAULTS.debtOverdueDays, 7)
@@ -216,6 +218,11 @@ do
   eq("blank dealer name falls back to Kurt", Settings.DealerName("   "), "Kurt")
   eq("dealer title is capped", #Settings.DealerTitle(string.rep("T", 50)), Settings.DEALER_TITLE_MAX)
   eq("subtitle uses dealer name and title", Settings.DealerSubtitle({ dealerName = "Ruby", dealerTitle = "High roller" }), "Ruby  ·  High roller")
+  eq("saved dealer name rebuilds the subtitle", Settings.DealerSubtitle({ dealerName = "Mara", dealerTitle = "Night dealer" }), "Mara  ·  Night dealer")
+  local radios = Settings.ExclusiveChoice(Settings.PICTURE_SOURCES, "icon")
+  ok("picture radios check only the saved source", radios.icon == true and radios.kurt == false and radios.player == false and radios.custom == false)
+  local minimapRadios = Settings.ExclusiveChoice(Settings.MINIMAP_ICON_SOURCES, "dice")
+  ok("minimap radios default to dice only", minimapRadios.dice == true and minimapRadios.casino == false)
 
   local renamed = Settings.Migrate({
     casinoName = "Kurt Still Owes Me",

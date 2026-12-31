@@ -193,6 +193,30 @@ function Stats.FormatStamp(timestamp)
   return tostring(timestamp)
 end
 
+function Stats.FormatStampIso(timestamp)
+  timestamp = tonumber(timestamp)
+  if not timestamp then
+    return ""
+  end
+  if os and os.date then
+    return os.date("%Y-%m-%d %H:%M:%S", timestamp)
+  end
+  return tostring(timestamp)
+end
+
+local function copyNames(list)
+  local names = {}
+  if type(list) ~= "table" then
+    return names
+  end
+  for i = 1, #list do
+    if type(list[i]) == "string" and list[i] ~= "" then
+      names[#names + 1] = list[i]
+    end
+  end
+  return names
+end
+
 function Stats.HistoryEntry(result, stamp)
   result = result or {}
   stamp = stamp or {}
@@ -227,7 +251,19 @@ function Stats.HistoryEntry(result, stamp)
     amount = amount,
     high = result.high,
     low = result.low,
+    entrants = copyNames(result.entrants),
   }
+  if #entry.entrants == 0 then
+    if entry.winner then
+      entry.entrants[#entry.entrants + 1] = entry.winner
+    end
+    if entry.loser and entry.loser ~= entry.winner then
+      entry.entrants[#entry.entrants + 1] = entry.loser
+    end
+    if entry.player and entry.player ~= entry.winner and entry.player ~= entry.loser then
+      entry.entrants[#entry.entrants + 1] = entry.player
+    end
+  end
   entry.gameType = Stats.GameType(entry)
   return entry
 end
@@ -252,6 +288,18 @@ function Stats.MigrateHistoryEntry(entry)
   entry.forFun = entry.forFun and true or false
   entry.deathroll = entry.deathroll and true or false
   entry.push = entry.push and true or false
+  if type(entry.entrants) ~= "table" then
+    entry.entrants = {}
+    if entry.winner then
+      entry.entrants[#entry.entrants + 1] = entry.winner
+    end
+    if entry.loser and entry.loser ~= entry.winner then
+      entry.entrants[#entry.entrants + 1] = entry.loser
+    end
+    if entry.player and entry.player ~= entry.winner and entry.player ~= entry.loser then
+      entry.entrants[#entry.entrants + 1] = entry.player
+    end
+  end
   entry.gameType = Stats.GameType(entry)
   return entry
 end
@@ -582,9 +630,10 @@ function Stats.Summary(players, allTime, funAllTime, history, filter)
   }
 end
 
-function Stats.SummaryLines(summary, formatGold)
+function Stats.SummaryLines(summary, formatGold, dealerName)
   summary = summary or {}
   formatGold = formatGold or tostring
+  dealerName = dealerName or "Kurt"
   local roundsText
   if summary.totalRounds == nil then
     roundsText = "Rounds: recorded from older gold totals"
@@ -608,9 +657,9 @@ function Stats.SummaryLines(summary, formatGold)
   if summary.topEarner then
     earner = "Top earner: " .. summary.topEarner .. "  +" .. formatGold(summary.topAmount or 0) .. "g"
   end
-  local owes = "Kurt is still waiting: nobody owes gold"
+  local owes = dealerName .. " is still waiting: nobody owes gold"
   if summary.owesMost then
-    owes = "Kurt says " .. summary.owesMost .. " still owes " .. formatGold(-(summary.owesAmount or 0)) .. "g"
+    owes = dealerName .. " says " .. summary.owesMost .. " still owes " .. formatGold(-(summary.owesAmount or 0)) .. "g"
   end
 
   return {

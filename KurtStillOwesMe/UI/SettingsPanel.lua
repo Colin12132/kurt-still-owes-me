@@ -3,7 +3,6 @@ ns = ns or {}
 
 local Database = ns.Database
 local Settings = ns.Settings
-local UI = ns.UI
 
 local Panel = {}
 ns.SettingsPanel = Panel
@@ -16,6 +15,7 @@ local category
 local registeredSettings = {}
 local casinoCanvas
 local registering = false
+local syncingSetting = false
 
 local function variableType(defaultValue)
   local kind = type(defaultValue)
@@ -31,19 +31,13 @@ local function variableType(defaultValue)
   return kind
 end
 
-local function applyChange(key, value)
-  -- Retail sliders can fire their callback while the panel is registering.
-  -- That write used the slider minimum, which saved default wager as 2.
-  if registering then
-    return
-  end
-  local settings = Database.Settings()
-  settings[key] = Settings.SanitizeValue(key, value)
-  if key == "chatCooldown" and ns.throttle then
-    ns.throttle.cooldown = settings.chatCooldown
-  end
+local function refreshAfterSave(key)
+  local UI = ns.UI
   if UI and UI.ApplySettings then
     UI.ApplySettings()
+  end
+  if UI and UI.RefreshSubtitle then
+    UI.RefreshSubtitle()
   end
   if UI and UI.Refresh then
     UI.Refresh()
@@ -51,11 +45,30 @@ local function applyChange(key, value)
   if ns.GamblerUI and ns.GamblerUI.Refresh then
     ns.GamblerUI.Refresh()
   end
-  if key == "showMinimapButton" or key == "casinoIcon" or key == "pictureSource" then
+  if key == "showMinimapButton" or key == "casinoIcon" or key == "pictureSource" or key == "minimapIconSource" then
     if ns.MinimapButton and ns.MinimapButton.ApplyVisibility then
       ns.MinimapButton.ApplyVisibility()
     end
   end
+end
+
+local function applyChange(key, value, force)
+  -- Retail sliders can fire their callback while the panel is registering.
+  -- That write used the slider minimum, which saved default wager as 2.
+  -- User-initiated casino saves pass force so a stuck registering flag
+  -- cannot swallow OK / Enter / Reset.
+  if registering and not force then
+    return
+  end
+  if syncingSetting and not force then
+    return
+  end
+  local settings = Database.Settings()
+  settings[key] = Settings.SanitizeValue(key, value)
+  if key == "chatCooldown" and ns.throttle then
+    ns.throttle.cooldown = settings.chatCooldown
+  end
+  refreshAfterSave(key)
 end
 
 local function addChoiceOptions(option)
@@ -73,15 +86,43 @@ function Panel.SyncSetting(key)
   local setting = registeredSettings[key]
   local value = Database.Settings()[key]
   if setting and setting.SetValue and value ~= nil then
-    setting:SetValue(value)
+    syncingSetting = true
+    local ok = pcall(setting.SetValue, setting, value)
+    syncingSetting = false
+    if not ok then
+      -- Keep the saved addon value even if the Settings API rejects the write.
+    end
+    -- Retail can write the previous registered value back onto the table.
+    Database.Settings()[key] = Settings.SanitizeValue(key, value)
   end
 end
 
 local function saveCasinoValue(key, value)
-  applyChange(key, value)
+  local sanitized = Settings.SanitizeValue(key, value)
+  applyChange(key, sanitized, true)
   Panel.SyncSetting(key)
+  Database.Settings()[key] = sanitized
+  refreshAfterSave(key)
   if casinoCanvas and casinoCanvas.Refresh then
     casinoCanvas:Refresh()
+  end
+end
+
+local function setRadioChecked(radio, checked)
+  if not radio then
+    return
+  end
+  radio:SetChecked(checked and true or false)
+  local texture = radio.GetCheckedTexture and radio:GetCheckedTexture()
+  if texture and texture.SetShown then
+    texture:SetShown(checked and true or false)
+  end
+end
+
+local function refreshRadioGroup(radios, selected)
+  radios = radios or {}
+  for i = 1, #radios do
+    setRadioChecked(radios[i], radios[i].source == selected)
   end
 end
 
@@ -209,7 +250,7 @@ function Panel.BuildCasinoCanvas(parentCategory)
   end
 
   local canvas = CreateFrame("Frame", "KSOMCasinoSettingsCanvas", UIParent)
-  canvas:SetSize(600, 640)
+  canvas:SetSize(600, 740)
   casinoCanvas = canvas
 
   local header = canvas:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
@@ -225,13 +266,21 @@ function Panel.BuildCasinoCanvas(parentCategory)
   nameBox:SetPoint("LEFT", nameLabel, "RIGHT", 12, 0)
   nameBox:SetAutoFocus(false)
   nameBox:SetMaxLetters(Settings.CASINO_NAME_MAX)
+  local nameOk = CreateFrame("Button", nil, canvas, "UIPanelButtonTemplate")
+  nameOk:SetSize(40, 20)
+  nameOk:SetPoint("LEFT", nameBox, "RIGHT", 8, 0)
+  nameOk:SetText("OK")
+  local function applyCasinoName()
+    saveCasinoValue("casinoName", nameBox:GetText())
+  end
   nameBox:SetScript("OnEnterPressed", function(self)
+    applyCasinoName()
     self:ClearFocus()
   end)
-  nameBox:SetScript("OnEditFocusLost", function(self)
-    saveCasinoValue("casinoName", self:GetText())
-  end)
+  nameBox:SetScript("OnEditFocusLost", applyCasinoName)
+  nameOk:SetScript("OnClick", applyCasinoName)
   canvas.nameBox = nameBox
+  canvas.nameOk = nameOk
 
   local nameHint = canvas:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
   nameHint:SetPoint("TOPLEFT", nameLabel, "BOTTOMLEFT", 0, -6)
@@ -289,10 +338,33 @@ function Panel.BuildCasinoCanvas(parentCategory)
     local label = canvas:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
     label:SetPoint("LEFT", radio, "RIGHT", 4, 0)
     label:SetText(info.label)
-    radio:SetScript("OnClick", function()
+    radio:SetScript("OnClick", function(self)
+      refreshRadioGroup(canvas.radios, info.value)
       saveCasinoValue("pictureSource", info.value)
+      setRadioChecked(self, true)
     end)
     canvas.radios[i] = radio
+    previous = radio
+  end
+
+  local minimapLabel = canvas:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+  minimapLabel:SetPoint("TOPLEFT", previous, "BOTTOMLEFT", 0, -16)
+  minimapLabel:SetText("Minimap icon")
+  canvas.minimapRadios = {}
+  previous = minimapLabel
+  for i = 1, #Settings.MINIMAP_ICON_SOURCES do
+    local info = Settings.MINIMAP_ICON_SOURCES[i]
+    local radio = CreateFrame("CheckButton", nil, canvas, "UIRadioButtonTemplate")
+    radio:SetPoint("TOPLEFT", previous, "BOTTOMLEFT", 0, -8)
+    radio.source = info.value
+    local label = canvas:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    label:SetPoint("LEFT", radio, "RIGHT", 4, 0)
+    label:SetText(info.label)
+    radio:SetScript("OnClick", function()
+      refreshRadioGroup(canvas.minimapRadios, info.value)
+      saveCasinoValue("minimapIconSource", info.value)
+    end)
+    canvas.minimapRadios[i] = radio
     previous = radio
   end
 
@@ -353,9 +425,8 @@ function Panel.BuildCasinoCanvas(parentCategory)
       self.dealerTitleBox:SetText(settings.dealerTitle or Settings.DEFAULT_DEALER_TITLE)
     end
     local source = settings.pictureSource or "kurt"
-    for i = 1, #self.radios do
-      self.radios[i]:SetChecked(self.radios[i].source == source)
-    end
+    refreshRadioGroup(self.radios, source)
+    refreshRadioGroup(self.minimapRadios, settings.minimapIconSource or "dice")
     self.explanation:SetText(Settings.PictureExplanation(source))
     self.pickButton:SetShown(source == "icon")
     self.iconPreview:SetShown(source == "icon")
