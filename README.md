@@ -15,9 +15,10 @@ What it does right now:
 - Kurt List for people who don't pay
 - Tracks debts and payments, including trades and mail
 - Minimap button and Addon Compartment entry
-- Gambler window for players who are not dealing
+- Gambler tab in the main window, plus a live wager pop-up
+- Default role prompt for Gambler or Dealer
 
-Type `/ksom` to open the dealer window. Type `/ksom gambler` to open the Gambler window. Left-click the minimap button to open the dealer window while you are dealing, or the Gambler window otherwise. Right-click opens settings. Drag the button around the minimap edge to move it.
+Type `/ksom` to open the main window on your default role's first tab. Type `/ksom gambler` to open the same window on the Gambler tab. Left-click the minimap button to open the main window. Right-click opens settings. Right-click opens settings. Drag the button around the minimap edge to move it.
 
 I'm a comp sci student, I work full time, and I raid, so updates come when they come. If you have ideas or find a bug, drop a comment. I read all of them.
 
@@ -28,14 +29,14 @@ Dedicated to Kurt, who never paid up and never once did a starsplinter right. RI
 ## How a round works
 
 1. The dealer opens the window with `/ksom` (or `/kurt`), enters a wager, picks a channel, and clicks **Open Entries**. The default wager is `1000000`, the highest `/roll` range. Retail gold can go to `9999999`, but `/roll` cannot.
-2. Kurt announces that the table is open. Players type `1` to enter or `-1` to leave.
+2. Kurt announces that the table is open. Players type `1` to enter or `-1` to leave. With **Auto-close entries** on, the open line includes the entry time, the status line counts down, and rolls start when the timer ends. The dealer can still start early or cancel.
 3. The dealer clicks **Start Rolls**. Kurt tells everyone to `/roll 10000`.
 4. The addon records each entrant's first valid `1-10000` roll.
 5. Highest roll wins, lowest roll loses. On a `10,000g` wager, a high roll of `9,000` and a low roll of `4,000` means the lowest roller owes the highest roller `5,000g`.
 6. If two or more players tie for highest or lowest, only those tied players `/roll` again until one winner and one loser remain. The gold amount still uses the original high and low rolls.
 7. If every recorded roll is identical, the round is a `0g` push.
 
-Use **Remind** to call out entrants who still have not rolled. **Finish** settles with the rolls recorded so far (at least two, or the single practice roll). **Cancel** closes the table with no gold change.
+Use **Remind** to call out entrants who still have not rolled. Remind posts only the plain `[KSOM]` reminder. The dealer flavor line posts once, on the open announcement, and the flavor checkbox turns that line on or off. **Finish** settles with the rolls recorded so far (at least two, or the single practice roll). **Cancel** closes the table with no gold change.
 
 One entrant is enough to start. That solo round is a practice roll: Kurt announces the roll, records no debt, and does not start a tie-break.
 
@@ -43,7 +44,7 @@ Check **For Fun (no gold)** before opening entries to play for bragging rights. 
 
 **High-Low** is the usual table. **Deathroll** is classic 1v1. First two players to type `1` are in. Kurt coin-flips who goes first, unless settings say entry order. The first player `/roll`s the starting roll, which is the wager unless you set a separate start. Each next roll is `/roll` the previous result. A `1` loses and owes the wager. For Fun deathroll is bragging rights only. **Remind** pings whoever's turn it is. `-1` mid-game is a forfeit.
 
-The main window has **Dealer**, **Stats**, and **Kurt List** tabs in a row under the title bar. The Gambler window uses the same in-frame tabs for **Table** and **My Stats**. Dealer is the usual table. Stats shows saved player totals, recent rounds, and debts. History has a Type column: High-Low, For Fun, Deathroll, Deathroll (For Fun), or Practice. A filter at the top can show All, High-Low, For Fun, Deathroll, or Practice, and it also filters the player totals and summary. The last filter is remembered. Practice rounds stay in history and are marked. **Stats - Post in Chat** lives on the Stats tab, posts the short chat summary, and keeps the 3-second cooldown. **Reset stats** asks for confirmation first. The window remembers the last tab, and resize plus scale apply across tabs.
+The main window tabs sit in a row under the title bar. Dealer role order is **Dealer**, **Stats**, **Kurt List**, **Gambler**. Gambler role order is **Gambler**, **Stats**, **Kurt List**, **Dealer**. The Gambler tab has Join, Roll, Opt out, the current round, and My Stats. While a round is open, a wager pop-up lists entrants and fills in each roll. Turn that pop-up off in settings if you do not want it. Dealer is the usual table. Stats shows saved player totals, recent rounds, and debts. History has a Type column: High-Low, For Fun, Deathroll, Deathroll (For Fun), or Practice. A filter at the top can show All, High-Low, For Fun, Deathroll, or Practice, and it also filters the player totals and summary. The last filter is remembered. Practice rounds stay in history and are marked. **Stats - Post in Chat** lives on the Stats tab, posts the short chat summary, and keeps the 3-second cooldown. **Reset stats** asks for confirmation first. The window remembers the last tab, and resize plus scale apply across tabs.
 
 Gold rounds create a debt for the loser. For Fun and practice rounds do not. The dealer can mark a debt paid, partial, unpaid, or forgiven from the Stats tab or with `/ksom debt`. Incoming trade gold and mailbox gold from the loser get matched when the dealer was the winner, or anytime if **Dealer collects payments** is on. Unopened mail from a debtor is flagged until the gold is taken.
 
@@ -156,7 +157,7 @@ lua5.1 tests/persona_spec.lua
 find KurtStillOwesMe -name '*.lua' -exec luac5.1 -p {} \;
 ```
 
-`Core/Engine.lua`, `Core/Stats.lua`, `Core/KurtList.lua`, `Core/Debts.lua`, `Core/Settings.lua`, `Core/Throttle.lua`, `Core/Minimap.lua`, `Core/Gambler.lua`, `Core/Export.lua`, and `UI/Layout.lua` have no WoW API calls. `Core/Compat.lua` wraps chat, name, and backdrop APIs so other game flavors can be added later.
+`Core/Engine.lua`, `Core/Stats.lua`, `Core/KurtList.lua`, `Core/Debts.lua`, `Core/Settings.lua`, `Core/Throttle.lua`, `Core/EntryTimer.lua`, `Core/Minimap.lua`, `Core/Gambler.lua`, `Core/Export.lua`, and `UI/Layout.lua` have no WoW API calls. `Core/Compat.lua` wraps chat, name, and backdrop APIs so other game flavors can be added later.
 
 ## Settings
 
@@ -165,6 +166,8 @@ Open the panel with `/ksom config`, the gear button on the dealer window, a righ
 **Your Casino** sets the casino name, dealer name, dealer title, and picture. The casino name replaces the window title and the name in the open announcement. Dealer name and title replace the subtitle, and the dealer name replaces `Kurt` in front of flavor lines. Picture choices are Kurt, your character portrait, a picked icon, or a custom `.tga`. Those picture choices are a single radio group. **Minimap icon** defaults to Dice and can follow the casino picture instead. Custom image steps are in that settings page.
 
 **Post CurseForge ad (every 5 rounds)** posts the download line on the 1st opened round, then the 6th, 11th, and so on. A cancelled round still counts if it was opened. Cancel itself never posts the ad. Turn the setting off to hide the ad.
+
+**Auto-close entries** is on by default. **Entry time** is 15 to 120 seconds, default 30. At 10 seconds left the dealer posts one plain reminder. If too few players joined, the round cancels instead of starting. Deathroll stops the timer once two players are in.
 
 Debt settings cover whether the dealer collects payments, the unpaid deadline, auto-adding non-payers, and public payment lines.
 

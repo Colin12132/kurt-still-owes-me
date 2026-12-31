@@ -47,12 +47,19 @@ local function stampNow()
 end
 
 function Database.Init()
+  local freshInstall = type(KurtStillOwesMeDB) ~= "table" or next(KurtStillOwesMeDB) == nil
   KurtStillOwesMeDB = ensureTable(KurtStillOwesMeDB)
   local db = KurtStillOwesMeDB
 
   db.settings = ensureTable(db.settings)
   if Settings and Settings.Migrate then
     Settings.Migrate(db.settings)
+    if freshInstall then
+      db.settings.role = nil
+    end
+    if Settings.ApplyRoleDefault then
+      Settings.ApplyRoleDefault(db.settings, freshInstall)
+    end
   else
     for key, value in pairs(DEFAULTS) do
       if db.settings[key] == nil then

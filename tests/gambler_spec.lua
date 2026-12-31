@@ -53,6 +53,12 @@ do
   eq("deathroll open is recognized", death.mode, "deathroll")
   eq("deathroll open parses the wager", death.wager, 10000)
 
+  local timed = Gambler.ParseAnnouncement("[KSOM] Kurt Owes Me Gold is open for 1,000,000g — type 1 to enter or -1 to opt out. (30s)")
+  eq("timed open is still recognized", timed.kind, "open")
+  eq("timed open keeps the entry seconds", timed.entrySeconds, 30)
+  local shortCancel = Gambler.ParseAnnouncement("[KSOM] Not enough players joined. Round cancelled.")
+  eq("short auto-close cancel is recognized", shortCancel.kind, "cancel")
+
   local start = Gambler.ParseAnnouncement("[KSOM] 3 players are in. Everyone roll /roll 10000 now!")
   local singularStart = Gambler.ParseAnnouncement("[KSOM] 1 player is in. Everyone roll /roll 10000 now!")
   eq("singular start line still parses", singularStart and singularStart.count, 1)

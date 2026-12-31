@@ -48,6 +48,12 @@ local function refreshAfterSave(key)
   if key == "banListName" and ns.UI and ns.UI.RefreshPersona then
     ns.UI.RefreshPersona()
   end
+  if key == "role" and ns.UI and ns.UI.ApplyRole then
+    ns.UI.ApplyRole()
+  end
+  if key == "showWagerPopup" and ns.WagerPopup and ns.WagerPopup.Refresh then
+    ns.WagerPopup.Refresh()
+  end
   if key == "showMinimapButton" or key == "casinoIcon" or key == "pictureSource" or key == "minimapIconSource" then
     if ns.MinimapButton and ns.MinimapButton.ApplyVisibility then
       ns.MinimapButton.ApplyVisibility()

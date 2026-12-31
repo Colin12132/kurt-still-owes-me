@@ -22,8 +22,12 @@ Layout.TAB_HEIGHT = 26
 -- Selected tabs draw a taller highlight, so the row is taller than one tab.
 Layout.TAB_SELECTED_EXTRA = 8
 Layout.TAB_ROW_HEIGHT = Layout.TAB_HEIGHT + Layout.TAB_SELECTED_EXTRA
--- Tab row starts just under the title bar.
-Layout.TAB_TOP = 30
+-- Fallback only. The live tab row anchors to the bottom of the title bar.
+Layout.TITLE_BAR_HEIGHT = 22
+Layout.TAB_TITLE_GAP = 5
+Layout.TAB_TOP = Layout.TITLE_BAR_HEIGHT + Layout.TAB_TITLE_GAP
+Layout.TITLE_BUTTON_SIZE = 22
+Layout.TITLE_BUTTON_GAP = 4
 Layout.TAB_INSET = 12
 Layout.TAB_PADDING = 16
 Layout.TAB_GAP = 6
@@ -40,7 +44,7 @@ Layout.SCROLLBAR_GUTTER = 22
 -- Distances used by the anchored layout. Header is measured from the top of
 -- the frame down to the top of the Entrants box. Bottom reserve is the space
 -- kept under the list for the status line and the two button rows.
-Layout.HEADER_BOTTOM = 242
+Layout.HEADER_BOTTOM = 239
 Layout.FOOTER_HEIGHT = 28
 Layout.BUTTON_BLOCK = 70
 Layout.LIST_GAP = 8
@@ -380,8 +384,26 @@ function Layout.TabsFit(frameWidth, widths, gap, inset)
   return Layout.TabsTotalWidth(widths, gap) <= (frameWidth - inset * 2)
 end
 
+function Layout.NormalizeRole(role)
+  if role == "gambler" then
+    return "gambler"
+  end
+  return "dealer"
+end
+
+function Layout.TabOrder(role)
+  if Layout.NormalizeRole(role) == "gambler" then
+    return { "gambler", "stats", "kurtlist", "dealer" }
+  end
+  return { "dealer", "stats", "kurtlist", "gambler" }
+end
+
+function Layout.MainTab(role)
+  return Layout.TabOrder(role)[1]
+end
+
 function Layout.NormalizeTab(tab)
-  if tab == "stats" or tab == "kurtlist" then
+  if tab == "stats" or tab == "kurtlist" or tab == "gambler" then
     return tab
   end
   return "dealer"

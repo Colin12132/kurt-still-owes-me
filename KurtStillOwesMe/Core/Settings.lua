@@ -72,6 +72,11 @@ Settings.CUSTOM_IMAGE_HELP = table.concat({
   "Tradeoff: KSOMCasino.tga in Interface\\ stays after a CurseForge update, but it sits outside the addon folder. casino.tga inside KurtStillOwesMe\\Custom\\ is easier to find, but CurseForge updates may wipe files inside the addon folder. Back up the image before updating either way.",
 }, "\n")
 
+Settings.ROLES = {
+  { value = "dealer", label = "Dealer" },
+  { value = "gambler", label = "Gambler" },
+}
+
 Settings.GAME_MODES = {
   { value = "highlow", label = "High-Low" },
   { value = "deathroll", label = "Deathroll" },
@@ -96,7 +101,7 @@ Settings.SCHEMA = {
     kind = "boolean",
     default = true,
     label = "Flavor lines",
-    tooltip = "Add the dealer's casino one-liners to chat announcements.",
+    tooltip = "Add one dealer one-liner to the open announcement. Later round messages stay plain.",
   },
   {
     key = "lastChannel",
@@ -143,6 +148,23 @@ Settings.SCHEMA = {
     tooltip = "Coin flip, or whoever typed 1 first.",
   },
   {
+    key = "autoCloseEntries",
+    kind = "boolean",
+    default = true,
+    label = "Auto-close entries",
+    tooltip = "Close entries and start rolls when the entry timer runs out. Deathroll still waits for Start Rolls once two players are in.",
+  },
+  {
+    key = "entryTime",
+    kind = "number",
+    default = 30,
+    min = 15,
+    max = 120,
+    step = 5,
+    label = "Entry time",
+    tooltip = "Seconds players have to type 1 after Open Entries. From 15 to 120. Default 30.",
+  },
+  {
     key = "chatCooldown",
     kind = "number",
     default = 3,
@@ -182,6 +204,14 @@ Settings.SCHEMA = {
     default = true,
     label = "Show minimap button",
     tooltip = "Show the Kurt Owes Me Gold button on the minimap.",
+  },
+  {
+    key = "role",
+    kind = "choice",
+    default = "dealer",
+    choices = Settings.ROLES,
+    label = "Default role",
+    tooltip = "Gambler puts the Gambler tab first. Dealer puts the Dealer tab first. Every tab stays visible.",
   },
   {
     key = "gamblerMode",
@@ -238,6 +268,13 @@ Settings.SCHEMA = {
     default = true,
     label = "Ban list public line",
     tooltip = "When a banned player tries to enter, post the dealer's short public line once per round.",
+  },
+  {
+    key = "showWagerPopup",
+    kind = "boolean",
+    default = true,
+    label = "Show wager pop-up",
+    tooltip = "Show a live entrant list while a round is open. Rolls appear next to each name.",
   },
   {
     key = "announcePlug",
@@ -487,6 +524,34 @@ function Settings.DealerSubtitle(settings)
   return Settings.DealerName(settings.dealerName) .. "  ·  " .. Settings.DealerTitle(settings.dealerTitle)
 end
 
+function Settings.DealerSubtitlePlain(settings)
+  settings = settings or {}
+  return Settings.DealerName(settings.dealerName) .. " " .. Settings.DealerTitle(settings.dealerTitle)
+end
+
+-- True when a second font string is repeating the dealer name and title.
+function Settings.IsDuplicateSubtitle(text, settings)
+  text = tostring(text or ""):gsub("^%s+", ""):gsub("%s+$", "")
+  if text == "" then
+    return false
+  end
+  local subtitle = Settings.DealerSubtitle(settings)
+  local plain = Settings.DealerSubtitlePlain(settings)
+  if text == plain then
+    return true
+  end
+  local compact = text:gsub("%s+", "")
+  local compactSubtitle = subtitle:gsub("%s+", "")
+  local compactPlain = plain:gsub("%s+", "")
+  if compact == compactSubtitle .. compactPlain or compact == compactSubtitle .. compactSubtitle then
+    return true
+  end
+  if text ~= subtitle and text:find(subtitle, 1, true) and text:find(plain, 1, true) then
+    return true
+  end
+  return false
+end
+
 function Settings.FlavorCheckboxLabel(dealerName)
   return Settings.DealerName(dealerName) .. "'s flavor lines"
 end
@@ -579,6 +644,29 @@ function Settings.Migrate(settings)
   end
 
   settings.settingsVersion = Settings.VERSION
+  if settings.role ~= "dealer" and settings.role ~= "gambler" then
+    settings.role = nil
+  end
+  return settings
+end
+
+-- Existing saves without a role become Dealer. A brand-new install waits for the prompt.
+function Settings.ApplyRoleDefault(settings, freshInstall)
+  settings = settings or {}
+  if settings.role == "dealer" or settings.role == "gambler" then
+    settings.needsRolePrompt = false
+    settings.roleChosen = true
+    return settings
+  end
+  if freshInstall then
+    settings.role = nil
+    settings.needsRolePrompt = true
+    settings.roleChosen = false
+    return settings
+  end
+  settings.role = "dealer"
+  settings.needsRolePrompt = false
+  settings.roleChosen = true
   return settings
 end
 

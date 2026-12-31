@@ -291,19 +291,32 @@ local function casinoName(explicit)
   return "Kurt Owes Me Gold"
 end
 
-function Announcer.BuildOpenMessage(wager, flavorOn, forFun, name, mode)
+local function entrySuffix(entrySeconds)
+  entrySeconds = tonumber(entrySeconds)
+  if not entrySeconds then
+    return ""
+  end
+  local EntryTimer = ns.EntryTimer
+  if EntryTimer and EntryTimer.OpenSuffix then
+    return EntryTimer.OpenSuffix(true, entrySeconds)
+  end
+  return " (" .. tostring(math.floor(entrySeconds + 0.5)) .. "s)"
+end
+
+function Announcer.BuildOpenMessage(wager, flavorOn, forFun, name, mode, entrySeconds)
   local message
+  local suffix = entrySuffix(entrySeconds)
   if mode == "deathroll" then
     if forFun then
       message = "[KSOM] For Fun deathroll! First two to type 1 are in. No gold."
     else
       message = string.format("[KSOM] Deathroll is open for %sg. First two to type 1 are in.", Engine.FormatGold(wager))
     end
-    return withFlavor(message, "death_open", flavorOn ~= false)
+    return withFlavor(message .. suffix, "death_open", flavorOn ~= false)
   end
   if forFun then
     message = "[KSOM] For Fun round! Type 1 to enter. No gold, just bragging rights."
-    return withFlavor(message, "fun_open", flavorOn ~= false)
+    return withFlavor(message .. suffix, "fun_open", flavorOn ~= false)
   end
   local gold = Engine.FormatGold(wager)
   message = string.format(
@@ -311,11 +324,11 @@ function Announcer.BuildOpenMessage(wager, flavorOn, forFun, name, mode)
     casinoName(name),
     gold
   )
-  return withFlavor(message, "open", flavorOn ~= false)
+  return withFlavor(message .. suffix, "open", flavorOn ~= false)
 end
 
-function Announcer.BuildOpenMessages(wager, flavorOn, plugOn, forFun, name, mode)
-  local messages = { Announcer.BuildOpenMessage(wager, flavorOn, forFun, name, mode) }
+function Announcer.BuildOpenMessages(wager, flavorOn, plugOn, forFun, name, mode, entrySeconds)
+  local messages = { Announcer.BuildOpenMessage(wager, flavorOn, forFun, name, mode, entrySeconds) }
   if plugOn ~= false then
     messages[#messages + 1] = Announcer.PLUG_MESSAGE
   end
@@ -346,9 +359,20 @@ local function plugEnabled()
   return Announcer.ShouldPostPlug(settings)
 end
 
+local function openEntrySeconds(settings)
+  if not settings or settings.autoCloseEntries == false then
+    return nil
+  end
+  local EntryTimer = ns.EntryTimer
+  if EntryTimer and EntryTimer.Clamp then
+    return EntryTimer.Clamp(settings.entryTime)
+  end
+  return tonumber(settings.entryTime) or 30
+end
+
 function Announcer.Open(engine)
   local settings = Database and Database.Settings and Database.Settings()
-  local messages = Announcer.BuildOpenMessages(engine.wager, flavorEnabled(), plugEnabled(), engine.forFun, settings and settings.casinoName, engine.mode)
+  local messages = Announcer.BuildOpenMessages(engine.wager, flavorEnabled(), plugEnabled(), engine.forFun, settings and settings.casinoName, engine.mode, openEntrySeconds(settings))
   for i = 1, #messages do
     Announcer.Send(engine.channel, messages[i])
   end
@@ -373,10 +397,7 @@ function Announcer.BuildStartMessage(count, range, flavorOn, forFun)
     verb,
     range
   )
-  if forFun then
-    return withFlavor(message, "fun_rolls", flavorOn ~= false)
-  end
-  return withFlavor(message, "rolls", flavorOn ~= false)
+  return Announcer.Clip(message)
 end
 
 function Announcer.BuildDeathrollStartMessage(engine, flavorOn)
@@ -390,7 +411,7 @@ function Announcer.BuildDeathrollStartMessage(engine, flavorOn)
     first,
     engine.currentMax or engine.startRoll or engine.wager
   )
-  return withFlavor(message, "death_rolls", flavorOn ~= false)
+  return Announcer.Clip(message)
 end
 
 function Announcer.BuildDeathrollStepMessage(engine, roller, roll, flavorOn)
@@ -406,7 +427,7 @@ function Announcer.BuildDeathrollStepMessage(engine, roller, roll, flavorOn)
     nextPlayer,
     engine.currentMax or roll or 0
   )
-  return withFlavor(message, "death_step", flavorOn ~= false)
+  return Announcer.Clip(message)
 end
 
 function Announcer.StartRolls(engine)
@@ -418,24 +439,34 @@ function Announcer.StartRolls(engine)
   Announcer.Send(engine.channel, Announcer.BuildStartMessage(count, engine.wager, flavorEnabled(), engine.forFun))
 end
 
+function Announcer.BuildRemindMessage(pending, mode, currentMax)
+  pending = pending or {}
+  if mode == "deathroll" then
+    return string.format(
+      "[KSOM] Deathroll: waiting on %s to /roll %d.",
+      pending[1] or "someone",
+      currentMax or 0
+    )
+  end
+  return "[KSOM] Still waiting on: " .. table.concat(pending, ", ")
+end
+
+function Announcer.FlavorBagRemaining(key)
+  local bag = flavorBags[key]
+  if not bag then
+    return 0
+  end
+  return #bag
+end
+
 function Announcer.Remind(engine)
   local pending = engine:GetPendingRollers()
   if #pending == 0 then
     Announcer.Local("Everyone expected has already rolled.")
     return
   end
-  if engine.mode == "deathroll" then
-    local message = string.format(
-      "[KSOM] Deathroll: waiting on %s to /roll %d.",
-      pending[1],
-      engine.currentMax or engine.wager or 0
-    )
-    Announcer.Send(engine.channel, withFlavor(message, "death_remind"))
-    return
-  end
-  local message = "[KSOM] Still waiting on: " .. table.concat(pending, ", ")
-  local flavorKey = engine.forFun and "fun_remind" or "remind"
-  Announcer.Send(engine.channel, withFlavor(message, flavorKey))
+  -- Remind stays a plain [KSOM] line and does not draw from the flavor bag.
+  Announcer.Send(engine.channel, Announcer.Clip(Announcer.BuildRemindMessage(pending, engine.mode, engine.currentMax or engine.wager)))
 end
 
 function Announcer.DeathrollCallout(engine, status, playerName)
@@ -480,8 +511,7 @@ function Announcer.Tiebreaker(engine)
     table.concat(names, ", "),
     engine.wager
   )
-  local flavorKey = engine.forFun and "fun_tie" or "tie"
-  Announcer.Send(engine.channel, withFlavor(message, flavorKey))
+  Announcer.Send(engine.channel, Announcer.Clip(message))
 end
 
 function Announcer.BuildResultMessage(result, flavorOn)
@@ -503,7 +533,7 @@ function Announcer.BuildResultMessage(result, flavorOn)
           result.winner or "The winner"
         )
       end
-      return withFlavor(message, "fun_death_payout", flavorOn ~= false)
+      return Announcer.Clip(message)
     end
     local message = string.format(
       "[KSOM] %s rolled 1. %s owes %s %sg.",
@@ -521,7 +551,7 @@ function Announcer.BuildResultMessage(result, flavorOn)
         Engine.FormatGold(result.payout or result.wager or 0)
       )
     end
-    return withFlavor(message, "death_payout", flavorOn ~= false)
+    return Announcer.Clip(message)
   end
 
   if result.practice then
@@ -531,14 +561,14 @@ function Announcer.BuildResultMessage(result, flavorOn)
         result.player or "The lone entrant",
         Engine.FormatGold(result.high or 0)
       )
-      return withFlavor(message, "fun_practice", flavorOn ~= false)
+      return Announcer.Clip(message)
     end
     local message = string.format(
       "[KSOM] Solo practice round. %s rolled %s. No debt recorded.",
       result.player or "The lone entrant",
       Engine.FormatGold(result.high or 0)
     )
-    return withFlavor(message, "practice", flavorOn ~= false)
+    return Announcer.Clip(message)
   end
 
   if result.push then
@@ -547,13 +577,13 @@ function Announcer.BuildResultMessage(result, flavorOn)
         "[KSOM] Everyone rolled %s. Push — bragging rights stay put.",
         Engine.FormatGold(result.high or 0)
       )
-      return withFlavor(message, "fun_push", flavorOn ~= false)
+      return Announcer.Clip(message)
     end
     local message = string.format(
       "[KSOM] Everyone rolled %s. Push — nobody owes gold.",
       Engine.FormatGold(result.high or 0)
     )
-    return withFlavor(message, "push", flavorOn ~= false)
+    return Announcer.Clip(message)
   end
 
   if result.forFun then
@@ -565,7 +595,7 @@ function Announcer.BuildResultMessage(result, flavorOn)
       Engine.FormatGold(result.low or 0),
       result.winner
     )
-    return withFlavor(message, "fun_payout", flavorOn ~= false)
+    return Announcer.Clip(message)
   end
 
   local message = string.format(
@@ -578,7 +608,7 @@ function Announcer.BuildResultMessage(result, flavorOn)
     result.winner,
     Engine.FormatGold(result.payout or 0)
   )
-  return withFlavor(message, "payout", flavorOn ~= false)
+  return Announcer.Clip(message)
 end
 
 function Announcer.Result(engine)
@@ -611,8 +641,7 @@ function Announcer.KurtList(channel)
 end
 
 function Announcer.BuildCancelMessage(forFun, flavorOn)
-  local flavorKey = forFun and "fun_cancel" or "cancel"
-  return withFlavor("[KSOM] Round cancelled.", flavorKey, flavorOn)
+  return Announcer.Clip("[KSOM] Round cancelled.")
 end
 
 function Announcer.Cancel(channel, forFun)

@@ -25,8 +25,10 @@ Core\Settings.lua
 Core\Minimap.lua
 Core\Database.lua
 Core\Throttle.lua
+Core\EntryTimer.lua
 Core\Announcer.lua
 Core\Gambler.lua
+Core\WagerBoard.lua
 Core\Export.lua
 UI\Layout.lua
 UI\Tabs.lua
@@ -37,5 +39,7 @@ UI\MainFrame.lua
 UI\SettingsPanel.lua
 UI\MinimapButton.lua
 UI\GamblerFrame.lua
+UI\WagerPopup.lua
+UI\RolePrompt.lua
 UI\ExportFrame.lua
 Init.lua

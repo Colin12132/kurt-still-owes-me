@@ -6,6 +6,7 @@ local Database = ns.Database
 local Engine = ns.Engine
 local Announcer = ns.Announcer
 local Throttle = ns.Throttle
+local EntryTimer = ns.EntryTimer
 local Debts = ns.Debts
 local UI = ns.UI
 local SettingsPanel = ns.SettingsPanel
@@ -37,6 +38,12 @@ local function refresh()
   if UI and UI.Refresh then
     UI.Refresh()
   end
+  if ns.GamblerUI and ns.GamblerUI.Refresh then
+    ns.GamblerUI.Refresh()
+  end
+  if ns.WagerPopup and ns.WagerPopup.Refresh then
+    ns.WagerPopup.Refresh()
+  end
 end
 
 local function ensureThrottle()
@@ -63,6 +70,126 @@ local function beginActionCooldown(key)
   throttle:Trigger(key)
   refresh()
   Compat.After(throttle.cooldown or Throttle.DEFAULT_COOLDOWN, refresh)
+end
+
+local entryTicker
+local entryGeneration = 0
+
+local function ensureEntryTimer()
+  if not ns.entryTimer and EntryTimer then
+    ns.entryTimer = EntryTimer.new()
+  end
+  return ns.entryTimer
+end
+
+function Controller.StopEntryTimer()
+  entryGeneration = entryGeneration + 1
+  if entryTicker and entryTicker.Cancel then
+    entryTicker:Cancel()
+  end
+  entryTicker = nil
+  local timer = ensureEntryTimer()
+  if timer then
+    timer:Stop()
+  end
+end
+
+function Controller.EntrySecondsLeft()
+  local timer = ensureEntryTimer()
+  if not timer then
+    return nil
+  end
+  return timer:Remaining()
+end
+
+local function entrantCount()
+  if not ns.engine or not ns.engine.GetEntrantNames then
+    return 0
+  end
+  return #ns.engine:GetEntrantNames()
+end
+
+local function postEntryLine(message)
+  local throttle = ensureThrottle()
+  if throttle and not throttle:Ready("entryWarn") then
+    return false
+  end
+  Announcer.Send(ns.engine.channel, message)
+  if throttle then
+    throttle:Trigger("entryWarn")
+  end
+  return true
+end
+
+local function finishEntryCountdown()
+  local timer = ensureEntryTimer()
+  if not timer or not ns.engine then
+    return
+  end
+  if ns.engine:GetState() ~= Engine.STATE.ACCEPTING_ENTRIES then
+    Controller.StopEntryTimer()
+    refresh()
+    return
+  end
+  local action = timer:Tick(entrantCount())
+  if action == "warn" then
+    postEntryLine(EntryTimer.WarnMessage())
+    refresh()
+    return
+  end
+  if action == "cancel" then
+    Controller.StopEntryTimer()
+    local channel = ns.engine.channel
+    ns.engine:Cancel()
+    ns.payoutApplied = false
+    Announcer.Send(channel, EntryTimer.ShortCancelMessage())
+    refresh()
+    return
+  end
+  if action == "start" then
+    Controller.StopEntryTimer()
+    local ok = ns.engine:StartRolls()
+    if ok then
+      Announcer.StartRolls(ns.engine)
+    end
+    refresh()
+    return
+  end
+  refresh()
+end
+
+function Controller.StartEntryTimer()
+  Controller.StopEntryTimer()
+  local settings = Database.Settings()
+  if not settings or settings.autoCloseEntries == false then
+    return
+  end
+  local timer = ensureEntryTimer()
+  if not timer or not ns.engine then
+    return
+  end
+  local generation = timer:Start(settings.entryTime, ns.engine.mode)
+  entryGeneration = generation
+  if C_Timer and C_Timer.NewTicker then
+    entryTicker = C_Timer.NewTicker(1, function()
+      if not ns.entryTimer or ns.entryTimer.generation ~= entryGeneration or not ns.entryTimer:IsRunning() then
+        return
+      end
+      finishEntryCountdown()
+    end)
+  end
+  refresh()
+end
+
+function Controller.NoteEntryChange()
+  local timer = ensureEntryTimer()
+  if not timer or not timer:IsRunning() then
+    return
+  end
+  if timer:NoteEntrants(entrantCount()) == "stop" then
+    Controller.StopEntryTimer()
+  end
+  refresh()
 end
 
 local function announcePhase()
@@ -128,6 +255,10 @@ function Controller.OpenEntries(wagerText, channel, forFun)
   if GamblerUI and GamblerUI.AnnounceCasino then
     GamblerUI.AnnounceCasino()
   end
+  Controller.StartEntryTimer()
+  if ns.WagerPopup and ns.WagerPopup.RoundOpened then
+    ns.WagerPopup.RoundOpened()
+  end
   beginActionCooldown("open")
   return true
 end
@@ -137,6 +268,7 @@ function Controller.StartRolls()
     return false
   end
 
+  Controller.StopEntryTimer()
   local ok, err = ns.engine:StartRolls()
   if not ok then
     Compat.Print(err)
@@ -189,6 +321,7 @@ function Controller.Cancel()
     return false
   end
 
+  Controller.StopEntryTimer()
   local channel = ns.engine.channel
   local forFun = ns.engine.forFun
   local ok, err = ns.engine:Cancel()
@@ -198,6 +331,9 @@ function Controller.Cancel()
   end
   ns.payoutApplied = false
   Announcer.Cancel(channel, forFun)
+  if ns.WagerPopup and ns.WagerPopup.Refresh then
+    ns.WagerPopup.Refresh()
+  end
   beginActionCooldown("cancel")
   return true
 end
@@ -630,6 +766,9 @@ function Controller.HandleChatEvent(event, message, sender)
     return
   end
   local status = ns.engine:HandleChat(name, message)
+  if status == "entered" or status == "left" then
+    Controller.NoteEntryChange()
+  end
   if status == "full" then
     Compat.Print((name or "Someone") .. " tried to sit. The deathroll table is full.")
     Announcer.DeathrollCallout(ns.engine, "full", name)
@@ -705,6 +844,9 @@ function Controller.HandleSystemMessage(message)
       end
       refresh()
     end
+  end
+  if ns.WagerPopup and ns.WagerPopup.Refresh then
+    ns.WagerPopup.Refresh()
   end
 end
 
@@ -872,6 +1014,7 @@ eventFrame:SetScript("OnEvent", function(_, event, ...)
     Database.Init()
     ns.engine = Engine.new({ rollFormat = Compat.GetRollFormat() })
     ensureThrottle()
+    Controller.StopEntryTimer()
     SLASH_KURTSTILLOWESME1 = "/ksom"
     SLASH_KURTSTILLOWESME2 = "/kurt"
     SlashCmdList.KURTSTILLOWESME = handleSlash
@@ -887,10 +1030,14 @@ eventFrame:SetScript("OnEvent", function(_, event, ...)
       ns.engine:SetRollFormat(Compat.GetRollFormat())
     end
     ensureThrottle()
+    Controller.StopEntryTimer()
     if SettingsPanel and SettingsPanel.Register then
       SettingsPanel.Register()
     end
     UI.Create()
+    if ns.RolePrompt and ns.RolePrompt.ShowIfNeeded then
+      ns.RolePrompt.ShowIfNeeded()
+    end
     if MinimapButton and MinimapButton.Create then
       MinimapButton.Create()
     end

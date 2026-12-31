@@ -175,15 +175,42 @@ function UI.RefreshPersona()
   end
 end
 
+local function hideExtraSubtitles(owner, keep, settings)
+  if not owner or not owner.GetRegions then
+    return
+  end
+  local Settings = ns.Settings
+  local subtitle = Settings and Settings.DealerSubtitle and Settings.DealerSubtitle(settings) or ""
+  local regions = { owner:GetRegions() }
+  for i = 1, #regions do
+    local region = regions[i]
+    if region ~= keep and region.GetObjectType and region:GetObjectType() == "FontString" and region.GetText then
+      local text = region:GetText() or ""
+      local duplicate = text == subtitle
+      if Settings and Settings.IsDuplicateSubtitle then
+        duplicate = duplicate or Settings.IsDuplicateSubtitle(text, settings)
+      end
+      if duplicate then
+        region:SetText("")
+        region:Hide()
+      end
+    end
+  end
+end
+
 function UI.RefreshSubtitle()
-  if not frame or not frame.subtitle then
+  if not frame then
     return
   end
   local settings = Database.Settings()
   local Settings = ns.Settings
+  if not frame.subtitle then
+    return
+  end
   if Settings and Settings.DealerSubtitle then
     frame.subtitle:SetText(Settings.DealerSubtitle(settings))
   end
+  hideExtraSubtitles(frame, frame.subtitle, settings)
   local dealerTab = Layout.NormalizeTab(settings.lastTab) == "dealer"
   frame.subtitle:SetShown(dealerTab)
 end
@@ -205,6 +232,12 @@ function UI.Refresh()
   if selectedTab == "kurtlist" then
     if KurtListTab and KurtListTab.Refresh then
       KurtListTab.Refresh(frame)
+    end
+    return
+  end
+  if selectedTab == "gambler" then
+    if ns.GamblerUI and ns.GamblerUI.Refresh then
+      ns.GamblerUI.Refresh()
     end
     return
   end
@@ -245,7 +278,15 @@ function UI.Refresh()
   if frame.forFunLock then
     frame.forFunLock:SetShown(roundLocked)
   end
-  frame.stateText:SetText(STATE_LABELS[snapshot.state] or snapshot.state)
+  local stateLabel = STATE_LABELS[snapshot.state] or snapshot.state
+  if snapshot.state == "ACCEPTING_ENTRIES" and ns.Controller and ns.Controller.EntrySecondsLeft then
+    local left = ns.Controller.EntrySecondsLeft()
+    local EntryTimer = ns.EntryTimer
+    if left and EntryTimer and EntryTimer.StatusText then
+      stateLabel = EntryTimer.StatusText(stateLabel, left)
+    end
+  end
+  frame.stateText:SetText(stateLabel)
 
   local selected = snapshot.channel or settings.lastChannel or "RAID"
   for i = 1, #frame.channelButtons do
@@ -444,9 +485,7 @@ function UI.Create()
     return tab
   end
 
-  makeTab("dealer", "Dealer", 1)
-  makeTab("stats", "Stats", 2)
-  makeTab("kurtlist", "Kurt List", 3)
+  UI.BuildTabs()
   UI.LayoutTabs()
 
   local portrait = frame:CreateTexture(nil, "ARTWORK")
@@ -455,12 +494,16 @@ function UI.Create()
   Compat.SetPortrait(portrait, Database.Settings())
   frame.portrait = portrait
 
-  local subtitle = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+  local subtitle = frame.subtitle
+  if not subtitle then
+    subtitle = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    frame.subtitle = subtitle
+  end
   subtitle:SetPoint("LEFT", portrait, "RIGHT", 8, 8)
   if ns.Settings and ns.Settings.DealerSubtitle then
     subtitle:SetText(ns.Settings.DealerSubtitle(Database.Settings()))
   end
-  frame.subtitle = subtitle
+  hideExtraSubtitles(frame, subtitle, Database.Settings())
 
   local stateText = frame:CreateFontString(nil, "OVERLAY", "GameFontNormal")
   stateText:SetPoint("LEFT", portrait, "RIGHT", 8, -10)
@@ -703,8 +746,7 @@ function UI.Create()
   createResizeGrip()
 
   local gear = CreateFrame("Button", nil, frame)
-  gear:SetSize(20, 20)
-  gear:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -28, -4)
+  Tabs.PlaceTitleButton(frame, gear)
   gear:SetNormalTexture("Interface\\Buttons\\UI-OptionsButton")
   gear:SetHighlightTexture("Interface\\Buttons\\UI-Common-MouseHilight", "ADD")
   gear:SetScript("OnClick", function()
@@ -731,6 +773,9 @@ function UI.Create()
   end
   if KurtListTab and KurtListTab.Create then
     KurtListTab.Create(frame)
+  end
+  if ns.GamblerUI and ns.GamblerUI.CreatePanel then
+    ns.GamblerUI.CreatePanel(frame)
   end
 
   UI.ApplySettings()
@@ -793,6 +838,53 @@ local function setDealerShown(shown)
   end
 end
 
+local TAB_LABELS = {
+  dealer = "Dealer",
+  stats = "Stats",
+  kurtlist = "Kurt List",
+  gambler = "Gambler",
+}
+
+function UI.BuildTabs()
+  if not frame then
+    return
+  end
+  Tabs.CreateBar(frame)
+  frame.tabs = frame.tabs or {}
+  local order = Layout.TabOrder(Database.Settings().role)
+  local byId = {}
+  for i = 1, #frame.tabs do
+    byId[frame.tabs[i].tabId] = frame.tabs[i]
+  end
+  local rebuilt = {}
+  for i = 1, #order do
+    local id = order[i]
+    local tab = byId[id]
+    if not tab then
+      tab = Tabs.Create(frame.tabBar, "KurtStillOwesMeFrameTab" .. id, TAB_LABELS[id] or id, function()
+        UI.SelectTab(id)
+      end)
+      tab.tabId = id
+    end
+    tab:SetID(i)
+    rebuilt[i] = tab
+  end
+  frame.tabs = rebuilt
+  UI.LayoutTabs()
+end
+
+function UI.ApplyRole()
+  if not frame then
+    return
+  end
+  UI.BuildTabs()
+  UI.SelectTab(Layout.MainTab(Database.Settings().role))
+end
+
+function UI.GetFrame()
+  return frame
+end
+
 function UI.LayoutTabs()
   if Tabs and Tabs.Layout then
     Tabs.Layout(frame)
@@ -812,6 +904,9 @@ function UI.SelectTab(tab)
   end
   if KurtListTab and KurtListTab.SetShown then
     KurtListTab.SetShown(frame, tab == "kurtlist")
+  end
+  if ns.GamblerUI and ns.GamblerUI.SetPanelShown then
+    ns.GamblerUI.SetPanelShown(tab == "gambler")
   end
   if Tabs and Tabs.Select then
     Tabs.Select(frame, tab)
@@ -989,7 +1084,7 @@ function UI.Toggle()
   else
     frame:Show()
     UI.ApplySettings()
-    UI.Refresh()
+    UI.SelectTab(Layout.MainTab(Database.Settings().role))
   end
 end
 
@@ -997,7 +1092,7 @@ function UI.Show()
   UI.Create()
   frame:Show()
   UI.ApplySettings()
-  UI.Refresh()
+  UI.SelectTab(Layout.MainTab(Database.Settings().role))
 end
 
 return UI

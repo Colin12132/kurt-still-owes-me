@@ -72,6 +72,8 @@ do
   eq("deathroll starting roll defaults to the wager", Settings.DEFAULTS.deathrollStart, 0)
   eq("deathroll first player defaults to a coin flip", Settings.DEFAULTS.deathrollFirst, "coin")
   eq("settings version is 3", Settings.DEFAULTS.settingsVersion, 3)
+  eq("default role choice is dealer", Settings.DEFAULTS.role, "dealer")
+  eq("wager pop-up defaults on", Settings.DEFAULTS.showWagerPopup, true)
   ok("schema is a list the options panel can walk", type(Settings.SCHEMA) == "table" and #Settings.SCHEMA >= 8)
 end
 
@@ -94,6 +96,8 @@ do
   eq("empty table gets a 7 day unpaid deadline", settings.debtOverdueDays, 7)
   eq("empty table turns auto-add non-payers on", settings.autoAddNonPayers, true)
   eq("empty table keeps public payment announcements off", settings.announcePayments, false)
+  eq("empty table turns auto-close entries on", settings.autoCloseEntries, true)
+  eq("empty table gets a 30 second entry time", settings.entryTime, 30)
   eq("empty table gets centered point", settings.point, "CENTER")
   eq("empty table gets default width", settings.width, 480)
   eq("empty table gets default height", settings.height, 560)
@@ -221,6 +225,14 @@ do
   eq("dealer title is capped", #Settings.DealerTitle(string.rep("T", 50)), Settings.DEALER_TITLE_MAX)
   eq("subtitle uses dealer name and title", Settings.DealerSubtitle({ dealerName = "Ruby", dealerTitle = "High roller" }), "Ruby  ·  High roller")
   eq("saved dealer name rebuilds the subtitle", Settings.DealerSubtitle({ dealerName = "Mara", dealerTitle = "Night dealer" }), "Mara  ·  Night dealer")
+  eq("ruby dealer subtitle is a single line", Settings.DealerSubtitle({ dealerName = "Ruby", dealerTitle = "Dealer" }), "Ruby  ·  Dealer")
+  ok("plain name and title counts as a duplicate subtitle", Settings.IsDuplicateSubtitle("Ruby Dealer", { dealerName = "Ruby", dealerTitle = "Dealer" }))
+  ok("the doubled screenshot line counts as a duplicate subtitle", Settings.IsDuplicateSubtitle("Ruby · DealerRuby Dealer", { dealerName = "Ruby", dealerTitle = "Dealer" }))
+  ok("the real subtitle is not treated as a duplicate", not Settings.IsDuplicateSubtitle("Ruby  ·  Dealer", { dealerName = "Ruby", dealerTitle = "Dealer" }))
+  eq("auto-close entries defaults on", Settings.DEFAULTS.autoCloseEntries, true)
+  eq("entry time defaults to 30 seconds", Settings.DEFAULTS.entryTime, 30)
+  eq("entry time clamps to the minimum", Settings.SanitizeValue("entryTime", 5), 15)
+  eq("entry time clamps to the maximum", Settings.SanitizeValue("entryTime", 200), 120)
   local radios = Settings.ExclusiveChoice(Settings.PICTURE_SOURCES, "icon")
   ok("picture radios check only the saved source", radios.icon == true and radios.kurt == false and radios.player == false and radios.custom == false)
   local minimapRadios = Settings.ExclusiveChoice(Settings.MINIMAP_ICON_SOURCES, "coin")
@@ -277,6 +289,16 @@ do
   ok("custom help names the addon Custom path", Settings.CUSTOM_IMAGE_HELP:find("KurtStillOwesMe\\Custom\\casino.tga", 1, true) ~= nil)
   ok("custom help says to fully restart WoW", Settings.CUSTOM_IMAGE_HELP:find("Fully restart World of Warcraft", 1, true) ~= nil)
   ok("custom help mentions CurseForge wipe risk", Settings.CUSTOM_IMAGE_HELP:find("CurseForge updates may wipe", 1, true) ~= nil)
+end
+
+do
+  local fresh = Settings.ApplyRoleDefault({}, true)
+  ok("a new install waits for the role prompt", fresh.needsRolePrompt == true and fresh.role == nil)
+  local upgraded = Settings.ApplyRoleDefault({}, false)
+  eq("an existing save without a role becomes dealer", upgraded.role, "dealer")
+  ok("an existing save skips the role prompt", upgraded.needsRolePrompt == false)
+  local chosen = Settings.ApplyRoleDefault({ role = "gambler" }, false)
+  eq("a saved gambler role is kept", chosen.role, "gambler")
 end
 
 io.stdout:write(string.format("\n%d passed, %d failed\n", passed, failed))

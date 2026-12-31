@@ -37,12 +37,6 @@ local function handleClick(mouseButton)
     end
     return
   end
-  local dealing = Gambler and Gambler.IsDealing and Gambler.IsDealing(ns.engine)
-  local gamblerOn = Database.Settings().gamblerMode ~= false
-  if not dealing and gamblerOn and GamblerUI and GamblerUI.Toggle then
-    GamblerUI.Toggle()
-    return
-  end
   if UI and UI.Toggle then
     UI.Toggle()
   end

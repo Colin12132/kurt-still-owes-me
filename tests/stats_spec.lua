@@ -41,6 +41,7 @@ end
 do
   eq("unknown tab falls back to dealer", Stats.NormalizeTab("loot"), "dealer")
   eq("stats tab is kept", Stats.NormalizeTab("stats"), "stats")
+  eq("gambler tab is kept", Stats.NormalizeTab("gambler"), "gambler")
   eq("missing tab falls back to dealer", Stats.NormalizeTab(nil), "dealer")
 end
 

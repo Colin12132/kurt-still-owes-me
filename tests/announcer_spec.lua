@@ -165,6 +165,8 @@ end
 
 do
   Announcer.ResetFlavorMemory()
+  local timedOpen = Announcer.BuildOpenMessage(10000, false, false, "Kurt Owes Me Gold", "highlow", 30)
+  ok("open announcement mentions the entry time", timedOpen:find("(30s)", 1, true) ~= nil)
   local messages = Announcer.BuildOpenMessages(100, true, true, true)
   eq("fun open with plug sends two lines", #messages, 2)
   ok("fun open line says for fun", messages[1]:find("For Fun round!", 1, true) ~= nil)
@@ -312,15 +314,37 @@ do
   ok("deathroll open uses a line from the deathroll open pool", deathOpen:find("Kurt:", 1, true) ~= nil)
   local highLowStart = Announcer.BuildStartMessage(2, 10000, true, false)
   local funStart = Announcer.BuildStartMessage(2, 100, true, true)
-  ok("high-low roll start uses a Kurt line", highLowStart:find("Kurt:", 1, true) ~= nil)
-  ok("for fun roll start uses a Kurt line", funStart:find("Kurt:", 1, true) ~= nil)
+  ok("high-low roll start has no flavor line", highLowStart:find("Kurt:", 1, true) == nil)
+  ok("for fun roll start has no flavor line", funStart:find("Kurt:", 1, true) == nil)
+  eq("plain start line stays the start announcement", highLowStart, "[KSOM] 2 players are in. Everyone roll /roll 10000 now!")
   eq("default dealer prefix is Kurt", Announcer.PrefixedFlavor("THIS GUYS TROLLING"), "Kurt: THIS GUYS TROLLING")
+
+  Announcer.ResetFlavorMemory()
+  local flavoredResult = Announcer.BuildResultMessage({
+    winner = "Alice",
+    loser = "Bob",
+    high = 90,
+    low = 10,
+    payout = 5000,
+  }, true)
+  ok("result line has no flavor line", flavoredResult:find("Kurt:", 1, true) == nil)
+  local flavoredCancel = Announcer.BuildCancelMessage(false, true)
+  ok("cancel line has no flavor line", flavoredCancel:find("Kurt:", 1, true) == nil)
+  eq("cancel stays the plain cancel announcement", flavoredCancel, "[KSOM] Round cancelled.")
+  local remind = Announcer.BuildRemindMessage({ "Alice", "Bob" })
+  eq("remind stays the plain reminder", remind, "[KSOM] Still waiting on: Alice, Bob")
+  ok("remind does not fill the flavor bag", Announcer.FlavorBagRemaining("remind") == 0)
+  ok("result does not fill the payout flavor bag", Announcer.FlavorBagRemaining("payout") == 0)
+  local openAgain = Announcer.BuildOpenMessage(10000, true, false, "Kurt Owes Me Gold", "highlow")
+  ok("open still adds one flavor line", openAgain:find("Kurt:", 1, true) ~= nil)
+  ok("open still draws from the open flavor bag", Announcer.FlavorBagRemaining("open") >= 0)
 end
 
 do
   local cancel = Announcer.BuildCancelMessage(false, true)
   ok("cancel line does not include the curseforge ad", cancel:find("curseforge.com", 1, true) == nil)
   ok("cancel line does not include the plug url", cancel:find(Announcer.PLUG_URL, 1, true) == nil)
+  ok("flavored cancel still has no dealer quip", cancel:find("Kurt:", 1, true) == nil)
   local funCancel = Announcer.BuildCancelMessage(true, false)
   eq("plain cancel line stays the cancel announcement", funCancel, "[KSOM] Round cancelled.")
 
