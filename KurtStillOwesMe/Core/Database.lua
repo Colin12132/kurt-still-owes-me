@@ -3,6 +3,7 @@ ns = ns or {}
 
 local Engine = ns.Engine or _G.KSOM_Engine
 local Settings = ns.Settings or _G.KSOM_Settings
+local Stats = ns.Stats or _G.KSOM_Stats
 local Database = {}
 ns.Database = Database
 
@@ -25,6 +26,22 @@ local function ensureTable(value)
   return value
 end
 
+local function stampNow()
+  local now
+  if time then
+    now = time()
+  elseif os and os.time then
+    now = os.time()
+  end
+  local dateText
+  if date and now then
+    dateText = date("%Y-%m-%d %H:%M", now)
+  elseif Stats and Stats.FormatStamp then
+    dateText = Stats.FormatStamp(now)
+  end
+  return { time = now, date = dateText }
+end
+
 function Database.Init()
   KurtStillOwesMeDB = ensureTable(KurtStillOwesMeDB)
   local db = KurtStillOwesMeDB
@@ -42,6 +59,12 @@ function Database.Init()
 
   db.allTime = ensureTable(db.allTime)
   db.funAllTime = ensureTable(db.funAllTime)
+  if Stats and Stats.Migrate then
+    Stats.Migrate(db)
+  else
+    db.players = ensureTable(db.players)
+    db.history = ensureTable(db.history)
+  end
   if db.settings.forFun == nil then
     db.settings.forFun = false
   else
@@ -49,9 +72,16 @@ function Database.Init()
   end
   local funRange = Engine and Engine.ParseFunRange and Engine.ParseFunRange(db.settings.funRollRange)
   db.settings.funRollRange = funRange or (Engine and Engine.DEFAULT_FUN_RANGE) or 100
+  if Stats and Stats.NormalizeTab then
+    db.settings.lastTab = Stats.NormalizeTab(db.settings.lastTab)
+  elseif db.settings.lastTab ~= "stats" then
+    db.settings.lastTab = "dealer"
+  end
   -- Session gold is kept in memory for this login / reload cycle.
   ns.session = ns.session or {}
   ns.funSession = ns.funSession or {}
+  ns.sessionPlayers = ns.sessionPlayers or {}
+  ns.sessionHistory = ns.sessionHistory or {}
 
   ns.db = db
   return db
@@ -102,10 +132,22 @@ function Database.SaveSize(frame)
 end
 
 function Database.ApplyResult(result)
-  if not result or result.practice or result.push or not result.winner or not result.loser then
+  if not result then
     return
   end
   local db = Database.Get()
+  local stamp = stampNow()
+  if Stats then
+    db.history = Stats.AppendHistory(db.history, Stats.HistoryEntry(result, stamp))
+    ns.sessionHistory = Stats.AppendHistory(ns.sessionHistory or {}, Stats.HistoryEntry(result, stamp))
+    ns.sessionPlayers = ns.sessionPlayers or {}
+    Stats.ApplyResult(db.players, result)
+    Stats.ApplyResult(ns.sessionPlayers, result)
+  end
+
+  if result.practice or result.push or not result.winner or not result.loser then
+    return
+  end
   if result.forFun then
     ns.funSession = ns.funSession or {}
     db.funAllTime = ensureTable(db.funAllTime)
@@ -116,14 +158,51 @@ function Database.ApplyResult(result)
   ns.session = ns.session or {}
   Engine.ApplyPayout(ns.session, result.winner, result.loser, result.payout)
   Engine.ApplyPayout(db.allTime, result.winner, result.loser, result.payout)
+  if Stats and db.players then
+    local winner = db.players[result.winner]
+    local loser = db.players[result.loser]
+    if winner then
+      winner.net = tonumber(db.allTime[result.winner]) or winner.net
+    end
+    if loser then
+      loser.net = tonumber(db.allTime[result.loser]) or loser.net
+    end
+  end
 end
 
 function Database.ResetStats()
   local db = Database.Get()
   ns.session = {}
   ns.funSession = {}
+  ns.sessionPlayers = {}
+  ns.sessionHistory = {}
   db.allTime = {}
   db.funAllTime = {}
+  db.players = {}
+  db.history = {}
+end
+
+function Database.GetStatsView(scope)
+  local db = Database.Get()
+  local players, allTime, funAllTime, history
+  if scope == "session" then
+    players = ns.sessionPlayers or {}
+    allTime = ns.session or {}
+    funAllTime = ns.funSession or {}
+    history = ns.sessionHistory or {}
+  else
+    players = db.players or {}
+    allTime = db.allTime or {}
+    funAllTime = db.funAllTime or {}
+    history = db.history or {}
+  end
+  local rows = Stats and Stats.PlayerRows(players, allTime, funAllTime) or {}
+  local summary = Stats and Stats.Summary(players, allTime, funAllTime, history) or {}
+  return {
+    rows = rows,
+    history = history,
+    summary = summary,
+  }
 end
 
 function Database.FormatStatsLines(scope)

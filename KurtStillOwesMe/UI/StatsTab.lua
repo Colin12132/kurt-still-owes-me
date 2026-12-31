@@ -1,0 +1,411 @@
+local addonName, ns = ...
+ns = ns or {}
+
+local Database = ns.Database
+local Engine = ns.Engine
+local Layout = ns.Layout
+local Stats = ns.Stats
+local Compat = ns.Compat
+
+local StatsTab = {}
+ns.StatsTab = StatsTab
+
+local PLAYER_COLUMNS = {
+  { key = "name", label = "Player", width = 108 },
+  { key = "wins", label = "W", width = 28 },
+  { key = "losses", label = "L", width = 28 },
+  { key = "games", label = "G", width = 28 },
+  { key = "net", label = "Net", width = 64 },
+  { key = "biggestWin", label = "Best", width = 58 },
+  { key = "funWins", label = "Fun", width = 52 },
+}
+
+local HISTORY_COLUMNS = {
+  { key = "date", label = "Date", width = 92 },
+  { key = "kind", label = "Type", width = 78 },
+  { key = "wager", label = "Roll", width = 48 },
+  { key = "winner", label = "Winner", width = 78 },
+  { key = "loser", label = "Loser", width = 78 },
+  { key = "amount", label = "Gold", width = 52 },
+}
+
+local sortState = {
+  view = "players",
+  playerKey = "net",
+  playerDesc = true,
+  historyKey = "time",
+  historyDesc = true,
+}
+
+local function goldText(amount)
+  amount = tonumber(amount) or 0
+  if amount > 0 then
+    return "+" .. Engine.FormatGold(amount)
+  end
+  return Engine.FormatGold(amount)
+end
+
+local function playerCell(row, key)
+  if key == "name" then
+    return row.name or ""
+  end
+  if key == "net" then
+    return goldText(row.net)
+  end
+  if key == "biggestWin" then
+    if (row.biggestWin or 0) > 0 then
+      return Engine.FormatGold(row.biggestWin)
+    end
+    if row.legacy then
+      return "—"
+    end
+    return "0"
+  end
+  if key == "funWins" then
+    return tostring(row.funWins or 0) .. "/" .. tostring(row.funLosses or 0)
+  end
+  if row.legacy and (key == "wins" or key == "losses" or key == "games") then
+    return "—"
+  end
+  return tostring(row[key] or 0)
+end
+
+local function historyCell(entry, key)
+  if key == "date" then
+    return entry.date or ""
+  end
+  if key == "kind" then
+    return Stats.HistoryLabel(entry)
+  end
+  if key == "wager" then
+    return tostring(entry.wager or 0)
+  end
+  if key == "winner" then
+    return entry.winner or entry.player or "—"
+  end
+  if key == "loser" then
+    if entry.practice or entry.push then
+      return "—"
+    end
+    return entry.loser or "—"
+  end
+  if key == "amount" then
+    if entry.practice or entry.forFun or entry.push then
+      return "—"
+    end
+    return Engine.FormatGold(entry.amount or 0)
+  end
+  return ""
+end
+
+local function columnsForView()
+  if sortState.view == "history" then
+    return HISTORY_COLUMNS
+  end
+  return PLAYER_COLUMNS
+end
+
+local function initStatsRow(row, data)
+  row:SetHeight(Layout.ROW_HEIGHT)
+  if not row.cells then
+    row.cells = {}
+    local previous
+    for i = 1, 7 do
+      local cell = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+      cell:SetJustifyH(i == 1 and "LEFT" or "RIGHT")
+      if i == 1 then
+        cell:SetPoint("LEFT", 4, 0)
+      else
+        cell:SetPoint("LEFT", previous, "RIGHT", 4, 0)
+      end
+      row.cells[i] = cell
+      previous = cell
+    end
+  end
+  local columns = data.columns or PLAYER_COLUMNS
+  for i = 1, #row.cells do
+    local cell = row.cells[i]
+    local column = columns[i]
+    if column then
+      cell:SetWidth(column.width)
+      cell:SetText(data.cells and data.cells[i] or "")
+      cell:Show()
+    else
+      cell:SetText("")
+      cell:Hide()
+    end
+  end
+  if data.practice then
+    for i = 1, #row.cells do
+      row.cells[i]:SetTextColor(0.7, 0.7, 0.7)
+    end
+  elseif data.forFun then
+    for i = 1, #row.cells do
+      row.cells[i]:SetTextColor(0.75, 0.85, 1)
+    end
+  else
+    for i = 1, #row.cells do
+      row.cells[i]:SetTextColor(0.9, 0.9, 0.9)
+    end
+  end
+end
+
+local function createScrollList(parent)
+  local scrollBox = CreateFrame("Frame", nil, parent, "WowScrollBoxList")
+  scrollBox:SetPoint("TOPLEFT", parent, "TOPLEFT", Layout.LIST_PADDING, -Layout.LIST_PADDING)
+  scrollBox:SetPoint("BOTTOMRIGHT", parent, "BOTTOMRIGHT", -Layout.SCROLLBAR_GUTTER, Layout.LIST_PADDING)
+
+  local scrollBar = CreateFrame("EventFrame", nil, parent, "MinimalScrollBar")
+  scrollBar:SetPoint("TOPLEFT", scrollBox, "TOPRIGHT", 4, 0)
+  scrollBar:SetPoint("BOTTOMLEFT", scrollBox, "BOTTOMRIGHT", 4, 0)
+
+  local scrollView = CreateScrollBoxListLinearView()
+  scrollView:SetElementExtent(Layout.ROW_HEIGHT)
+  scrollView:SetElementInitializer("Frame", initStatsRow)
+  ScrollUtil.InitScrollBoxListWithScrollBar(scrollBox, scrollBar, scrollView)
+  return scrollBox, scrollBar, scrollView
+end
+
+local function makeHeaderButton(parent, column, onClick)
+  local button = CreateFrame("Button", nil, parent)
+  button:SetSize(column.width, 18)
+  button:SetScript("OnClick", onClick)
+  local label = button:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+  label:SetAllPoints()
+  local leftAligned = column.key == "name" or column.key == "date" or column.key == "kind" or column.key == "winner" or column.key == "loser"
+  label:SetJustifyH(leftAligned and "LEFT" or "RIGHT")
+  button.label = label
+  button.columnKey = column.key
+  return button
+end
+
+function StatsTab.Create(frame)
+  if frame.statsPanel then
+    return frame.statsPanel
+  end
+
+  local panel = CreateFrame("Frame", nil, frame)
+  panel:SetPoint("TOPLEFT", frame, "TOPLEFT", 12, -(32 + Layout.TAB_HEIGHT))
+  panel:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -12, 12)
+  panel:Hide()
+  frame.statsPanel = panel
+
+  panel.summaryLines = {}
+  for i = 1, 4 do
+    local line = panel:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    line:SetPoint("TOPLEFT", panel, "TOPLEFT", 4, -((i - 1) * 14))
+    line:SetPoint("RIGHT", panel, "RIGHT", -4, 0)
+    line:SetJustifyH("LEFT")
+    panel.summaryLines[i] = line
+  end
+
+  local playersButton = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
+  playersButton:SetSize(80, 20)
+  playersButton:SetPoint("TOPLEFT", panel, "TOPLEFT", 0, -60)
+  playersButton:SetText("Players")
+  playersButton:SetScript("OnClick", function()
+    sortState.view = "players"
+    StatsTab.Refresh(frame)
+  end)
+  panel.playersButton = playersButton
+
+  local historyButton = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
+  historyButton:SetSize(80, 20)
+  historyButton:SetPoint("LEFT", playersButton, "RIGHT", 6, 0)
+  historyButton:SetText("History")
+  historyButton:SetScript("OnClick", function()
+    sortState.view = "history"
+    StatsTab.Refresh(frame)
+  end)
+  panel.historyButton = historyButton
+
+  local header = CreateFrame("Frame", nil, panel)
+  header:SetPoint("TOPLEFT", playersButton, "BOTTOMLEFT", 0, -6)
+  header:SetPoint("RIGHT", panel, "RIGHT", -Layout.SCROLLBAR_GUTTER, 0)
+  header:SetHeight(18)
+  panel.header = header
+  panel.headerButtons = {}
+
+  local listBg = Compat.CreateBackdropFrame("Frame", nil, panel)
+  listBg:SetPoint("TOPLEFT", header, "BOTTOMLEFT", 0, -4)
+  listBg:SetPoint("BOTTOMRIGHT", panel, "BOTTOMRIGHT", 0, 28)
+  Compat.ApplyBackdrop(listBg)
+  panel.listBg = listBg
+
+  local ok, err = pcall(function()
+    local scrollBox, scrollBar, scrollView = createScrollList(listBg)
+    panel.scrollBox = scrollBox
+    panel.scrollBar = scrollBar
+    panel.scrollView = scrollView
+  end)
+  if not ok then
+    Compat.Print("Could not create the stats scrollbar: " .. tostring(err))
+  end
+
+  local chatStats = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
+  chatStats:SetSize(80, 22)
+  chatStats:SetPoint("BOTTOMLEFT", panel, "BOTTOMLEFT", 0, 0)
+  chatStats:SetText("Stats")
+  chatStats:SetScript("OnClick", function()
+    if ns.Controller and ns.Controller.Stats then
+      ns.Controller.Stats()
+    end
+  end)
+  panel.chatStatsButton = chatStats
+
+  local resetButton = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
+  resetButton:SetSize(100, 22)
+  resetButton:SetPoint("LEFT", chatStats, "RIGHT", 6, 0)
+  resetButton:SetText("Reset stats")
+  resetButton:SetScript("OnClick", function()
+    if StaticPopup_Show then
+      StaticPopup_Show("KSOM_RESET_STATS")
+    elseif ns.Controller and ns.Controller.ResetStats then
+      ns.Controller.ResetStats()
+      StatsTab.Refresh(frame)
+    end
+  end)
+  panel.resetButton = resetButton
+
+  if StaticPopupDialogs and not StaticPopupDialogs.KSOM_RESET_STATS then
+    StaticPopupDialogs.KSOM_RESET_STATS = {
+      text = "Reset all Kurt Still Owes Me stats? Gold ledgers, For Fun records, and round history will be cleared.",
+      button1 = YES or "Yes",
+      button2 = NO or "No",
+      OnAccept = function()
+        if ns.Controller and ns.Controller.ResetStats then
+          ns.Controller.ResetStats()
+        else
+          Database.ResetStats()
+        end
+        if ns.UI and ns.UI.Refresh then
+          ns.UI.Refresh()
+        end
+      end,
+      timeout = 0,
+      whileDead = true,
+      hideOnEscape = true,
+      preferredIndex = 3,
+    }
+  end
+
+  return panel
+end
+
+local function rebuildHeaders(panel, frame)
+  local columns = columnsForView()
+  for i = 1, #panel.headerButtons do
+    panel.headerButtons[i]:Hide()
+  end
+  local previous
+  for i = 1, #columns do
+    local column = columns[i]
+    local button = panel.headerButtons[i]
+    if not button then
+      button = makeHeaderButton(panel.header, column, function(self)
+        if sortState.view == "history" then
+          if sortState.historyKey == self.columnKey then
+            sortState.historyDesc = not sortState.historyDesc
+          else
+            sortState.historyKey = self.columnKey
+            sortState.historyDesc = self.columnKey ~= "date" and self.columnKey ~= "kind"
+          end
+        else
+          if sortState.playerKey == self.columnKey then
+            sortState.playerDesc = not sortState.playerDesc
+          else
+            sortState.playerKey = self.columnKey
+            sortState.playerDesc = self.columnKey ~= "name"
+          end
+        end
+        StatsTab.Refresh(frame)
+      end)
+      panel.headerButtons[i] = button
+    end
+    button:SetSize(column.width, 18)
+    button:ClearAllPoints()
+    if i == 1 then
+      button:SetPoint("LEFT", panel.header, "LEFT", 4, 0)
+    else
+      button:SetPoint("LEFT", previous, "RIGHT", 4, 0)
+    end
+    local marker = ""
+    if sortState.view == "history" and sortState.historyKey == column.key then
+      marker = sortState.historyDesc and " v" or " ^"
+    elseif sortState.view ~= "history" and sortState.playerKey == column.key then
+      marker = sortState.playerDesc and " v" or " ^"
+    end
+    button.label:SetText(column.label .. marker)
+    button.columnKey = column.key
+    button:Show()
+    previous = button
+  end
+end
+
+function StatsTab.Refresh(frame)
+  if not frame or not frame.statsPanel or not Stats then
+    return
+  end
+  local panel = frame.statsPanel
+  local view = Database.GetStatsView("alltime")
+  local lines = Stats.SummaryLines(view.summary, Engine.FormatGold)
+  for i = 1, #panel.summaryLines do
+    panel.summaryLines[i]:SetText(lines[i] or "")
+  end
+
+  rebuildHeaders(panel, frame)
+
+  local rows = {}
+  local columns = columnsForView()
+  if sortState.view == "history" then
+    local history = Stats.SortHistory(view.history, sortState.historyKey, sortState.historyDesc)
+    for i = 1, #history do
+      local entry = history[i]
+      local cells = {}
+      for c = 1, #columns do
+        cells[c] = historyCell(entry, columns[c].key)
+      end
+      rows[i] = {
+        cells = cells,
+        columns = columns,
+        practice = entry.practice,
+        forFun = entry.forFun,
+      }
+    end
+  else
+    local players = Stats.SortRows(view.rows, sortState.playerKey, sortState.playerDesc)
+    for i = 1, #players do
+      local player = players[i]
+      local cells = {}
+      for c = 1, #columns do
+        cells[c] = playerCell(player, columns[c].key)
+      end
+      rows[i] = {
+        cells = cells,
+        columns = columns,
+      }
+    end
+  end
+
+  if panel.scrollBox and panel.scrollBox.SetDataProvider and CreateDataProvider then
+    local provider = CreateDataProvider(rows)
+    local retain = ScrollBoxConstants and ScrollBoxConstants.RetainScrollPosition
+    panel.scrollBox:SetDataProvider(provider, retain)
+  end
+
+  if panel.chatStatsButton and ns.throttle then
+    if ns.throttle:Ready("stats") then
+      panel.chatStatsButton:Enable()
+    else
+      panel.chatStatsButton:Disable()
+    end
+  end
+end
+
+function StatsTab.SetShown(frame, shown)
+  if frame and frame.statsPanel then
+    frame.statsPanel:SetShown(shown and true or false)
+  end
+end
+
+return StatsTab

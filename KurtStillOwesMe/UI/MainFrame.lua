@@ -5,6 +5,8 @@ local Compat = ns.Compat
 local Database = ns.Database
 local Engine = ns.Engine
 local Layout = ns.Layout
+local Stats = ns.Stats
+local StatsTab = ns.StatsTab
 
 local UI = {}
 ns.UI = UI
@@ -122,6 +124,14 @@ end
 
 function UI.Refresh()
   if not frame or not ns.engine then
+    return
+  end
+
+  local selectedTab = Layout.NormalizeTab(Database.Settings().lastTab)
+  if selectedTab == "stats" then
+    if StatsTab and StatsTab.Refresh then
+      StatsTab.Refresh(frame)
+    end
     return
   end
 
@@ -306,6 +316,9 @@ function UI.Create()
   end)
   frame:SetScript("OnSizeChanged", function()
     refreshScrollBox()
+    if frame.statsPanel and frame.statsPanel.scrollBox and frame.statsPanel.scrollBox.FullUpdate then
+      frame.statsPanel.scrollBox:FullUpdate()
+    end
   end)
   frame:Hide()
 
@@ -320,15 +333,49 @@ function UI.Create()
   Database.RestorePosition(frame)
   tinsert(UISpecialFrames, frame:GetName())
 
+  local tabBar = CreateFrame("Frame", nil, frame)
+  tabBar:SetPoint("TOPLEFT", frame, "TOPLEFT", 12, -26)
+  tabBar:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -28, -26)
+  tabBar:SetHeight(Layout.TAB_HEIGHT)
+  frame.tabBar = tabBar
+  frame.tabs = {}
+
+  local function makeTab(id, text, index)
+    local tab = CreateFrame("Button", nil, tabBar, "PanelTabButtonTemplate")
+    tab:SetID(index)
+    tab:SetText(text)
+    tab.tabId = id
+    if index == 1 then
+      tab:SetPoint("BOTTOMLEFT", tabBar, "BOTTOMLEFT", 0, 0)
+    else
+      tab:SetPoint("LEFT", frame.tabs[index - 1], "RIGHT", 4, 0)
+    end
+    tab:SetScript("OnClick", function()
+      UI.SelectTab(id)
+    end)
+    if PanelTemplates_TabResize then
+      PanelTemplates_TabResize(tab, 0)
+    else
+      tab:SetSize(80, Layout.TAB_HEIGHT)
+    end
+    frame.tabs[index] = tab
+    return tab
+  end
+
+  makeTab("dealer", "Dealer", 1)
+  makeTab("stats", "Stats", 2)
+  frame.numTabs = 2
+
   local portrait = frame:CreateTexture(nil, "ARTWORK")
   portrait:SetSize(48, 48)
-  portrait:SetPoint("TOPLEFT", frame, "TOPLEFT", 12, -28)
+  portrait:SetPoint("TOPLEFT", frame, "TOPLEFT", 12, -(28 + Layout.TAB_HEIGHT))
   Compat.SetPortrait(portrait)
   frame.portrait = portrait
 
   local subtitle = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
   subtitle:SetPoint("LEFT", portrait, "RIGHT", 8, 8)
   subtitle:SetText("Kurt  ·  Undermine casino dealer")
+  frame.subtitle = subtitle
 
   local stateText = frame:CreateFontString(nil, "OVERLAY", "GameFontNormal")
   stateText:SetPoint("LEFT", portrait, "RIGHT", 8, -10)
@@ -481,10 +528,17 @@ function UI.Create()
   flavorLabel:SetPoint("LEFT", flavorCheck, "RIGHT", 2, 0)
   flavorLabel:SetText("Kurt's flavor lines")
   frame.flavorCheck = flavorCheck
+  frame.flavorLabel = flavorLabel
 
   local listTitle = frame:CreateFontString(nil, "OVERLAY", "GameFontNormal")
   listTitle:SetPoint("TOPLEFT", flavorCheck, "BOTTOMLEFT", 4, -8)
   listTitle:SetText("Entrants")
+  frame.listTitle = listTitle
+  frame.dealerLabels = {
+    frame.subtitle,
+    frame.flavorLabel,
+    frame.listTitle,
+  }
 
   local openButton = makeButton(frame, "Open Entries", 120)
   openButton:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 16, 42)
@@ -576,9 +630,99 @@ function UI.Create()
   end)
   frame.gearButton = gear
 
+  if StatsTab and StatsTab.Create then
+    StatsTab.Create(frame)
+  end
+
   UI.ApplySettings()
+  UI.SelectTab(Database.Settings().lastTab)
   UI.Refresh()
   return frame
+end
+
+local function setDealerShown(shown)
+  if not frame then
+    return
+  end
+  local widgets = {
+    frame.portrait,
+    frame.stateText,
+    frame.wagerLabel,
+    frame.wagerBox,
+    frame.wagerLock,
+    frame.goldSuffix,
+    frame.forFunCheck,
+    frame.forFunLabel,
+    frame.forFunLock,
+    frame.flavorCheck,
+    frame.listBg,
+    frame.scrollBox,
+    frame.scrollBar,
+    frame.footer,
+    frame.openButton,
+    frame.startButton,
+    frame.remindButton,
+    frame.finishButton,
+    frame.cancelButton,
+    frame.statsButton,
+  }
+  for i = 1, #frame.channelButtons do
+    widgets[#widgets + 1] = frame.channelButtons[i]
+  end
+  for i = 1, #widgets do
+    if widgets[i] and widgets[i].SetShown then
+      widgets[i]:SetShown(shown)
+    end
+  end
+  if shown and frame.portrait then
+    frame.portrait:SetShown(Database.Settings().showPortrait ~= false)
+  end
+  if shown and frame.wagerLock and ns.engine then
+    frame.wagerLock:SetShown(Layout.WagerBoxLocked(ns.engine:GetState()))
+  end
+  if shown and frame.forFunLock and ns.engine then
+    frame.forFunLock:SetShown(Layout.RoundOptionLocked(ns.engine:GetState()))
+  end
+  -- Font strings created next to the portrait and flavor checkbox stay with
+  -- the dealer tab. They have no names, so hide them through their parents'
+  -- shown state where possible and by region lookup below.
+  if frame.dealerLabels then
+    for i = 1, #frame.dealerLabels do
+      frame.dealerLabels[i]:SetShown(shown)
+    end
+  end
+end
+
+function UI.SelectTab(tab)
+  if not frame then
+    return
+  end
+  tab = Layout.NormalizeTab(tab)
+  Database.Settings().lastTab = tab
+  local dealer = tab ~= "stats"
+  setDealerShown(dealer)
+  if StatsTab and StatsTab.SetShown then
+    StatsTab.SetShown(frame, not dealer)
+  end
+  if frame.tabs then
+    for i = 1, #frame.tabs do
+      local button = frame.tabs[i]
+      if button.tabId == tab then
+        if PanelTemplates_SelectTab then
+          PanelTemplates_SelectTab(button)
+        else
+          button:Disable()
+        end
+      else
+        if PanelTemplates_DeselectTab then
+          PanelTemplates_DeselectTab(button)
+        else
+          button:Enable()
+        end
+      end
+    end
+  end
+  UI.Refresh()
 end
 
 function UI.ApplySettings()
@@ -589,8 +733,12 @@ function UI.ApplySettings()
   local scale = tonumber(settings.windowScale) or 1
   frame:SetScale(scale)
   frame:SetMovable(not settings.lockWindow)
+  local dealerTab = Layout.NormalizeTab(settings.lastTab) ~= "stats"
   if frame.portrait then
-    frame.portrait:SetShown(settings.showPortrait ~= false)
+    frame.portrait:SetShown(dealerTab and settings.showPortrait ~= false)
+  end
+  if frame.subtitle then
+    frame.subtitle:SetShown(dealerTab)
   end
   if frame.resizeGrip then
     frame.resizeGrip:SetShown(not settings.lockWindow)
