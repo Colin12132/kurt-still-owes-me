@@ -195,7 +195,6 @@ function UI.Refresh()
   setButtonEnabled(frame.remindButton, actionEnabled(snapshot.state == "ROLLING" or snapshot.state == "TIEBREAKER", "remind"))
   setButtonEnabled(frame.finishButton, actionEnabled(snapshot.state == "ROLLING" or snapshot.state == "TIEBREAKER", "finish"))
   setButtonEnabled(frame.cancelButton, actionEnabled(not idleOrDone, "cancel"))
-  setButtonEnabled(frame.statsButton, actionEnabled(true, "stats"))
   if frame.wagerBox.SetEnabled then
     frame.wagerBox:SetEnabled(not wagerLocked)
   elseif not wagerLocked then
@@ -562,26 +561,19 @@ function UI.Create()
   end)
   frame.remindButton = remindButton
 
-  local finishButton = makeButton(frame, "Finish", 80)
+  local finishButton = makeButton(frame, "Finish", 100)
   finishButton:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 16, 14)
   finishButton:SetScript("OnClick", function()
     ns.Controller.Finish()
   end)
   frame.finishButton = finishButton
 
-  local cancelButton = makeButton(frame, "Cancel", 80)
+  local cancelButton = makeButton(frame, "Cancel", 100)
   cancelButton:SetPoint("LEFT", finishButton, "RIGHT", 6, 0)
   cancelButton:SetScript("OnClick", function()
     ns.Controller.Cancel()
   end)
   frame.cancelButton = cancelButton
-
-  local statsButton = makeButton(frame, "Stats", 80)
-  statsButton:SetPoint("LEFT", cancelButton, "RIGHT", 6, 0)
-  statsButton:SetScript("OnClick", function()
-    ns.Controller.Stats()
-  end)
-  frame.statsButton = statsButton
 
   local footer = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
   footer:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 16, Layout.BUTTON_BLOCK)
@@ -664,7 +656,6 @@ local function setDealerShown(shown)
     frame.remindButton,
     frame.finishButton,
     frame.cancelButton,
-    frame.statsButton,
   }
   for i = 1, #frame.channelButtons do
     widgets[#widgets + 1] = frame.channelButtons[i]

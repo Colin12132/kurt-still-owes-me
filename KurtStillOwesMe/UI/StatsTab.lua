@@ -228,7 +228,7 @@ function StatsTab.Create(frame)
 
   local listBg = Compat.CreateBackdropFrame("Frame", nil, panel)
   listBg:SetPoint("TOPLEFT", header, "BOTTOMLEFT", 0, -4)
-  listBg:SetPoint("BOTTOMRIGHT", panel, "BOTTOMRIGHT", 0, 28)
+  listBg:SetPoint("BOTTOMRIGHT", panel, "BOTTOMRIGHT", 0, 34)
   Compat.ApplyBackdrop(listBg)
   panel.listBg = listBg
 
@@ -243,9 +243,12 @@ function StatsTab.Create(frame)
   end
 
   local chatStats = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
-  chatStats:SetSize(80, 22)
+  chatStats:SetSize(190, 24)
   chatStats:SetPoint("BOTTOMLEFT", panel, "BOTTOMLEFT", 0, 0)
-  chatStats:SetText("Stats")
+  chatStats:SetText("Stats - Post in Chat")
+  if chatStats.GetFontString and chatStats:GetFontString() then
+    chatStats:GetFontString():SetWordWrap(false)
+  end
   chatStats:SetScript("OnClick", function()
     if ns.Controller and ns.Controller.Stats then
       ns.Controller.Stats()
@@ -254,8 +257,8 @@ function StatsTab.Create(frame)
   panel.chatStatsButton = chatStats
 
   local resetButton = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
-  resetButton:SetSize(100, 22)
-  resetButton:SetPoint("LEFT", chatStats, "RIGHT", 6, 0)
+  resetButton:SetSize(110, 24)
+  resetButton:SetPoint("LEFT", chatStats, "RIGHT", 8, 0)
   resetButton:SetText("Reset stats")
   resetButton:SetScript("OnClick", function()
     if StaticPopup_Show then

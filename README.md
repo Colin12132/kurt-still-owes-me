@@ -34,7 +34,7 @@ One entrant is enough to start. That solo round is a practice roll: Kurt announc
 
 Check **For Fun (no gold)** before opening entries to play for bragging rights. The round still uses type `1`, `/roll`, and the usual tie-breaks, but nobody owes gold and the result stays out of the gold ledgers. For Fun rolls default to `1-100`, WoW's ordinary `/roll` range, so the table does not look like a `1,000,000g` gold round. The same box can set another range from `2` to `1,000,000`. The checkbox and the range lock while a round is open.
 
-The main window has **Dealer** and **Stats** tabs. Dealer is the usual table. Stats shows saved player totals, For Fun records, and recent round history. Practice rounds stay in history and are marked. The Stats button still posts a short chat summary. **Reset stats** asks for confirmation first. The window remembers the last tab, and resize plus scale apply to both tabs.
+The main window has **Dealer** and **Stats** tabs. Dealer is the usual table. Stats shows saved player totals, For Fun records, and recent round history. Practice rounds stay in history and are marked. **Stats - Post in Chat** lives on the Stats tab, posts the short chat summary, and keeps the 3-second cooldown. **Reset stats** asks for confirmation first. The window remembers the last tab, and resize plus scale apply to both tabs.
 
 ## Installation
 
