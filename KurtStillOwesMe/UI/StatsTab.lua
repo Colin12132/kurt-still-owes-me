@@ -35,7 +35,7 @@ local DEBT_COLUMNS = {
 
 local HISTORY_COLUMNS = {
   { key = "date", label = "Date", width = 92 },
-  { key = "kind", label = "Type", width = 78 },
+  { key = "kind", label = "Type", width = 118 },
   { key = "wager", label = "Roll", width = 48 },
   { key = "winner", label = "Winner", width = 78 },
   { key = "loser", label = "Loser", width = 78 },
@@ -310,6 +310,44 @@ function StatsTab.ShowDebtMenu(anchor, debtId, loser)
   menu:Show()
 end
 
+function StatsTab.ShowFilterMenu(anchor, frame)
+  local menu = StatsTab.filterMenu
+  if not menu then
+    menu = CreateFrame("Frame", "KSOMStatsFilterMenu", UIParent, BackdropTemplateMixin and "BackdropTemplate" or nil)
+    menu:SetSize(140, 140)
+    menu:SetFrameStrata("FULLSCREEN_DIALOG")
+    if menu.SetBackdrop then
+      menu:SetBackdrop({
+        bgFile = "Interface\\Buttons\\WHITE8X8",
+        edgeFile = "Interface\\Buttons\\WHITE8X8",
+        edgeSize = 1,
+      })
+      menu:SetBackdropColor(0.05, 0.07, 0.06, 0.96)
+      menu:SetBackdropBorderColor(0.18, 0.55, 0.32, 1)
+    end
+    menu.buttons = {}
+    for i = 1, #Stats.FILTERS do
+      local option = Stats.FILTERS[i]
+      local button = CreateFrame("Button", nil, menu, "UIPanelButtonTemplate")
+      button:SetSize(128, 22)
+      button:SetPoint("TOP", 0, -6 - (i - 1) * 26)
+      button:SetText(option.label)
+      button.filterValue = option.value
+      button:SetScript("OnClick", function(self)
+        Database.Settings().statsFilter = Stats.NormalizeFilter(self.filterValue)
+        menu:Hide()
+        StatsTab.Refresh(frame)
+      end)
+      menu.buttons[i] = button
+    end
+    menu:Hide()
+    StatsTab.filterMenu = menu
+  end
+  menu:ClearAllPoints()
+  menu:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", 0, 0)
+  menu:Show()
+end
+
 function StatsTab.Create(frame)
   if frame.statsPanel then
     return frame.statsPanel
@@ -360,9 +398,18 @@ function StatsTab.Create(frame)
   end)
   panel.debtsButton = debtsButton
 
+  local filterButton = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
+  filterButton:SetSize(110, 20)
+  filterButton:SetPoint("LEFT", debtsButton, "RIGHT", 8, 0)
+  filterButton:SetText("All")
+  filterButton:SetScript("OnClick", function(self)
+    StatsTab.ShowFilterMenu(self, frame)
+  end)
+  panel.filterButton = filterButton
+
   local promptButton = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
-  promptButton:SetSize(220, 20)
-  promptButton:SetPoint("LEFT", debtsButton, "RIGHT", 8, 0)
+  promptButton:SetSize(180, 20)
+  promptButton:SetPoint("LEFT", filterButton, "RIGHT", 8, 0)
   promptButton:SetText("Remove from Kurt List")
   promptButton:Hide()
   promptButton:SetScript("OnClick", function()
@@ -507,7 +554,11 @@ function StatsTab.Refresh(frame)
     return
   end
   local panel = frame.statsPanel
-  local view = Database.GetStatsView("alltime")
+  local filter = Stats.NormalizeFilter(Database.Settings().statsFilter)
+  local view = Database.GetStatsView("alltime", filter)
+  if panel.filterButton then
+    panel.filterButton:SetText(Stats.FilterLabel(filter))
+  end
   local lines = Stats.SummaryLines(view.summary, Engine.FormatGold)
   for i = 1, #panel.summaryLines do
     panel.summaryLines[i]:SetText(lines[i] or "")

@@ -123,8 +123,10 @@ do
   eq("history keeps the gold amount", history[1].amount, 5000)
   eq("practice history is marked", history[2].kind, "practice")
   eq("fun history amount stays zero", history[3].amount, 0)
+  eq("gold history type is high-low", history[1].gameType, "highlow")
   eq("practice label", Stats.HistoryLabel(history[2]), "Practice")
   eq("fun label", Stats.HistoryLabel(history[3]), "For Fun")
+  eq("gold label", Stats.HistoryLabel(history[1]), "High-Low")
 
   local summary = Stats.Summary({}, { Alice = 5000, Bob = -5000 }, {}, history)
   eq("summary counts settled rounds and skips practice", summary.totalRounds, 2)
@@ -161,6 +163,70 @@ do
   end
   eq("history keeps the latest rounds only", #history, Stats.HISTORY_LIMIT)
   eq("oldest kept history entry", history[1].time, 6)
+end
+
+do
+  local db = Stats.Migrate({
+    history = {
+      { kind = "gold", winner = "Alice", loser = "Bob", amount = 1000, time = 1 },
+      { kind = "fun", winner = "Cara", loser = "Bob", forFun = true, time = 2 },
+      { kind = "practice", player = "Alice", practice = true, time = 3 },
+      { winner = "Alice", loser = "Cara", amount = 500, time = 4 },
+    },
+  })
+  eq("old gold history migrates to high-low", db.history[1].gameType, "highlow")
+  eq("old fun history migrates to for fun", db.history[2].gameType, "fun")
+  eq("old practice history migrates to practice", db.history[3].gameType, "practice")
+  eq("history with no type or flags migrates to high-low", db.history[4].gameType, "highlow")
+  eq("migrated gold label is High-Low", Stats.HistoryLabel(db.history[1]), "High-Low")
+  eq("deathroll for fun label is combined", Stats.HistoryLabel({ deathroll = true, forFun = true }), "Deathroll (For Fun)")
+  eq("unknown filter falls back to all", Stats.NormalizeFilter("loot"), "all")
+  eq("deathroll filter is kept", Stats.NormalizeFilter("deathroll"), "deathroll")
+end
+
+do
+  local history = {
+    Stats.HistoryEntry({ winner = "Alice", loser = "Bob", payout = 5000, wager = 10000 }, { time = 1 }),
+    Stats.HistoryEntry({ forFun = true, winner = "Cara", loser = "Alice", wager = 100 }, { time = 2 }),
+    Stats.HistoryEntry({ deathroll = true, winner = "Bob", loser = "Cara", payout = 2000, wager = 2000 }, { time = 3 }),
+    Stats.HistoryEntry({ deathroll = true, forFun = true, winner = "Alice", loser = "Bob", payout = 0, wager = 100 }, { time = 4 }),
+    Stats.HistoryEntry({ practice = true, player = "Alice", wager = 10000, high = 12 }, { time = 5 }),
+  }
+
+  local highlow = Stats.FilterHistory(history, "highlow")
+  eq("high-low filter keeps only gold high-low rounds", #highlow, 1)
+  local fun = Stats.FilterHistory(history, "fun")
+  eq("for fun filter skips deathroll for fun", #fun, 1)
+  local death = Stats.FilterHistory(history, "deathroll")
+  eq("deathroll filter keeps gold and for fun deathrolls", #death, 2)
+  local practice = Stats.FilterHistory(history, "practice")
+  eq("practice filter keeps solo rounds", #practice, 1)
+
+  local highlowPlayers = Stats.AggregateHistory(history, "highlow")
+  eq("high-low totals count Alice gold win", highlowPlayers.Alice.wins, 1)
+  eq("high-low totals keep Alice net", highlowPlayers.Alice.net, 5000)
+  ok("high-low totals ignore for fun", highlowPlayers.Cara == nil)
+
+  local funPlayers = Stats.AggregateHistory(history, "fun")
+  eq("for fun totals count Cara fun win", funPlayers.Cara.funWins, 1)
+  eq("for fun totals do not add gold net", funPlayers.Cara.net, 0)
+
+  local deathPlayers = Stats.AggregateHistory(history, "deathroll")
+  eq("deathroll totals count Bob gold deathroll win", deathPlayers.Bob.deathWins, 1)
+  eq("deathroll totals count Alice for fun deathroll win", deathPlayers.Alice.deathWins, 1)
+  eq("gold deathroll still moves gold in deathroll totals", deathPlayers.Bob.net, 2000)
+
+  local practicePlayers = Stats.AggregateHistory(history, "practice")
+  eq("practice totals count the solo player", practicePlayers.Alice.games, 1)
+
+  local summary = Stats.Summary({}, {}, {}, history, "deathroll")
+  eq("filtered summary counts deathroll rounds", summary.totalRounds, 2)
+  eq("filtered summary gold moved is deathroll gold only", summary.goldMoved, 2000)
+  local lines = Stats.SummaryLines(summary, tostring)
+  ok("filtered summary names the deathroll category", lines[1]:find("Deathroll", 1, true) ~= nil)
+
+  local sorted = Stats.SortHistory(history, "kind", false)
+  eq("type sort is alphabetical by label", Stats.HistoryLabel(sorted[1]), "Deathroll")
 end
 
 do

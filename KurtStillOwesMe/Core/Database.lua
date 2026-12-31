@@ -93,6 +93,11 @@ function Database.Init()
   elseif db.settings.lastTab ~= "stats" then
     db.settings.lastTab = "dealer"
   end
+  if Stats and Stats.NormalizeFilter then
+    db.settings.statsFilter = Stats.NormalizeFilter(db.settings.statsFilter)
+  else
+    db.settings.statsFilter = db.settings.statsFilter or "all"
+  end
   -- Session gold is kept in memory for this login / reload cycle.
   ns.session = ns.session or {}
   ns.funSession = ns.funSession or {}
@@ -230,7 +235,7 @@ function Database.ResetStats()
   db.history = {}
 end
 
-function Database.GetStatsView(scope)
+function Database.GetStatsView(scope, filter)
   local db = Database.Get()
   local players, allTime, funAllTime, history
   if scope == "session" then
@@ -244,12 +249,27 @@ function Database.GetStatsView(scope)
     funAllTime = db.funAllTime or {}
     history = db.history or {}
   end
+  filter = Stats and Stats.NormalizeFilter(filter or db.settings.statsFilter) or "all"
+  if Stats and filter ~= "all" then
+    history = Stats.FilterHistory(history, filter)
+    players = Stats.AggregateHistory(history, "all")
+    allTime = {}
+    funAllTime = {}
+    for name, row in pairs(players) do
+      allTime[name] = row.net
+    end
+  elseif Stats then
+    for i = 1, #history do
+      Stats.MigrateHistoryEntry(history[i])
+    end
+  end
   local rows = Stats and Stats.PlayerRows(players, allTime, funAllTime) or {}
-  local summary = Stats and Stats.Summary(players, allTime, funAllTime, history) or {}
+  local summary = Stats and Stats.Summary(players, allTime, funAllTime, history, filter) or {}
   return {
     rows = rows,
     history = history,
     summary = summary,
+    filter = filter,
   }
 end
 
