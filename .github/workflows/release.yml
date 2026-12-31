@@ -19,6 +19,8 @@ jobs:
         run: lua5.1 tests/engine_spec.lua
       - name: Run layout tests
         run: lua5.1 tests/layout_spec.lua
+      - name: Run throttle tests
+        run: lua5.1 tests/throttle_spec.lua
       - name: Syntax-check addon Lua
         run: |
           set -euo pipefail
