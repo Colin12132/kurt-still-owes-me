@@ -272,6 +272,20 @@ function UI.LayoutDealerControls()
     frame.deathrollButton:SetWidth(Layout.MODE_BUTTON_WIDTH)
     fitButtonLabel(frame.deathrollButton)
   end
+  if frame.botLabel then
+    local textSize = 1
+    if ns.Sizing and ns.Sizing.TextSize then
+      textSize = ns.Sizing.TextSize()
+    end
+    local labelWidth = Layout.SimLabelWidth(textSize)
+    frame.botLabel:SetWidth(labelWidth)
+    if frame.botLabel.text then
+      frame.botLabel.text:SetWidth(labelWidth)
+    end
+    if frame.botCountText then
+      frame.botCountText:SetWidth(Layout.SimCountWidth(textSize))
+    end
+  end
 end
 
 function UI.RefreshSubtitle()
@@ -331,12 +345,15 @@ local function refreshDealerButtons()
     end
   end
   if frame.simulateButton then
-    setButtonEnabled(frame.simulateButton, controls.simulate)
+    frame.simulateButton:SetText(simActive and "Stop sim" or "Simulate")
+    fitButtonLabel(frame.simulateButton)
+    setButtonEnabled(frame.simulateButton, simActive or (controls and controls.simulate))
     setButtonEnabled(frame.simViewButton, not simActive)
     setButtonEnabled(frame.botMinus, not simActive)
     setButtonEnabled(frame.botPlus, not simActive)
     if frame.stopSimButton then
       frame.stopSimButton:SetShown(simActive and true or false)
+      setButtonEnabled(frame.stopSimButton, simActive)
     end
   end
 end
@@ -413,8 +430,13 @@ function UI.Refresh()
     frame.forFunLock:SetShown(roundLocked)
   end
   local stateLabel = STATE_LABELS[snapshot.state] or snapshot.state
-  if snapshot.state == "ACCEPTING_ENTRIES" and ns.Controller and ns.Controller.EntrySecondsLeft then
-    local left = ns.Controller.EntrySecondsLeft()
+  if snapshot.state == "ACCEPTING_ENTRIES" then
+    local left
+    if ns.SimulateUI and ns.SimulateUI.IsActive and ns.SimulateUI.IsActive() and ns.SimulateUI.EntrySecondsLeft then
+      left = ns.SimulateUI.EntrySecondsLeft()
+    elseif ns.Controller and ns.Controller.EntrySecondsLeft then
+      left = ns.Controller.EntrySecondsLeft()
+    end
     local EntryTimer = ns.EntryTimer
     if left and EntryTimer and EntryTimer.StatusText then
       stateLabel = EntryTimer.StatusText(stateLabel, left)
@@ -472,11 +494,14 @@ function UI.Refresh()
     setButtonEnabled(frame.cancelButton, actionEnabled(not idleOrDone, "cancel"))
   end
   if frame.simulateButton then
-    setButtonEnabled(frame.simulateButton, controls and controls.simulate)
+    frame.simulateButton:SetText(simActive and "Stop sim" or "Simulate")
+    fitButtonLabel(frame.simulateButton)
+    setButtonEnabled(frame.simulateButton, simActive or (controls and controls.simulate))
     setButtonEnabled(frame.simViewButton, not simActive)
     setButtonEnabled(frame.botMinus, not simActive)
     setButtonEnabled(frame.botPlus, not simActive)
     frame.stopSimButton:SetShown(simActive and true or false)
+    setButtonEnabled(frame.stopSimButton, simActive)
   end
   if frame.tabButton then
     local settings = Database.Settings()
@@ -911,16 +936,20 @@ function UI.Create()
   end)
   frame.cancelButton = cancelButton
 
-  local simulateButton = makeButton(frame, "Simulate", 90)
-  simulateButton:SetPoint("LEFT", remindButton, "RIGHT", 6, 0)
+  local simulateButton = makeButton(frame, "Simulate", Layout.SIM_BUTTON_WIDTH)
+  simulateButton:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 16, 70)
   simulateButton:SetScript("OnClick", function()
+    if ns.SimulateUI and ns.SimulateUI.IsActive and ns.SimulateUI.IsActive() and ns.SimulateUI.Stop then
+      ns.SimulateUI.Stop()
+      return
+    end
     if ns.SimulateUI and ns.SimulateUI.Start then
       ns.SimulateUI.Start()
     end
   end)
   frame.simulateButton = simulateButton
 
-  local simViewButton = makeButton(frame, "As Gambler", 100)
+  local simViewButton = makeButton(frame, "As Gambler", Layout.SIM_VIEW_WIDTH)
   simViewButton:SetPoint("LEFT", simulateButton, "RIGHT", 6, 0)
   simViewButton:SetScript("OnClick", function()
     if not ns.SimulateUI then
@@ -932,8 +961,46 @@ function UI.Create()
   end)
   frame.simViewButton = simViewButton
 
-  local botMinus = makeButton(frame, "-", 24)
-  botMinus:SetPoint("LEFT", simViewButton, "RIGHT", 6, 0)
+  local botTooltip = "Number of fake players in the simulation (0-10). 0 = just you."
+  local function showBotTooltip(owner)
+    if not GameTooltip then
+      return
+    end
+    if ns.Sizing and ns.Sizing.ApplyTooltip then
+      ns.Sizing.ApplyTooltip(GameTooltip)
+    end
+    GameTooltip:SetOwner(owner, "ANCHOR_RIGHT")
+    GameTooltip:SetText(botTooltip, 1, 1, 1, true)
+    GameTooltip:Show()
+  end
+  local function hideBotTooltip()
+    if GameTooltip then
+      GameTooltip:Hide()
+    end
+    if ns.Sizing and ns.Sizing.RestoreTooltip then
+      ns.Sizing.RestoreTooltip(GameTooltip)
+    end
+  end
+  local function bindBotTooltip(widget)
+    widget:EnableMouse(true)
+    widget:SetScript("OnEnter", showBotTooltip)
+    widget:SetScript("OnLeave", hideBotTooltip)
+  end
+
+  local botLabel = CreateFrame("Frame", nil, frame)
+  botLabel:SetSize(Layout.SIM_LABEL_WIDTH, 22)
+  botLabel:SetPoint("LEFT", simViewButton, "RIGHT", 6, 0)
+  local botLabelText = botLabel:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+  botLabelText:SetPoint("LEFT", 0, 0)
+  botLabelText:SetText("Bots:")
+  botLabelText:SetWordWrap(false)
+  botLabel.text = botLabelText
+  bindBotTooltip(botLabel)
+  frame.botLabel = botLabel
+
+  local botMinus = makeButton(frame, "-", Layout.SIM_BOT_BUTTON)
+  botMinus:SetPoint("LEFT", botLabel, "RIGHT", 4, 0)
+  bindBotTooltip(botMinus)
   botMinus:SetScript("OnClick", function()
     if ns.SimulateUI then
       ns.SimulateUI.SetBotCount((ns.SimulateUI.BotCount() or 0) - 1)
@@ -946,11 +1013,14 @@ function UI.Create()
 
   local botCountText = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
   botCountText:SetPoint("LEFT", botMinus, "RIGHT", 4, 0)
+  botCountText:SetWidth(Layout.SIM_COUNT_WIDTH)
+  botCountText:SetJustifyH("CENTER")
   botCountText:SetText("0")
   frame.botCountText = botCountText
 
-  local botPlus = makeButton(frame, "+", 24)
+  local botPlus = makeButton(frame, "+", Layout.SIM_BOT_BUTTON)
   botPlus:SetPoint("LEFT", botCountText, "RIGHT", 4, 0)
+  bindBotTooltip(botPlus)
   botPlus:SetScript("OnClick", function()
     if ns.SimulateUI then
       ns.SimulateUI.SetBotCount((ns.SimulateUI.BotCount() or 0) + 1)
@@ -1073,6 +1143,7 @@ local function setDealerShown(shown)
     frame.tabButton,
     frame.simulateButton,
     frame.simViewButton,
+    frame.botLabel,
     frame.botMinus,
     frame.botPlus,
     frame.botCountText,

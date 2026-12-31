@@ -6,6 +6,7 @@ local Simulate = {}
 Simulate.DEALER_ROLL = 67
 Simulate.MAX_BOTS = 10
 Simulate.ENTRY_SECONDS = 3
+Simulate.FAKE_DEALER = "SimDealer"
 
 local BOT_NAMES = {
   "SimAnn",
@@ -118,9 +119,286 @@ function Simulate.ApplyRoll(engine, name, roll)
   return engine:HandleRollMessage(message)
 end
 
-local addonName, ns = ...
-if type(ns) == "table" then
-  ns.Simulate = Simulate
+local loadedName, loadedNs = ...
+
+local function gamblerApi()
+  if type(loadedNs) == "table" and loadedNs.Gambler then
+    return loadedNs.Gambler
+  end
+  return _G.KSOM_Gambler
+end
+
+local JOIN_EVENTS = {
+  CHAT_MSG_SAY = true,
+  CHAT_MSG_PARTY = true,
+  CHAT_MSG_PARTY_LEADER = true,
+  CHAT_MSG_RAID = true,
+  CHAT_MSG_RAID_LEADER = true,
+  CHAT_MSG_GUILD = true,
+}
+
+local function shortKey(name)
+  name = tostring(name or "")
+  local short = name:match("^([^%-]+)") or name
+  return string.lower(short)
+end
+
+function Simulate.IsOwnMessage(sender, playerName)
+  if not sender or not playerName or sender == "" or playerName == "" then
+    return false
+  end
+  return shortKey(sender) == shortKey(playerName)
+end
+
+-- During a simulation, only the local player's own "1" or "-1" joins or leaves.
+-- Other people's chat is ignored. Nothing is sent back to chat.
+function Simulate.HandlePlayerChat(engine, event, message, sender, playerName)
+  if not engine or not JOIN_EVENTS[event] then
+    return "ignored"
+  end
+  if not Simulate.IsOwnMessage(sender, playerName) then
+    return "ignored"
+  end
+  local text = tostring(message or ""):gsub("^%s+", ""):gsub("%s+$", "")
+  if text ~= "1" and text ~= "-1" then
+    return "ignored"
+  end
+  return engine:HandleChat(playerName, text)
+end
+
+function Simulate.GamblerMeta()
+  return {
+    sender = Simulate.FAKE_DEALER,
+    channel = "SIM",
+    simulation = true,
+  }
+end
+
+local function markSimulation(session)
+  session = session or {}
+  session.simulation = true
+  session.source = "simulation"
+  session.dealer = Simulate.FAKE_DEALER
+  return session
+end
+
+-- Rebuild the gambler session from the local sim engine by injecting the same
+-- events a real dealer would announce. Nothing is sent to chat or addon channels.
+function Simulate.GamblerSessionFromEngine(engine, options)
+  options = options or {}
+  local Gambler = gamblerApi()
+  if not Gambler or not engine or not engine.GetSnapshot then
+    return markSimulation(Gambler and Gambler.NewSession and Gambler.NewSession() or { active = false, state = "idle" })
+  end
+  local snapshot = engine:GetSnapshot()
+  local session = Gambler.NewSession()
+  if not snapshot.state or snapshot.state == "IDLE" then
+    return markSimulation(session)
+  end
+
+  session = Gambler.ApplyAnnouncement(session, {
+    kind = "open",
+    mode = snapshot.mode or "highlow",
+    forFun = snapshot.forFun and true or false,
+    casinoName = options.casinoName,
+    dealerName = options.dealerName,
+    dealerTitle = options.dealerTitle,
+    wager = snapshot.wager,
+    entrySeconds = options.entrySeconds or Simulate.ENTRY_SECONDS,
+  }, Simulate.GamblerMeta())
+  markSimulation(session)
+  if options.entryLeft ~= nil then
+    session.entryLeft = options.entryLeft
+  end
+
+  for i = 1, #(snapshot.entrants or {}) do
+    Gambler.ApplyJoin(session, snapshot.entrants[i].name, "1")
+  end
+
+  if snapshot.state == "ACCEPTING_ENTRIES" then
+    return session
+  end
+
+  if snapshot.deathroll then
+    local first = snapshot.firstPlayer or (snapshot.entrants[1] and snapshot.entrants[1].name)
+    Gambler.ApplyAnnouncement(session, {
+      kind = "death_start",
+      first = first,
+      range = snapshot.startRoll or snapshot.wager,
+    }, Simulate.GamblerMeta())
+    session.currentTurn = snapshot.currentTurn or session.currentTurn
+    session.currentMax = snapshot.currentMax or session.currentMax
+  else
+    Gambler.ApplyAnnouncement(session, {
+      kind = "start",
+      count = #(snapshot.entrants or {}),
+      range = snapshot.wager,
+    }, Simulate.GamblerMeta())
+  end
+
+  if snapshot.state == "TIEBREAKER" then
+    local names = {}
+    for i = 1, #(snapshot.entrants or {}) do
+      local entry = snapshot.entrants[i]
+      if entry.status == "tie_waiting" or entry.status == "tie_rolled" then
+        names[#names + 1] = entry.name
+      end
+    end
+    Gambler.ApplyAnnouncement(session, {
+      kind = "tie",
+      names = names,
+      range = snapshot.wager,
+    }, Simulate.GamblerMeta())
+  end
+
+  for i = 1, #(snapshot.entrants or {}) do
+    local entry = snapshot.entrants[i]
+    local roll = entry.tieRoll or entry.roll
+    if roll ~= nil then
+      local maxRoll = snapshot.wager
+      if snapshot.deathroll then
+        maxRoll = snapshot.currentMax or snapshot.startRoll or snapshot.wager
+      end
+      -- Deathroll turn checks would reject out-of-order replay. Record the roll directly.
+      if snapshot.deathroll then
+        session.rolls[entry.name] = roll
+      else
+        Gambler.ApplyRoll(session, entry.name, roll, 1, maxRoll)
+      end
+    end
+  end
+
+  if snapshot.state == "COMPLETE" and snapshot.result then
+    local result = snapshot.result
+    session = Gambler.ApplyAnnouncement(session, {
+      kind = "result",
+      winner = result.winner,
+      loser = result.loser,
+      high = result.high,
+      low = result.low,
+      payout = result.payout,
+      push = result.push,
+      practice = result.practice,
+      forFun = result.forFun,
+      player = result.player,
+      deathroll = result.deathroll,
+    }, Simulate.GamblerMeta())
+    session.result = result
+    markSimulation(session)
+  end
+
+  session.entryLeft = snapshot.state == "ACCEPTING_ENTRIES" and (options.entryLeft or session.entryLeft) or nil
+  return markSimulation(session)
+end
+
+-- Synchronous dealer-view simulation for tests. Ten bots join, rolls happen,
+-- and the engine result is the winner the pop-up would show.
+function Simulate.RunDealerView(options)
+  options = options or {}
+  local Engine = options.engineModule or _G.KSOM_Engine
+  local player = options.playerName or "Colin"
+  local bots = Simulate.ClampBots(options.botCount or 10)
+  local wager = tonumber(options.wager) or 100
+  local engine = Engine.new({ simulation = true, rollFormat = "%s rolls %d (%d-%d)" })
+  engine:OpenEntries(wager, "RAID", false, { mode = "highlow" })
+  engine.simulation = true
+  local opened = engine:GetSnapshot()
+  if options.joinPlayer ~= false then
+    engine:HandleChat(player, "1")
+  end
+  for i = 1, bots do
+    engine:HandleChat(Simulate.BotName(i), "1")
+  end
+  local filled = engine:GetSnapshot()
+  engine:StartRolls()
+  if options.joinPlayer ~= false then
+    Simulate.ApplyRoll(engine, player, Simulate.DealerRoll(wager, false))
+  end
+  local guard = 0
+  while engine:GetState() ~= "COMPLETE" and guard < 40 do
+    local pending = engine:GetPendingRollers()
+    if #pending == 0 then
+      break
+    end
+    Simulate.ApplyRoll(engine, pending[1], Simulate.BotRoll(wager, options.random or function()
+      return 15 + (guard % 40)
+    end))
+    guard = guard + 1
+  end
+  return {
+    engine = engine,
+    opened = opened,
+    filled = filled,
+    finished = engine:GetSnapshot(),
+    winnerShown = engine.result ~= nil and engine.result.winner ~= nil,
+  }
+end
+
+-- Synchronous gambler-view simulation for tests. The UI runner uses the same
+-- session builder and steps the engine on timers.
+function Simulate.RunGamblerView(options)
+  options = options or {}
+  local Engine = options.engineModule or _G.KSOM_Engine
+  local player = options.playerName or "Colin"
+  local bots = Simulate.ClampBots(options.botCount or 1)
+  local wager = tonumber(options.wager) or 100
+  local engine = Engine.new({ simulation = true, rollFormat = "%s rolls %d (%d-%d)" })
+  engine:OpenEntries(wager, "RAID", options.forFun and true or false, { mode = options.mode or "highlow" })
+  engine.simulation = true
+
+  local function sessionNow(entryLeft)
+    return Simulate.GamblerSessionFromEngine(engine, {
+      casinoName = options.casinoName or "Lucky Shoe",
+      dealerName = options.dealerName or "Kurt",
+      entryLeft = entryLeft,
+    })
+  end
+
+  local opened = sessionNow(Simulate.ENTRY_SECONDS)
+  engine:HandleChat(player, "1")
+  local joined = sessionNow(Simulate.ENTRY_SECONDS)
+  for i = 1, bots do
+    engine:HandleChat(Simulate.BotName(i), "1")
+  end
+  local filled = sessionNow(0)
+  engine:StartRolls()
+  local rolling = sessionNow(nil)
+  local playerRoll = Simulate.DealerRoll(wager, false)
+  Simulate.ApplyRoll(engine, player, playerRoll)
+  local afterPlayer = sessionNow(nil)
+  local guard = 0
+  while engine:GetState() ~= "COMPLETE" and guard < 40 do
+    local pending = engine:GetPendingRollers()
+    local nextName
+    for i = 1, #pending do
+      if pending[i] ~= player then
+        nextName = pending[i]
+        break
+      end
+    end
+    if not nextName then
+      break
+    end
+    Simulate.ApplyRoll(engine, nextName, Simulate.BotRoll(wager, options.random or function()
+      return 20
+    end))
+    guard = guard + 1
+  end
+  local finished = sessionNow(nil)
+  return {
+    engine = engine,
+    opened = opened,
+    joined = joined,
+    filled = filled,
+    rolling = rolling,
+    afterPlayer = afterPlayer,
+    finished = finished,
+    playerRoll = playerRoll,
+  }
+end
+
+if type(loadedNs) == "table" then
+  loadedNs.Simulate = Simulate
 else
   _G.KSOM_Simulate = Simulate
 end

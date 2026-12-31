@@ -10,6 +10,8 @@ end
 
 local ROOT = scriptDir() .. "/.."
 local Engine = dofile(ROOT .. "/KurtStillOwesMe/Core/Engine.lua")
+_G.KSOM_Engine = Engine
+dofile(ROOT .. "/KurtStillOwesMe/Core/Gambler.lua")
 local Simulate = dofile(ROOT .. "/KurtStillOwesMe/Core/Simulate.lua")
 
 local passed = 0
@@ -152,6 +154,118 @@ do
   eq("natural finish restores mode buttons", finished.mode, idle.mode)
   local stuck = Simulate.DealerControls("COMPLETE", true)
   ok("a finished sim that stays active would keep Open Entries disabled", stuck.open == false)
+end
+
+do
+  local run = Simulate.RunGamblerView({
+    playerName = "Colin",
+    botCount = 1,
+    wager = 100,
+    dealerName = "Colin",
+    casinoName = "Lucky Shoe",
+  })
+  ok("gambler sim opens past waiting", run.opened.active == true and run.opened.state == "entries")
+  eq("gambler sim marks the session as a simulation", run.opened.simulation, true)
+  eq("gambler sim uses the fake dealer", run.opened.dealer, "SimDealer")
+  ok("player join is recorded", run.joined.entrants[1] == "Colin")
+  eq("entries close into rolling", run.rolling.state, "rolling")
+  eq("player simulation roll is 67", run.afterPlayer.rolls.Colin, 67)
+  eq("gambler sim reaches a winner", run.finished.state, "complete")
+  ok("gambler sim names a winner", run.finished.result and run.finished.result.winner ~= nil)
+  eq("gambler sim player roll stays 67", run.playerRoll, 67)
+  ok("same dealer name does not block the gambler sim", run.finished.active == false and run.finished.state == "complete")
+end
+
+do
+  local engine = Engine.new({ simulation = true })
+  engine:OpenEntries(100, "RAID", false, { mode = "highlow" })
+  local joined = Simulate.HandlePlayerChat(engine, "CHAT_MSG_SAY", "1", "Colin-Realm", "Colin")
+  eq("own say message joins the simulation", joined, "entered")
+  local names = engine:GetEntrantNames()
+  eq("own say join adds the player", names[1], "Colin")
+  local ignored = Simulate.HandlePlayerChat(engine, "CHAT_MSG_SAY", "1", "SimAnn", "Colin")
+  eq("another sender's say message is ignored", ignored, "ignored")
+  eq("ignored sender is not added", #engine:GetEntrantNames(), 1)
+  local left = Simulate.HandlePlayerChat(engine, "CHAT_MSG_SAY", "-1", "Colin", "Colin")
+  eq("own opt-out leaves the simulation", left, "left")
+  eq("opt-out removes the player", #engine:GetEntrantNames(), 0)
+  local botsOnly = Engine.new({ simulation = true })
+  botsOnly:OpenEntries(100, "RAID", false, { mode = "highlow" })
+  botsOnly:HandleChat("SimAnn", "1")
+  ok("dealer sim can start with only bots", botsOnly:StartRolls() == true)
+  Simulate.ApplyRoll(botsOnly, "SimAnn", 20)
+  eq("bots-only dealer sim reaches a winner", botsOnly:GetState(), "COMPLETE")
+end
+
+do
+  local run = Simulate.RunDealerView({
+    playerName = "Colin",
+    botCount = 10,
+    wager = 100,
+  })
+  eq("dealer sim opens with no entrants yet", #(run.opened.entrants or {}), 0)
+  eq("dealer sim seats the player and 10 bots", #(run.filled.entrants or {}), 11)
+  ok("dealer sim records rolls", run.finished.state == "COMPLETE")
+  ok("dealer sim shows a winner", run.winnerShown == true)
+  ok("dealer sim result is marked simulation", run.finished.result and run.finished.result.simulation == true)
+  local rolled = 0
+  for i = 1, #(run.finished.entrants or {}) do
+    if run.finished.entrants[i].roll ~= nil then
+      rolled = rolled + 1
+    end
+  end
+  eq("dealer sim records a roll for every entrant", rolled, 11)
+end
+
+do
+  local ns = {
+    Compat = {
+      PlayerFullName = function()
+        return "Colin"
+      end,
+      Print = function() end,
+      After = function(_, callback)
+        -- Leave timers unscheduled so the sim stays stalled.
+      end,
+      GetRollFormat = function()
+        return "%s rolls %d (%d-%d)"
+      end,
+    },
+    Database = {
+      Settings = function()
+        return {
+          forFun = false,
+          defaultWager = 100,
+          lastChannel = "RAID",
+          gameMode = "highlow",
+          casinoName = "Lucky Shoe",
+          dealerName = "Kurt",
+        }
+      end,
+    },
+    Engine = Engine,
+    Simulate = Simulate,
+    UI = {
+      Refresh = function() end,
+      RefreshDealerControls = function() end,
+    },
+  }
+  local chunk = assert(loadfile(ROOT .. "/KurtStillOwesMe/UI/Simulate.lua"))
+  chunk("KurtStillOwesMe", ns)
+  local runner = ns.SimulateUI
+  runner.SetView("dealer")
+  runner.SetBotCount(10)
+  ok("dealer sim starts", runner.Start() == true)
+  ok("started sim is active", runner.IsActive() == true)
+  eq("stalled sim has not seated bots yet", #runner.Engine():GetEntrantNames(), 0)
+  runner.Stop()
+  ok("stop clears a stalled sim", runner.IsActive() == false)
+  ok("stop leaves the sim engine idle", runner.Engine() == nil)
+  local idle = Simulate.DealerControls("IDLE", runner.IsActive())
+  ok("stop restores Open Entries", idle.open == true)
+  ok("stop restores Simulate", idle.simulate == true)
+  runner.EndSimulation("quiet")
+  ok("a second stop stays idle", runner.IsActive() == false)
 end
 
 io.stdout:write(string.format("\n%d passed, %d failed\n", passed, failed))

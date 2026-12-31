@@ -11,7 +11,7 @@ Layout.DEFAULT_WIDTH = 480
 Layout.DEFAULT_HEIGHT = 560
 Layout.MIN_WIDTH = 440
 -- Tabs sit inside the window, so the minimum height keeps room for the list.
-Layout.MIN_HEIGHT = 470
+Layout.MIN_HEIGHT = 490
 -- Fallback caps used only when the screen size is unknown.
 Layout.MAX_WIDTH = 720
 Layout.MAX_HEIGHT = 860
@@ -53,7 +53,13 @@ Layout.SCROLLBAR_GUTTER = 22
 -- kept under the list for the status line and the two button rows.
 Layout.HEADER_BOTTOM = 239
 Layout.FOOTER_HEIGHT = 28
-Layout.BUTTON_BLOCK = 70
+Layout.BUTTON_BLOCK = 98
+Layout.SIM_BUTTON_WIDTH = 90
+Layout.SIM_VIEW_WIDTH = 100
+Layout.SIM_BOT_BUTTON = 24
+Layout.SIM_COUNT_WIDTH = 20
+Layout.SIM_LABEL_WIDTH = 36
+Layout.SIM_GAP = 6
 Layout.LIST_GAP = 8
 Layout.MIN_VISIBLE_ROWS = 5
 
@@ -512,6 +518,36 @@ end
 
 function Layout.ModeRowFits(frameWidth, flavorWidth, inset)
   return Layout.ModeRowWidth(frameWidth, flavorWidth, inset) <= Layout.ContentWidth(frameWidth, inset) + 8
+end
+
+function Layout.SimLabelWidth(textSize)
+  return Layout.Scaled(Layout.SIM_LABEL_WIDTH, textSize)
+end
+
+function Layout.SimCountWidth(textSize)
+  return Layout.Scaled(Layout.SIM_COUNT_WIDTH, textSize)
+end
+
+-- Simulate, view, Bots label, and the - count + spinner on one row.
+function Layout.SimRowWidth(textSize)
+  local gap = Layout.SIM_GAP
+  return Layout.SIM_BUTTON_WIDTH
+    + gap
+    + Layout.SIM_VIEW_WIDTH
+    + gap
+    + Layout.SimLabelWidth(textSize)
+    + 4
+    + Layout.SIM_BOT_BUTTON
+    + 4
+    + Layout.SimCountWidth(textSize)
+    + 4
+    + Layout.SIM_BOT_BUTTON
+end
+
+function Layout.SimRowFits(frameWidth, textSize)
+  frameWidth = tonumber(frameWidth) or Layout.DEFAULT_WIDTH
+  local available = frameWidth - (Layout.CONTENT_INSET * 2)
+  return Layout.SimRowWidth(textSize) <= available
 end
 
 function Layout.ButtonTextWidth(buttonWidth)

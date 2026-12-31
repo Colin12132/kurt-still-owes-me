@@ -1120,6 +1120,12 @@ local function handleSlash(msg)
     end
     return
   end
+  if command == "stopsim" then
+    if ns.SimulateUI and ns.SimulateUI.Stop then
+      ns.SimulateUI.Stop()
+    end
+    return
+  end
   if command == "config" or command == "settings" or command == "options" then
     if SettingsPanel and SettingsPanel.Open then
       SettingsPanel.Open()
@@ -1143,6 +1149,9 @@ eventFrame:SetScript("OnEvent", function(_, event, ...)
     ns.engine = Engine.new({ rollFormat = Compat.GetRollFormat() })
     ensureThrottle()
     Controller.StopEntryTimer()
+    if ns.SimulateUI and ns.SimulateUI.EndSimulation then
+      ns.SimulateUI.EndSimulation("quiet")
+    end
     SLASH_KURTSTILLOWESME1 = "/ksom"
     SLASH_KURTSTILLOWESME2 = "/kurt"
     SlashCmdList.KURTSTILLOWESME = handleSlash
@@ -1265,6 +1274,10 @@ eventFrame:SetScript("OnEvent", function(_, event, ...)
   end
 
   if CHAT_EVENTS[event] then
+    if ns.SimulateUI and ns.SimulateUI.IsActive and ns.SimulateUI.IsActive() and ns.SimulateUI.HandlePlayerChat then
+      ns.SimulateUI.HandlePlayerChat(event, ...)
+      return
+    end
     if GamblerUI and GamblerUI.HandleChat then
       GamblerUI.HandleChat(event, ...)
     end
