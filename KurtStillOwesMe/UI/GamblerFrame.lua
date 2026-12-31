@@ -562,10 +562,11 @@ function GamblerUI.Create()
   end)
   frame.resizeGrip = grip
 
+  Tabs.CreateBar(frame)
   frame.tabs = {}
 
   local function makeTab(id, text, index)
-    local tab = Tabs.Create(frame, "KurtOwesMeGoldGamblerFrameTab" .. index, text, function()
+    local tab = Tabs.Create(frame.tabBar, "KurtOwesMeGoldGamblerFrameTab" .. index, text, function()
       GamblerUI.SelectTab(id)
     end)
     tab:SetID(index)
@@ -579,7 +580,7 @@ function GamblerUI.Create()
 
   local portrait = frame:CreateTexture(nil, "ARTWORK")
   portrait:SetSize(48, 48)
-  portrait:SetPoint("TOPLEFT", frame, "TOPLEFT", 12, -Layout.CONTENT_TOP)
+  Tabs.PlaceBelowBar(portrait, frame)
   frame.portrait = portrait
 
   local subtitle = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
