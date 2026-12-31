@@ -425,6 +425,7 @@ function StatsTab.Create(frame)
   panel:Hide()
   frame.statsPanel = panel
 
+  panel.hostFrame = frame
   panel.summaryLines = {}
   for i = 1, 4 do
     local line = panel:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
@@ -433,10 +434,13 @@ function StatsTab.Create(frame)
     line:SetJustifyH("LEFT")
     panel.summaryLines[i] = line
   end
+  if ns.StatsGraphs and ns.StatsGraphs.Create then
+    ns.StatsGraphs.Create(panel)
+  end
 
   local playersButton = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
   playersButton:SetSize(80, 20)
-  playersButton:SetPoint("TOPLEFT", panel, "TOPLEFT", 0, -60)
+  playersButton:SetPoint("TOPLEFT", panel, "TOPLEFT", 0, -200)
   playersButton:SetText("Players")
   playersButton:SetScript("OnClick", function()
     sortState.view = "players"
@@ -656,6 +660,9 @@ function StatsTab.Refresh(frame)
   local lines = Stats.SummaryLines(view.summary, Engine.FormatGold, dealerName)
   for i = 1, #panel.summaryLines do
     panel.summaryLines[i]:SetText(lines[i] or "")
+  end
+  if ns.StatsGraphs and ns.StatsGraphs.Refresh then
+    ns.StatsGraphs.Refresh(panel, view.history, dealerName, filter)
   end
 
   rebuildHeaders(panel, frame)

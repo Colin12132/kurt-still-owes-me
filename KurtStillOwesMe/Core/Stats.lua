@@ -698,6 +698,147 @@ function Stats.HistoryLabel(entry)
   return "High-Low"
 end
 
+local function namesMatch(a, b)
+  if type(a) ~= "string" or type(b) ~= "string" then
+    return false
+  end
+  local left = string.lower((a:gsub("%s+", ""):match("^([^%-]+)") or a))
+  local right = string.lower((b:gsub("%s+", ""):match("^([^%-]+)") or b))
+  return left ~= "" and left == right
+end
+
+function Stats.RoundNet(entry, playerName)
+  entry = entry or {}
+  Stats.MigrateHistoryEntry(entry)
+  if entry.practice or entry.forFun or entry.push then
+    return 0
+  end
+  local amount = num(entry.amount or entry.payout)
+  if amount <= 0 then
+    return 0
+  end
+  if namesMatch(entry.winner, playerName) then
+    return amount
+  end
+  if namesMatch(entry.loser, playerName) then
+    return -amount
+  end
+  return 0
+end
+
+function Stats.ChartSeries(history, playerName, filter, limit)
+  history = Stats.FilterHistory(history or {}, filter)
+  limit = tonumber(limit)
+  local start = 1
+  if limit and limit > 0 and #history > limit then
+    start = #history - limit + 1
+  end
+  local points = {}
+  local running = 0
+  local minValue, maxValue = 0, 0
+  for i = start, #history do
+    running = running + Stats.RoundNet(history[i], playerName)
+    points[#points + 1] = {
+      index = #points + 1,
+      net = running,
+      date = history[i].date or "",
+    }
+    if running < minValue then
+      minValue = running
+    end
+    if running > maxValue then
+      maxValue = running
+    end
+  end
+  return {
+    points = points,
+    min = minValue,
+    max = maxValue,
+    empty = #points == 0,
+  }
+end
+
+function Stats.ModeBars(history, playerName, filter)
+  history = Stats.FilterHistory(history or {}, filter)
+  local modes = {
+    { key = "highlow", label = "High-Low", wins = 0, losses = 0 },
+    { key = "fun", label = "For Fun", wins = 0, losses = 0 },
+    { key = "deathroll", label = "Deathroll", wins = 0, losses = 0 },
+    { key = "practice", label = "Practice", wins = 0, losses = 0 },
+  }
+  local byKey = {}
+  for i = 1, #modes do
+    byKey[modes[i].key] = modes[i]
+  end
+  for i = 1, #history do
+    local entry = history[i]
+    local mode = byKey[Stats.GameType(entry)]
+    if mode then
+      if namesMatch(entry.winner, playerName) or (entry.practice and namesMatch(entry.player, playerName)) then
+        mode.wins = mode.wins + 1
+      elseif namesMatch(entry.loser, playerName) then
+        mode.losses = mode.losses + 1
+      end
+    end
+  end
+  local maxValue = 0
+  for i = 1, #modes do
+    if modes[i].wins > maxValue then
+      maxValue = modes[i].wins
+    end
+    if modes[i].losses > maxValue then
+      maxValue = modes[i].losses
+    end
+  end
+  return { modes = modes, max = maxValue, empty = #history == 0 }
+end
+
+function Stats.ExtraSummary(history, playerName, filter)
+  history = Stats.FilterHistory(history or {}, filter)
+  local biggestWin, biggestLoss = 0, 0
+  local streak, bestStreak = 0, 0
+  local counts = { highlow = 0, fun = 0, deathroll = 0, practice = 0 }
+  for i = 1, #history do
+    local entry = history[i]
+    local mode = Stats.GameType(entry)
+    counts[mode] = (counts[mode] or 0) + 1
+    local net = Stats.RoundNet(entry, playerName)
+    if net > biggestWin then
+      biggestWin = net
+    end
+    if -net > biggestLoss then
+      biggestLoss = -net
+    end
+    local won = namesMatch(entry.winner, playerName)
+    local lost = namesMatch(entry.loser, playerName)
+    if won then
+      streak = streak + 1
+      if streak > bestStreak then
+        bestStreak = streak
+      end
+    elseif lost then
+      streak = 0
+    end
+  end
+  local favorite, favoriteCount = nil, 0
+  local order = { "highlow", "fun", "deathroll", "practice" }
+  for i = 1, #order do
+    local key = order[i]
+    if (counts[key] or 0) > favoriteCount then
+      favorite = key
+      favoriteCount = counts[key]
+    end
+  end
+  return {
+    biggestWin = biggestWin,
+    biggestLoss = biggestLoss,
+    longestWinStreak = bestStreak,
+    favoriteMode = favorite,
+    favoriteLabel = favorite and Stats.FilterLabel(favorite) or "None yet",
+    empty = #history == 0,
+  }
+end
+
 local addonName, ns = ...
 if type(ns) == "table" then
   ns.Stats = Stats

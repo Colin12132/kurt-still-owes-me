@@ -334,6 +334,30 @@ Settings.SCHEMA = {
     label = "Casino icon",
     tooltip = "Icon file ID used when Picture source is Pick an icon.",
   },
+  {
+    key = "allowTabs",
+    kind = "boolean",
+    default = false,
+    label = "Allow tabs",
+    tooltip = "Let the dealer put a loser's gold on tab, up to the max tab per player.",
+  },
+  {
+    key = "maxTabPerPlayer",
+    kind = "number",
+    default = 10000,
+    min = 1,
+    max = 1000000,
+    step = 100,
+    label = "Max tab per player",
+    tooltip = "Most gold one player can owe on tab.",
+  },
+  {
+    key = "blockOverTabLimit",
+    kind = "boolean",
+    default = false,
+    label = "Block joins over the tab limit",
+    tooltip = "Off warns a player who is over the tab limit. On also blocks them from joining.",
+  },
 }
 
 -- Saved window placement. These are migrated, but they are not Options controls.
@@ -634,23 +658,22 @@ function Settings.Migrate(settings)
   return settings
 end
 
--- Existing saves without a role become Dealer. A brand-new install waits for the prompt.
+-- Role is per character. A character with no setup yet sees the wizard once.
 function Settings.ApplyRoleDefault(settings, freshInstall)
   settings = settings or {}
-  if settings.role == "dealer" or settings.role == "gambler" then
+  if settings.setupDone then
     settings.needsRolePrompt = false
     settings.roleChosen = true
+    if settings.role ~= "dealer" and settings.role ~= "gambler" then
+      settings.role = "dealer"
+    end
     return settings
   end
-  if freshInstall then
+  settings.needsRolePrompt = true
+  settings.roleChosen = false
+  if freshInstall and settings.role ~= "dealer" and settings.role ~= "gambler" then
     settings.role = nil
-    settings.needsRolePrompt = true
-    settings.roleChosen = false
-    return settings
   end
-  settings.role = "dealer"
-  settings.needsRolePrompt = false
-  settings.roleChosen = true
   return settings
 end
 

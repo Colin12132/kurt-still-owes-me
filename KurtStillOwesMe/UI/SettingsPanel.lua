@@ -494,6 +494,28 @@ function Panel.Register()
 
     if layout and layout.AddInitializer and CreateSettingsButtonInitializer then
       layout:AddInitializer(CreateSettingsButtonInitializer(
+        "Run setup again",
+        "Run setup again",
+        function()
+          if ns.SetupWizard and ns.SetupWizard.Show then
+            ns.SetupWizard.Show()
+          end
+        end,
+        "Open the per-character setup wizard again.",
+        true
+      ))
+      layout:AddInitializer(CreateSettingsButtonInitializer(
+        "Edit flavor lines",
+        "Edit flavor lines",
+        function()
+          if ns.FlavorEditor and ns.FlavorEditor.Open then
+            ns.FlavorEditor.Open()
+          end
+        end,
+        "Add, edit, or delete the dealer flavor lines.",
+        true
+      ))
+      layout:AddInitializer(CreateSettingsButtonInitializer(
         "Reset window",
         "Reset window",
         function()

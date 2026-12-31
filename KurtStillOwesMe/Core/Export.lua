@@ -199,6 +199,23 @@ function Export.DealerTotalsCsv(playerRows, history)
   return Export.Join(rows)
 end
 
+function Export.DealerTabsCsv(rows)
+  local lines = {
+    Export.Row({ "player", "owed", "date", "round" }),
+  }
+  rows = rows or {}
+  for i = 1, #rows do
+    local row = rows[i]
+    lines[#lines + 1] = Export.Row({
+      row.name or "",
+      Export.PlainNumber(row.owed or 0),
+      row.date or "",
+      row.round or "",
+    })
+  end
+  return Export.Join(lines)
+end
+
 function Export.GamblerHistoryCsv(history)
   local rows = {
     Export.Row({

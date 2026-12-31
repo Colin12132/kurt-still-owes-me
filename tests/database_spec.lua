@@ -21,6 +21,10 @@ _G.KSOM_KurtList = KurtList
 local Debts = dofile(ROOT .. "/KurtStillOwesMe/Core/Debts.lua")
 _G.KSOM_Debts = Debts
 KurtStillOwesMeDB = {}
+KurtStillOwesMeCharDB = {}
+dofile(ROOT .. "/KurtStillOwesMe/Core/FlavorLines.lua")
+dofile(ROOT .. "/KurtStillOwesMe/Core/TabLedger.lua")
+dofile(ROOT .. "/KurtStillOwesMe/Core/CharStore.lua")
 local Database = dofile(ROOT .. "/KurtStillOwesMe/Core/Database.lua")
 
 local passed = 0

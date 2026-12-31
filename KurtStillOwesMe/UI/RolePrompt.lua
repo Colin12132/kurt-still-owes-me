@@ -77,6 +77,9 @@ function RolePrompt.Show()
 end
 
 function RolePrompt.ShowIfNeeded()
+  if ns.SetupWizard and ns.SetupWizard.ShowIfNeeded then
+    return ns.SetupWizard.ShowIfNeeded()
+  end
   local settings = Database.Settings()
   if settings and settings.needsRolePrompt then
     RolePrompt.Show()

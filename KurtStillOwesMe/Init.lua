@@ -695,7 +695,106 @@ function Controller.ScanMailbox()
   refresh()
 end
 
+function Controller.DisplayPlayerName(name)
+  local CharStore = ns.CharStore
+  local db = Database.Get()
+  local nickname = db.nicknames and db.nicknames[string.lower((tostring(name or ""):match("^([^%-]+)") or ""))]
+  if CharStore and CharStore.DisplayName then
+    return CharStore.DisplayName(name, nickname)
+  end
+  return name
+end
+
+function Controller.BroadcastNickname()
+  local CharStore = ns.CharStore
+  if not CharStore or not C_ChatInfo or not C_ChatInfo.SendAddonMessage then
+    return
+  end
+  local nickname = CharStore.SanitizeNickname(Database.Settings().gamblerNickname)
+  if nickname == "" then
+    return
+  end
+  local now = time and time() or 0
+  if ns.lastNickBroadcast and now - ns.lastNickBroadcast < 30 then
+    return
+  end
+  ns.lastNickBroadcast = now
+  local channel = (ns.engine and ns.engine.channel) or Database.Settings().lastChannel or "RAID"
+  if channel == "SAY" then
+    channel = "PARTY"
+  end
+  C_ChatInfo.SendAddonMessage(CharStore.ADDON_PREFIX, CharStore.EncodeNick(nickname), channel)
+end
+
+function Controller.HandleNickname(prefix, message, sender)
+  local CharStore = ns.CharStore
+  if not CharStore or prefix ~= CharStore.ADDON_PREFIX then
+    return false
+  end
+  local nickname = CharStore.DecodeNick(message)
+  if not nickname or nickname == "" or not sender then
+    return true
+  end
+  local key = string.lower((tostring(sender):match("^([^%-]+)") or sender))
+  Database.Get().nicknames[key] = nickname
+  refresh()
+  return true
+end
+
+function Controller.PutDebtOnTab(debtId)
+  local TabLedger = ns.TabLedger
+  local settings = Database.Settings()
+  if not TabLedger then
+    return false
+  end
+  local debt = Debts and Debts.FindById and Debts.FindById(Database.Debts(), debtId)
+  if not debt then
+    Compat.Print("That debt is gone.")
+    return false
+  end
+  local amount = Debts.Remaining(debt)
+  local stamp = { time = time and time() or nil, date = debt.date }
+  local entry, err = TabLedger.Add(
+    Database.Get().tabLedger,
+    debt.loser,
+    amount,
+    stamp,
+    "Debt " .. tostring(debt.id),
+    settings.maxTabPerPlayer,
+    settings.allowTabs == true,
+    Controller.DealerRealm()
+  )
+  if not entry then
+    Compat.Print(err or "Could not put that on tab.")
+    return false
+  end
+  debt.onTab = true
+  Compat.Print((debt.loser or "That player") .. " now has " .. tostring(amount) .. "g on tab.")
+  refresh()
+  return true
+end
+
+function Controller.TabWarning(name)
+  local TabLedger = ns.TabLedger
+  local settings = Database.Settings()
+  if not TabLedger or settings.allowTabs ~= true then
+    return false
+  end
+  if not TabLedger.OverLimit(Database.Get().tabLedger, name, settings.maxTabPerPlayer, Controller.DealerRealm()) then
+    return false
+  end
+  local dealer = "Kurt"
+  if ns.Settings and ns.Settings.DealerName then
+    dealer = ns.Settings.DealerName(settings.dealerName)
+  end
+  Announcer.Send(ns.engine and ns.engine.channel or "SAY", "[KSOM] " .. dealer .. " says " .. tostring(name) .. " is over the tab limit.")
+  return settings.blockOverTabLimit == true
+end
+
 function Controller.HandleAddonMessage(prefix, message, _, sender)
+  if Controller.HandleNickname(prefix, message, sender) then
+    return
+  end
   if not Debts or prefix ~= Debts.ADDON_PREFIX then
     return
   end
@@ -762,6 +861,10 @@ function Controller.HandleChatEvent(event, message, sender)
     return
   end
   if state == Engine.STATE.ACCEPTING_ENTRIES and Controller.BlockKurtListEntry(name, message) then
+    refresh()
+    return
+  end
+  if state == Engine.STATE.ACCEPTING_ENTRIES and Controller.TabWarning(name) then
     refresh()
     return
   end
@@ -992,6 +1095,12 @@ local function handleSlash(msg)
     end
     return
   end
+  if command == "setup" then
+    if ns.SetupWizard and ns.SetupWizard.Show then
+      ns.SetupWizard.Show()
+    end
+    return
+  end
   if command == "config" or command == "settings" or command == "options" then
     if SettingsPanel and SettingsPanel.Open then
       SettingsPanel.Open()
@@ -1064,6 +1173,10 @@ eventFrame:SetScript("OnEvent", function(_, event, ...)
     if C_ChatInfo and C_ChatInfo.RegisterAddonMessagePrefix and Gambler then
       C_ChatInfo.RegisterAddonMessagePrefix(Gambler.ADDON_PREFIX)
     end
+    if C_ChatInfo and C_ChatInfo.RegisterAddonMessagePrefix and ns.CharStore then
+      C_ChatInfo.RegisterAddonMessagePrefix(ns.CharStore.ADDON_PREFIX)
+    end
+    Controller.BroadcastNickname()
     Controller.CheckDebtDeadlines()
     if C_Timer and C_Timer.NewTicker then
       C_Timer.NewTicker(60, function()

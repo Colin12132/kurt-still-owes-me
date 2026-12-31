@@ -14,6 +14,8 @@ local Engine = dofile(ROOT .. "/KurtStillOwesMe/Core/Engine.lua")
 _G.KSOM_Engine = Engine
 local Settings = dofile(ROOT .. "/KurtStillOwesMe/Core/Settings.lua")
 _G.KSOM_Settings = Settings
+local FlavorLines = dofile(ROOT .. "/KurtStillOwesMe/Core/FlavorLines.lua")
+_G.KSOM_FlavorLines = FlavorLines
 local Announcer = dofile(ROOT .. "/KurtStillOwesMe/Core/Announcer.lua")
 
 local passed = 0
@@ -69,7 +71,7 @@ do
   local messages = Announcer.BuildOpenMessages(10000, true, true)
   eq("plug on sends two open lines", #messages, 2)
   local flavorLine = openFlavorLine(messages[1])
-  ok("open line with 10000g includes a flavor line", flavorLine ~= nil and poolContains(Announcer.FLAVOR.open, flavorLine))
+  ok("open line with 10000g includes a flavor line", flavorLine ~= nil and poolContains(FlavorLines.DEFAULTS, flavorLine))
   eq(
     "plug line uses the short curseforge url",
     messages[2],
@@ -174,7 +176,7 @@ do
   ok("fun open line says no gold", messages[1]:find("No gold, just bragging rights.", 1, true) ~= nil)
   ok("fun open line does not mention a gold wager", messages[1]:find("open for", 1, true) == nil)
   local flavorLine = messages[1]:match("bragging rights%. Kurt: (.+)$")
-  ok("fun open includes a fun flavor line", flavorLine ~= nil and poolContains(Announcer.FLAVOR.fun_open, flavorLine))
+  ok("fun open includes a fun flavor line", flavorLine ~= nil and poolContains(FlavorLines.DEFAULTS, flavorLine))
   eq("fun open still sends the curseforge plug", messages[2], Announcer.PLUG_MESSAGE)
   underLimit("fun open line stays under the chat limit", messages[1])
   underLimit("fun plug line stays under the chat limit", messages[2])
@@ -337,7 +339,7 @@ do
   ok("result does not fill the payout flavor bag", Announcer.FlavorBagRemaining("payout") == 0)
   local openAgain = Announcer.BuildOpenMessage(10000, true, false, "Kurt Owes Me Gold", "highlow")
   ok("open still adds one flavor line", openAgain:find("Kurt:", 1, true) ~= nil)
-  ok("open still draws from the open flavor bag", Announcer.FlavorBagRemaining("open") >= 0)
+  ok("open draws from the custom flavor list", openAgain:find("Kurt:", 1, true) ~= nil)
 end
 
 do

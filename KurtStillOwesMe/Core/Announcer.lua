@@ -241,6 +241,31 @@ function Announcer.PrefixedFlavor(line)
   return Announcer.DealerName() .. ": " .. Announcer.PersonaText(line)
 end
 
+function Announcer.CustomFlavorLines()
+  local FlavorLines = ns.FlavorLines or _G.KSOM_FlavorLines
+  local db = Database and Database.Get and Database.Get()
+  if db and FlavorLines then
+    db.flavorLines = FlavorLines.Migrate(db.flavorLines)
+    return db.flavorLines
+  end
+  if FlavorLines then
+    return FlavorLines.CopyDefaults()
+  end
+  return {}
+end
+
+function Announcer.PickCustomFlavor(randomFn)
+  local FlavorLines = ns.FlavorLines or _G.KSOM_FlavorLines
+  if not FlavorLines then
+    return nil
+  end
+  local line = FlavorLines.Pick(Announcer.CustomFlavorLines(), randomFn)
+  if not line then
+    return nil
+  end
+  return Announcer.PersonaText(line)
+end
+
 local function withFlavor(message, key, flavorOn)
   if flavorOn == nil then
     flavorOn = flavorEnabled()
@@ -248,7 +273,13 @@ local function withFlavor(message, key, flavorOn)
   if not flavorOn then
     return Announcer.Clip(message)
   end
-  local line = Announcer.PrefixedFlavor(Announcer.PickFlavor(key))
+  -- Custom Kurt lines post only on the open announcement.
+  local line
+  if key == "open" or key == "fun_open" or key == "death_open" then
+    line = Announcer.PrefixedFlavor(Announcer.PickCustomFlavor())
+  else
+    line = Announcer.PrefixedFlavor(Announcer.PickFlavor(key))
+  end
   if not line then
     return Announcer.Clip(message)
   end
@@ -681,6 +712,7 @@ function Announcer.Help()
     "/ksom debts — list recorded debts",
     "/ksom debt paid|partial|unpaid|forgiven <id> — update a debt",
     "/ksom minimap — show or hide the minimap button",
+    "/ksom setup — run this character's setup wizard",
     "/ksom config — open the settings panel",
     "/ksom help — show this list",
   }

@@ -20,6 +20,11 @@ local function dealerCsv(mode)
   if mode == "totals" then
     return Export.DealerTotalsCsv(view.rows, view.history)
   end
+  if mode == "tabs" then
+    local TabLedger = ns.TabLedger
+    local rows = TabLedger and TabLedger.Rows(Database.Get().tabLedger) or {}
+    return Export.DealerTabsCsv(rows)
+  end
   return Export.DealerHistoryCsv(view.history, Database.Debts(), Stats)
 end
 
@@ -143,6 +148,16 @@ function ExportFrame.Create()
     refreshText()
   end)
   frame.modeTotals = totalsButton
+
+  local tabsButton = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
+  tabsButton:SetSize(80, 22)
+  tabsButton:SetPoint("LEFT", totalsButton, "RIGHT", 8, 0)
+  tabsButton:SetText("Tabs")
+  tabsButton:SetScript("OnClick", function()
+    frame.mode = "tabs"
+    refreshText()
+  end)
+  frame.modeTabs = tabsButton
 
   local hint = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
   hint:SetPoint("TOPLEFT", historyButton, "BOTTOMLEFT", 0, -8)
