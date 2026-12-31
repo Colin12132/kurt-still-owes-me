@@ -406,6 +406,7 @@ function Announcer.Help()
     "/ksom kurtlist add <name> [reason] — add a character to the Kurt List",
     "/ksom kurtlist remove <name> — remove a character from the Kurt List",
     "/ksom kurtlist list — show the Kurt List",
+    "/ksom kurtlist reason <name> <text> — edit a private ban reason",
     "/ksom config — open the settings panel",
     "/ksom help — show this list",
   }

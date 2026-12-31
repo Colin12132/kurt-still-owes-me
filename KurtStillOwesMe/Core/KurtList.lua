@@ -9,6 +9,7 @@
 local KurtList = {}
 
 KurtList.DEFAULT_REASON = "Didn't pay"
+KurtList.REASON_MAX = 100
 KurtList.PUBLIC_LINE = "Kurt: You're on the Kurt List, pal. Pay up first."
 
 local function trim(value)
@@ -24,6 +25,18 @@ local function titleCase(value)
     return ""
   end
   return value:sub(1, 1):upper() .. value:sub(2)
+end
+
+function KurtList.SanitizeReason(reason)
+  reason = trim(reason or "")
+  reason = reason:gsub("[%c]", "")
+  if reason == "" then
+    return KurtList.DEFAULT_REASON
+  end
+  if #reason > KurtList.REASON_MAX then
+    reason = reason:sub(1, KurtList.REASON_MAX)
+  end
+  return reason
 end
 
 function KurtList.NormalizeRealm(realm)
@@ -85,7 +98,7 @@ function KurtList.Migrate(list)
       if bnetKey then
         migrated[bnetKey] = {
           name = entry.name or entry.bnet.battleTag or bnetKey,
-          reason = (type(entry.reason) == "string" and trim(entry.reason) ~= "" and trim(entry.reason)) or KurtList.DEFAULT_REASON,
+          reason = KurtList.SanitizeReason(entry.reason),
           added = tonumber(entry.added) or nil,
           date = entry.date,
           match = {
@@ -104,7 +117,7 @@ function KurtList.Migrate(list)
       if display then
         migrated[matchKey] = {
           name = display,
-          reason = (type(entry.reason) == "string" and trim(entry.reason) ~= "" and trim(entry.reason)) or KurtList.DEFAULT_REASON,
+          reason = KurtList.SanitizeReason(entry.reason),
           added = tonumber(entry.added) or nil,
           date = entry.date,
           match = entry.match or { kind = "character", key = matchKey },
@@ -236,10 +249,7 @@ function KurtList.Add(list, fullName, reason, dealerRealm, stamp)
     return false, keyOrErr
   end
   stamp = stamp or {}
-  reason = trim(reason or "")
-  if reason == "" then
-    reason = KurtList.DEFAULT_REASON
-  end
+  reason = KurtList.SanitizeReason(reason)
   list[keyOrErr] = {
     name = display,
     reason = reason,
@@ -261,10 +271,7 @@ function KurtList.AddBnet(list, friend, reason, stamp)
     return false, "That Battle.net friend has no account id or BattleTag."
   end
   stamp = stamp or {}
-  reason = trim(reason or "")
-  if reason == "" then
-    reason = KurtList.DEFAULT_REASON
-  end
+  reason = KurtList.SanitizeReason(reason)
   local label = friend.battleTag or ("Battle.net " .. tostring(friend.bnetAccountID))
   list[key] = {
     name = label,
@@ -282,6 +289,32 @@ function KurtList.AddBnet(list, friend, reason, stamp)
     },
   }
   return true, list[key]
+end
+
+function KurtList.FindEntry(list, fullName, dealerRealm)
+  list = list or {}
+  if type(fullName) == "string" and list[fullName] then
+    return list[fullName], fullName
+  end
+  local entry, key = KurtList.Find(list, fullName, dealerRealm)
+  if entry then
+    return entry, key
+  end
+  for listKey, row in pairs(list) do
+    if row and (row.name == fullName or (row.bnet and row.bnet.battleTag == fullName)) then
+      return row, listKey
+    end
+  end
+  return nil
+end
+
+function KurtList.SetReason(list, fullName, reason, dealerRealm)
+  local entry = KurtList.FindEntry(list, fullName, dealerRealm)
+  if not entry then
+    return false, "That name is not on the Kurt List."
+  end
+  entry.reason = KurtList.SanitizeReason(reason)
+  return true, entry
 end
 
 function KurtList.Remove(list, fullName, dealerRealm)

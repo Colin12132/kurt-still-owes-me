@@ -70,6 +70,7 @@ To enable CurseForge uploads, create the project, put its ID in the TOC as `## X
 | `/ksom kurtlist add <name> [reason]` | Add a character to the Kurt List |
 | `/ksom kurtlist remove <name>` | Remove a character from the Kurt List |
 | `/ksom kurtlist list` | Show the Kurt List |
+| `/ksom kurtlist reason <name> <text>` | Edit a private Kurt List reason |
 | `/ksom config` | Open the settings panel |
 | `/ksom help` | Show command help |
 

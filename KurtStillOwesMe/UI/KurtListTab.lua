@@ -31,10 +31,111 @@ local function initRow(row, data)
   row.entryName = data.name
   row:EnableMouse(true)
   row:SetScript("OnMouseUp", function(self, button)
-    if button == "RightButton" and self.entryName and ns.Controller then
-      ns.Controller.KurtListRemove(self.entryName)
+    if button == "RightButton" and self.entryName then
+      KurtListTab.ShowEntryMenu(self, self.entryName, self.reason and self.reason:GetText())
     end
   end)
+end
+
+function KurtListTab.ShowReasonPopup(entryName, currentReason)
+  local popup = KurtListTab.reasonPopup
+  if not popup then
+    popup = CreateFrame("Frame", "KSOMKurtListReasonPopup", UIParent, BackdropTemplateMixin and "BackdropTemplate" or nil)
+    popup:SetSize(280, 110)
+    popup:SetPoint("CENTER")
+    popup:SetFrameStrata("FULLSCREEN_DIALOG")
+    popup:EnableMouse(true)
+    if popup.SetBackdrop then
+      popup:SetBackdrop({
+        bgFile = "Interface\\Buttons\\WHITE8X8",
+        edgeFile = "Interface\\Buttons\\WHITE8X8",
+        edgeSize = 1,
+      })
+      popup:SetBackdropColor(0.05, 0.07, 0.06, 0.96)
+      popup:SetBackdropBorderColor(0.18, 0.55, 0.32, 1)
+    end
+    local title = popup:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    title:SetPoint("TOP", 0, -10)
+    title:SetText("Edit reason")
+    local box = CreateFrame("EditBox", nil, popup, "InputBoxTemplate")
+    box:SetSize(240, 20)
+    box:SetPoint("TOP", 0, -36)
+    box:SetAutoFocus(true)
+    box:SetMaxLetters(KurtList.REASON_MAX)
+    popup.box = box
+    local okButton = CreateFrame("Button", nil, popup, "UIPanelButtonTemplate")
+    okButton:SetSize(80, 22)
+    okButton:SetPoint("BOTTOMLEFT", 40, 12)
+    okButton:SetText("OK")
+    local cancelButton = CreateFrame("Button", nil, popup, "UIPanelButtonTemplate")
+    cancelButton:SetSize(80, 22)
+    cancelButton:SetPoint("BOTTOMRIGHT", -40, 12)
+    cancelButton:SetText("Cancel")
+    local function save()
+      if popup.entryName and ns.Controller and ns.Controller.KurtListSetReason then
+        ns.Controller.KurtListSetReason(popup.entryName, popup.box:GetText())
+      end
+      popup:Hide()
+    end
+    okButton:SetScript("OnClick", save)
+    cancelButton:SetScript("OnClick", function()
+      popup:Hide()
+    end)
+    box:SetScript("OnEnterPressed", save)
+    box:SetScript("OnEscapePressed", function()
+      popup:Hide()
+    end)
+    popup:Hide()
+    KurtListTab.reasonPopup = popup
+  end
+  popup.entryName = entryName
+  popup.box:SetText(currentReason ~= "" and currentReason or KurtList.DEFAULT_REASON)
+  popup:Show()
+  popup.box:SetFocus()
+  popup.box:HighlightText()
+end
+
+function KurtListTab.ShowEntryMenu(anchor, entryName, currentReason)
+  local menu = KurtListTab.entryMenu
+  if not menu then
+    menu = CreateFrame("Frame", "KSOMKurtListEntryMenu", UIParent, BackdropTemplateMixin and "BackdropTemplate" or nil)
+    menu:SetSize(140, 56)
+    menu:SetFrameStrata("FULLSCREEN_DIALOG")
+    if menu.SetBackdrop then
+      menu:SetBackdrop({
+        bgFile = "Interface\\Buttons\\WHITE8X8",
+        edgeFile = "Interface\\Buttons\\WHITE8X8",
+        edgeSize = 1,
+      })
+      menu:SetBackdropColor(0.05, 0.07, 0.06, 0.96)
+      menu:SetBackdropBorderColor(0.18, 0.55, 0.32, 1)
+    end
+    local editButton = CreateFrame("Button", nil, menu, "UIPanelButtonTemplate")
+    editButton:SetSize(128, 22)
+    editButton:SetPoint("TOP", 0, -4)
+    editButton:SetText("Edit reason")
+    editButton:SetScript("OnClick", function()
+      KurtListTab.ShowReasonPopup(menu.entryName, menu.currentReason)
+      menu:Hide()
+    end)
+    local removeButton = CreateFrame("Button", nil, menu, "UIPanelButtonTemplate")
+    removeButton:SetSize(128, 22)
+    removeButton:SetPoint("TOP", editButton, "BOTTOM", 0, -4)
+    removeButton:SetText("Remove")
+    removeButton:SetScript("OnClick", function()
+      if menu.entryName and ns.Controller then
+        ns.Controller.KurtListRemove(menu.entryName)
+      end
+      menu:Hide()
+    end)
+    menu:Hide()
+    KurtListTab.entryMenu = menu
+  end
+  menu.entryName = entryName
+  menu.currentReason = currentReason
+  menu:ClearAllPoints()
+  menu:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", 0, 0)
+  menu:Show()
 end
 
 function KurtListTab.Create(frame)
@@ -54,7 +155,7 @@ function KurtListTab.Create(frame)
 
   local hint = panel:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
   hint:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -4)
-  hint:SetText("Character-name bans apply to everyone. Battle.net account bans only work for friends on your Battle.net friends list. Right-click a row to remove it.")
+  hint:SetText("Character-name bans apply to everyone. Battle.net account bans only work for friends on your Battle.net friends list. Right-click a row to edit the private reason or remove it.")
   hint:SetPoint("RIGHT", panel, "RIGHT", 0, 0)
   hint:SetJustifyH("LEFT")
 

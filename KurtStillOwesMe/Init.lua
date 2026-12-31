@@ -259,6 +259,20 @@ function Controller.KurtListAddBnet(friend, reason)
   return true
 end
 
+function Controller.KurtListSetReason(name, reason)
+  local ok, entryOrErr = ns.KurtList.SetReason(Database.KurtList(), name, reason, Controller.DealerRealm())
+  if not ok then
+    Compat.Print(entryOrErr)
+    return false
+  end
+  Compat.Print(entryOrErr.name .. " reason set to: " .. entryOrErr.reason)
+  refresh()
+  if UI and UI.Refresh then
+    UI.Refresh()
+  end
+  return true
+end
+
 function Controller.KurtListRemove(name)
   local ok, entryOrErr = ns.KurtList.Remove(Database.KurtList(), name, Controller.DealerRealm())
   if not ok then
@@ -324,7 +338,8 @@ function Controller.BlockKurtListEntry(name, message)
   end
   local _, entry = KurtList.IsBanned(list, name, realm, friends)
   local shown = entry and entry.name or name
-  Compat.Print(shown .. " is on the Kurt List and was not entered.")
+  local reason = entry and entry.reason or KurtList.DEFAULT_REASON
+  Compat.Print(shown .. " is on the Kurt List (" .. reason .. ") and was not entered.")
   local key = KurtList.AnnounceKey(name, realm) or shown
   ns.kurtListAnnounced = ns.kurtListAnnounced or {}
   local settings = Database.Settings()
@@ -429,11 +444,16 @@ local function handleSlash(msg)
       Controller.KurtListRemove(remainder)
       return
     end
+    if action == "reason" then
+      local name, reason = remainder:match("^(%S+)%s*(.-)$")
+      Controller.KurtListSetReason(name, reason)
+      return
+    end
     if action == "" or action == "list" then
       Controller.KurtListShow()
       return
     end
-    Compat.Print("Use /ksom kurtlist add, remove, or list.")
+    Compat.Print("Use /ksom kurtlist add, remove, reason, or list.")
     return
   end
   if command == "config" or command == "settings" or command == "options" then
