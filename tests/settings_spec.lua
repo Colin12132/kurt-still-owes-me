@@ -71,7 +71,7 @@ do
   eq("default game mode is high-low", Settings.DEFAULTS.gameMode, "highlow")
   eq("deathroll starting roll defaults to the wager", Settings.DEFAULTS.deathrollStart, 0)
   eq("deathroll first player defaults to a coin flip", Settings.DEFAULTS.deathrollFirst, "coin")
-  eq("settings version is 3", Settings.DEFAULTS.settingsVersion, 3)
+  eq("settings version is 4", Settings.DEFAULTS.settingsVersion, 4)
   eq("default role choice is dealer", Settings.DEFAULTS.role, "dealer")
   eq("wager pop-up defaults on", Settings.DEFAULTS.showWagerPopup, true)
   eq("UI scale defaults to 100 percent", Settings.DEFAULTS.uiScale, 1)
@@ -119,7 +119,7 @@ do
   eq("empty table gets centered point", settings.point, "CENTER")
   eq("empty table gets default width", settings.width, 480)
   eq("empty table gets default height", settings.height, 560)
-  eq("empty table is stamped with current version", settings.settingsVersion, 3)
+  eq("empty table is stamped with current version", settings.settingsVersion, 4)
 end
 
 do
@@ -149,7 +149,7 @@ do
   eq("missing portrait flag is filled for old saves", settings.showPortrait, true)
   eq("missing minimap flag is filled on for old saves", settings.showMinimapButton, true)
   eq("missing curseforge plug is filled on for old saves", settings.announcePlug, true)
-  eq("migrated save is stamped with current version", settings.settingsVersion, 3)
+  eq("migrated save is stamped with current version", settings.settingsVersion, 4)
 end
 
 do

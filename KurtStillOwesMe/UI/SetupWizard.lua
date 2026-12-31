@@ -98,13 +98,17 @@ end
 
 local function applyDraft()
   local settings = Database.Settings()
+  local charDb = Database.Char()
   if draft.showMinimapButton == nil then
     draft.showMinimapButton = true
   end
   for key, value in pairs(draft) do
-    settings[key] = value
+    -- Keep a value the player already saved when the wizard field was left as-is.
+    if charDb[key] == nil or value ~= nil then
+      settings[key] = value
+    end
   end
-  CharStore.Apply(Database.Char(), draft)
+  CharStore.Apply(charDb, draft)
   settings.setupDone = true
   if Layout and Layout.MainTab then
     settings.lastTab = Layout.MainTab(settings.role)
@@ -359,6 +363,7 @@ function Wizard.Show()
   frame.skip:SetScript("OnClick", function()
     CharStore.Skip(Database.Char(), Database.Get().settings)
     Database.Settings().setupDone = true
+    Database.Char().setupDone = true
     frame:Hide()
     if ns.UI and ns.UI.ApplyRole then
       ns.UI.ApplyRole()

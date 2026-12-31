@@ -16,6 +16,18 @@ local registeredSettings = {}
 local casinoCanvas
 local registering = false
 local syncingSetting = false
+-- Plain table for the Retail Settings API. The live settings object is a
+-- metatable view, and the API can write schema defaults back onto whatever
+-- table it was given during registration.
+local settingsMirror = {}
+
+local function refreshMirror()
+  local live = Database.Settings()
+  for i = 1, #Settings.SCHEMA do
+    local key = Settings.SCHEMA[i].key
+    settingsMirror[key] = live[key]
+  end
+end
 
 local function variableType(defaultValue)
   local kind = type(defaultValue)
@@ -79,6 +91,7 @@ local function applyChange(key, value, force)
   end
   local settings = Database.Settings()
   settings[key] = Settings.SanitizeValue(key, value)
+  settingsMirror[key] = settings[key]
   if key == "chatCooldown" and ns.throttle then
     ns.throttle.cooldown = settings.chatCooldown
   end
@@ -108,10 +121,14 @@ function Panel.SyncSetting(key)
     end
     -- Retail can write the previous registered value back onto the table.
     Database.Settings()[key] = Settings.SanitizeValue(key, value)
+    settingsMirror[key] = Database.Settings()[key]
   end
 end
 
 local function saveCasinoValue(key, value)
+  if casinoCanvas and not casinoCanvas.ready then
+    return
+  end
   local sanitized = Settings.SanitizeValue(key, value)
   applyChange(key, sanitized, true)
   Panel.SyncSetting(key)
@@ -280,6 +297,7 @@ function Panel.BuildCasinoCanvas(parentCategory)
   nameBox:SetPoint("LEFT", nameLabel, "RIGHT", 12, 0)
   nameBox:SetAutoFocus(false)
   nameBox:SetMaxLetters(Settings.CASINO_NAME_MAX)
+  nameBox:SetText(Database.Settings().casinoName or Settings.DEFAULT_CASINO_NAME)
   local nameOk = CreateFrame("Button", nil, canvas, "UIPanelButtonTemplate")
   nameOk:SetSize(40, 20)
   nameOk:SetPoint("LEFT", nameBox, "RIGHT", 8, 0)
@@ -309,6 +327,9 @@ function Panel.BuildCasinoCanvas(parentCategory)
     box:SetPoint("LEFT", label, "RIGHT", 12, 0)
     box:SetAutoFocus(false)
     box:SetMaxLetters(maxLetters)
+    local current = Database.Settings()[key]
+    local option = Settings.GetOption(key)
+    box:SetText(current or (option and option.default) or "")
     local okButton = CreateFrame("Button", nil, canvas, "UIPanelButtonTemplate")
     okButton:SetSize(40, 20)
     okButton:SetPoint("LEFT", box, "RIGHT", 8, 0)
@@ -435,10 +456,12 @@ function Panel.BuildCasinoCanvas(parentCategory)
 
   canvas:SetScript("OnShow", function(self)
     self:Refresh()
+    self.ready = true
   end)
 
   SettingsAPI.RegisterCanvasLayoutSubcategory(parentCategory, canvas, "Your Casino")
   canvas:Refresh()
+  canvas.ready = true
   return canvas
 end
 
@@ -448,7 +471,11 @@ function Panel.Register()
   end
 
   Database.Init()
-  local saved = Database.Settings()
+  refreshMirror()
+  local snapshot = {}
+  for key, value in pairs(settingsMirror) do
+    snapshot[key] = value
+  end
   local layout
   registering = true
   local ok, err = pcall(function()
@@ -466,7 +493,7 @@ function Panel.Register()
         category,
         "KSOM_" .. option.key,
         option.key,
-        saved,
+        settingsMirror,
         variableType(option.default),
         option.label,
         option.default
@@ -569,6 +596,13 @@ function Panel.Register()
     Panel.BuildCasinoCanvas(category)
   end)
   registering = false
+  -- Registration must not replace saved values with schema defaults.
+  for key, value in pairs(snapshot) do
+    if value ~= nil then
+      Database.Settings()[key] = value
+      settingsMirror[key] = value
+    end
+  end
   if not ok then
     error(err)
   end

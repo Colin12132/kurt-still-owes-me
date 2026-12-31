@@ -11,7 +11,7 @@
 
 local Settings = {}
 
-Settings.VERSION = 3
+Settings.VERSION = 4
 Settings.OLD_DEFAULT_WAGER = 10000
 Settings.OLD_DEFAULT_CASINO_NAME = "Kurt Still Owes Me"
 
@@ -704,7 +704,21 @@ function Settings.Migrate(settings)
 
   for key, defaultValue in pairs(Settings.DEFAULTS) do
     if settings[key] == nil then
-      settings[key] = defaultValue
+      if type(defaultValue) == "table" then
+        local copy = {}
+        for nestedKey, nestedValue in pairs(defaultValue) do
+          copy[nestedKey] = nestedValue
+        end
+        settings[key] = copy
+      else
+        settings[key] = defaultValue
+      end
+    elseif type(defaultValue) == "table" and type(settings[key]) == "table" then
+      for nestedKey, nestedValue in pairs(defaultValue) do
+        if settings[key][nestedKey] == nil then
+          settings[key][nestedKey] = nestedValue
+        end
+      end
     end
   end
 
@@ -731,6 +745,8 @@ function Settings.Migrate(settings)
     settings.casinoName = Settings.DEFAULT_CASINO_NAME
   end
 
+  -- Version 4 recovery of split per-character settings runs in Database.Init.
+  -- The version is stamped here so a standalone migrate still saves it.
   settings.settingsVersion = Settings.VERSION
   if settings.role ~= "dealer" and settings.role ~= "gambler" then
     settings.role = nil
