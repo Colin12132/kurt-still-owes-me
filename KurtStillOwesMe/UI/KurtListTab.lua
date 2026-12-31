@@ -155,7 +155,7 @@ function KurtListTab.Create(frame)
   end
 
   local panel = CreateFrame("Frame", nil, frame)
-  panel:SetPoint("TOPLEFT", frame, "TOPLEFT", 12, -(32 + Layout.TAB_HEIGHT))
+  panel:SetPoint("TOPLEFT", frame, "TOPLEFT", 12, -Layout.CONTENT_TOP)
   panel:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -12, 12)
   panel:Hide()
   frame.kurtListPanel = panel

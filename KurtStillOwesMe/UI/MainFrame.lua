@@ -342,22 +342,26 @@ function UI.Create()
   Database.RestorePosition(frame)
   tinsert(UISpecialFrames, frame:GetName())
 
+  -- Hang the tabs off the bottom edge, like Blizzard's character frame.
+  -- Parenting them to the dealer window keeps them attached while dragging,
+  -- resizing, and scaling.
   local tabBar = CreateFrame("Frame", nil, frame)
-  tabBar:SetPoint("TOPLEFT", frame, "TOPLEFT", 12, -26)
-  tabBar:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -28, -26)
+  tabBar:SetPoint("TOPLEFT", frame, "BOTTOMLEFT", Layout.TAB_BOTTOM_INSET, Layout.TAB_BOTTOM_OVERLAP)
+  tabBar:SetPoint("TOPRIGHT", frame, "BOTTOMRIGHT", -Layout.TAB_BOTTOM_INSET, Layout.TAB_BOTTOM_OVERLAP)
   tabBar:SetHeight(Layout.TAB_HEIGHT)
+  tabBar:SetFrameLevel(frame:GetFrameLevel() + 5)
   frame.tabBar = tabBar
   frame.tabs = {}
 
   local function makeTab(id, text, index)
-    local tab = CreateFrame("Button", nil, tabBar, "PanelTabButtonTemplate")
+    local tab = CreateFrame("Button", "KurtStillOwesMeFrameTab" .. index, tabBar, "PanelTabButtonTemplate")
     tab:SetID(index)
     tab:SetText(text)
     tab.tabId = id
     if index == 1 then
-      tab:SetPoint("BOTTOMLEFT", tabBar, "BOTTOMLEFT", 0, 0)
+      tab:SetPoint("TOPLEFT", tabBar, "TOPLEFT", 0, 0)
     else
-      tab:SetPoint("LEFT", frame.tabs[index - 1], "RIGHT", 4, 0)
+      tab:SetPoint("TOPLEFT", frame.tabs[index - 1], "TOPRIGHT", -14, 0)
     end
     tab:SetScript("OnClick", function()
       UI.SelectTab(id)
@@ -378,7 +382,7 @@ function UI.Create()
 
   local portrait = frame:CreateTexture(nil, "ARTWORK")
   portrait:SetSize(48, 48)
-  portrait:SetPoint("TOPLEFT", frame, "TOPLEFT", 12, -(28 + Layout.TAB_HEIGHT))
+  portrait:SetPoint("TOPLEFT", frame, "TOPLEFT", 12, -Layout.CONTENT_TOP)
   Compat.SetPortrait(portrait, Database.Settings())
   frame.portrait = portrait
 

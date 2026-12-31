@@ -11,7 +11,8 @@
 
 local Settings = {}
 
-Settings.VERSION = 1
+Settings.VERSION = 2
+Settings.OLD_DEFAULT_WAGER = 10000
 
 Settings.DEFAULT_CASINO_NAME = "Kurt Still Owes Me"
 Settings.CASINO_NAME_MAX = 32
@@ -383,6 +384,8 @@ function Settings.Migrate(settings)
     settings = {}
   end
 
+  local previousVersion = tonumber(settings.settingsVersion) or 0
+
   for key, defaultValue in pairs(Settings.DEFAULTS) do
     if settings[key] == nil then
       settings[key] = defaultValue
@@ -394,6 +397,16 @@ function Settings.Migrate(settings)
     settings[key] = Settings.SanitizeValue(key, settings[key])
   end
   sanitizeWindow(settings)
+
+  -- Version 2: the old default was 10000. A later slider-min bug could also
+  -- save 2, the minimum wager. Bump those leftovers to the /roll maximum.
+  -- Leave any other custom wager alone, including a later deliberate 2.
+  if previousVersion < 2 then
+    if settings.defaultWager == Settings.OLD_DEFAULT_WAGER or settings.defaultWager == 2 then
+      settings.defaultWager = Settings.DEFAULTS.defaultWager
+    end
+  end
+
   settings.settingsVersion = Settings.VERSION
   return settings
 end
