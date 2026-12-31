@@ -13,6 +13,7 @@ Players type `1` to enter a wager. Everyone `/roll`s that amount. The highest ro
 - Automatic high and low tie-breakers
 - Session and all-time gold ledgers
 - For Fun rounds with no gold, kept out of the gold ledgers
+- Dealer and Stats tabs in the main window
 - Slash commands for every dealer action
 - 3-second cooldown on chat-posting dealer buttons so spam clicks post once
 - Pure Lua engine that can be unit-tested outside the game
@@ -32,6 +33,8 @@ Use **Remind** to call out entrants who still have not rolled. **Finish** settle
 One entrant is enough to start. That solo round is a practice roll: Kurt announces the roll, records no debt, and does not start a tie-break.
 
 Check **For Fun (no gold)** before opening entries to play for bragging rights. The round still uses type `1`, `/roll`, and the usual tie-breaks, but nobody owes gold and the result stays out of the gold ledgers. For Fun rolls default to `1-100`, WoW's ordinary `/roll` range, so the table does not look like a `1,000,000g` gold round. The same box can set another range from `2` to `1,000,000`. The checkbox and the range lock while a round is open.
+
+The main window has **Dealer** and **Stats** tabs. Dealer is the usual table. Stats shows saved player totals, For Fun records, and recent round history. Practice rounds stay in history and are marked. **Stats - Post in Chat** lives on the Stats tab, posts the short chat summary, and keeps the 3-second cooldown. **Reset stats** asks for confirmation first. The window remembers the last tab, and resize plus scale apply to both tabs.
 
 ## Installation
 
@@ -86,6 +89,8 @@ If that file is not present yet, the dealer window falls back to the built-in go
 
 - All-time net gold per player
 - Separate For Fun win and loss counts
+- Per-player wins, losses, games, biggest win or loss, and recent round history
+- Last selected main-window tab
 - Default wager, default announce channel, window position and size
 - Kurt's flavor lines, chat button cooldown, window lock, window scale, portrait visibility, For Fun mode, and the For Fun roll range
 
@@ -100,10 +105,11 @@ lua5.1 tests/throttle_spec.lua
 lua5.1 tests/settings_spec.lua
 lua5.1 tests/announcer_spec.lua
 lua5.1 tests/database_spec.lua
+lua5.1 tests/stats_spec.lua
 find KurtStillOwesMe -name '*.lua' -exec luac5.1 -p {} \;
 ```
 
-`Core/Engine.lua`, `Core/Settings.lua`, `Core/Throttle.lua`, and `UI/Layout.lua` have no WoW API calls. `Core/Compat.lua` wraps chat, name, and backdrop APIs so other game flavors can be added later.
+`Core/Engine.lua`, `Core/Stats.lua`, `Core/Settings.lua`, `Core/Throttle.lua`, and `UI/Layout.lua` have no WoW API calls. `Core/Compat.lua` wraps chat, name, and backdrop APIs so other game flavors can be added later.
 
 ## Settings
 

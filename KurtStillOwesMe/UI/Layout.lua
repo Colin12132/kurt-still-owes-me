@@ -10,10 +10,13 @@ ns.Layout = Layout
 Layout.DEFAULT_WIDTH = 480
 Layout.DEFAULT_HEIGHT = 560
 Layout.MIN_WIDTH = 440
-Layout.MIN_HEIGHT = 440
+-- Tabs sit under the title, so the minimum height is a little taller
+-- than the old dealer-only window.
+Layout.MIN_HEIGHT = 470
 Layout.MAX_WIDTH = 720
 Layout.MAX_HEIGHT = 860
 Layout.SCREEN_MARGIN = 40
+Layout.TAB_HEIGHT = 26
 
 Layout.ROW_HEIGHT = 20
 Layout.LIST_PADDING = 6
@@ -22,7 +25,7 @@ Layout.SCROLLBAR_GUTTER = 22
 -- Distances used by the anchored layout. Header is measured from the top of
 -- the frame down to the top of the Entrants box. Bottom reserve is the space
 -- kept under the list for the status line and the two button rows.
-Layout.HEADER_BOTTOM = 200
+Layout.HEADER_BOTTOM = 226
 Layout.FOOTER_HEIGHT = 28
 Layout.BUTTON_BLOCK = 70
 Layout.LIST_GAP = 8
@@ -201,6 +204,20 @@ function Layout.NextWagerBoxText(opts)
     return defaultText
   end
   return current
+end
+
+function Layout.NormalizeTab(tab)
+  if tab == "stats" then
+    return "stats"
+  end
+  return "dealer"
+end
+
+function Layout.StatsListHeight(frameHeight)
+  frameHeight = tonumber(frameHeight) or 0
+  -- Title, tabs, summary header, view buttons, column headers, and the
+  -- bottom action row.
+  return frameHeight - 168 - 48
 end
 
 function Layout.EntrantRows(entrants)

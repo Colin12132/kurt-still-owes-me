@@ -14,6 +14,8 @@ local Engine = dofile(ROOT .. "/KurtStillOwesMe/Core/Engine.lua")
 _G.KSOM_Engine = Engine
 local Settings = dofile(ROOT .. "/KurtStillOwesMe/Core/Settings.lua")
 _G.KSOM_Settings = Settings
+local Stats = dofile(ROOT .. "/KurtStillOwesMe/Core/Stats.lua")
+_G.KSOM_Stats = Stats
 KurtStillOwesMeDB = {}
 local Database = dofile(ROOT .. "/KurtStillOwesMe/Core/Database.lua")
 
@@ -123,6 +125,47 @@ do
   Database.ResetStats()
   local resetLines = table.concat(Database.FormatStatsLines("alltime"), "\n")
   ok("reset clears fun stats", resetLines:find("For Fun bragging rights:", 1, true) == nil)
+end
+
+do
+  freshDb()
+  eq("last tab defaults to dealer", Database.Settings().lastTab, "dealer")
+  Database.ApplyResult({
+    winner = "Alice",
+    loser = "Bob",
+    payout = 5000,
+    wager = 10000,
+  })
+  eq("gold result writes a history row", #KurtStillOwesMeDB.history, 1)
+  eq("history stores the winner", KurtStillOwesMeDB.history[1].winner, "Alice")
+  eq("player wins are stored", KurtStillOwesMeDB.players.Alice.wins, 1)
+  eq("player biggest win is stored", KurtStillOwesMeDB.players.Alice.biggestWin, 5000)
+
+  Database.ApplyResult({
+    practice = true,
+    player = "Cara",
+    wager = 10000,
+    high = 12,
+    payout = 0,
+  })
+  eq("practice is kept in history", KurtStillOwesMeDB.history[2].practice, true)
+  ok("practice does not create a gold player row", KurtStillOwesMeDB.players.Cara == nil)
+
+  local view = Database.GetStatsView("alltime")
+  eq("stats view lists gold players", #view.rows, 2)
+  eq("stats view summary gold moved", view.summary.goldMoved, 5000)
+end
+
+do
+  KurtStillOwesMeDB = {
+    allTime = { Alice = 1500, Bob = -1500 },
+    settings = {},
+  }
+  Database.Init()
+  eq("migrated legacy net stays on the gold ledger", KurtStillOwesMeDB.allTime.Alice, 1500)
+  eq("migrated player net is filled from the old ledger", KurtStillOwesMeDB.players.Alice.net, 1500)
+  ok("migrated player is marked legacy", KurtStillOwesMeDB.players.Alice.legacy == true)
+  eq("migrated last tab defaults to dealer", Database.Settings().lastTab, "dealer")
 end
 
 io.stdout:write(string.format("\n%d passed, %d failed\n", passed, failed))
