@@ -12,6 +12,11 @@ Engine.STATE = {
   COMPLETE = "COMPLETE",
 }
 
+Engine.MODE = {
+  HIGHLOW = "highlow",
+  DEATHROLL = "deathroll",
+}
+
 Engine.CHANNELS = {
   RAID = true,
   PARTY = true,
@@ -26,13 +31,13 @@ Engine.MIN_WAGER = 2
 -- it matches that /roll limit.
 Engine.MAX_WAGER = 1000000
 Engine.DEFAULT_WAGER = 1000000
--- For Fun rounds have no gold wager. 100 is WoW's ordinary /roll range,
--- so the table does not look like a 1,000,000g gold round. The dealer can
--- still type another 2-1,000,000 range in the same box.
+-- For Fun rounds have no gold wager. The dealer box is the /roll range,
+-- from 2 to 1,000,000. Empty input falls back to 100.
 Engine.MIN_FUN_RANGE = 2
 Engine.MAX_FUN_RANGE = 1000000
 Engine.DEFAULT_FUN_RANGE = 100
 Engine.MIN_ENTRANTS = 1
+Engine.DEATHROLL_SEATS = 2
 Engine.DEFAULT_ROLL_FORMAT = "%s rolls %d (%d-%d)"
 
 local function trim(value)
@@ -108,6 +113,22 @@ function Engine.ParseFunRange(text)
     return nil, "For Fun roll range must be between " .. Engine.MIN_FUN_RANGE .. " and " .. Engine.FormatGold(Engine.MAX_FUN_RANGE) .. "."
   end
   return range
+end
+
+function Engine.NormalizeMode(mode)
+  local value = string.lower(trim(tostring(mode or "")))
+  if value == "deathroll" or value == "dr" then
+    return Engine.MODE.DEATHROLL
+  end
+  return Engine.MODE.HIGHLOW
+end
+
+function Engine.ParseDeathrollStart(text, wager)
+  local raw = trim(tostring(text or ""))
+  if raw == "" or raw == "0" then
+    return Engine.ParseWager(wager)
+  end
+  return Engine.ParseWager(raw)
 end
 
 function Engine.NormalizeChannel(channel)
@@ -233,6 +254,7 @@ function Engine.new(options)
   options = options or {}
   local self = setmetatable({}, Engine)
   self.rollFormat = options.rollFormat or Engine.DEFAULT_ROLL_FORMAT
+  self.random = options.random or math.random
   self:Reset()
   return self
 end
@@ -261,6 +283,13 @@ function Engine:Reset()
   self.push = false
   self.practice = false
   self.forFun = false
+  self.mode = Engine.MODE.HIGHLOW
+  self.startRoll = nil
+  self.currentMax = nil
+  self.currentTurn = nil
+  self.lastRoll = nil
+  self.firstKey = nil
+  self.firstMode = "coin"
   self.result = nil
 end
 
@@ -342,12 +371,14 @@ function Engine:_removeEntrant(playerName)
   return true, "left"
 end
 
-function Engine:OpenEntries(wager, channel, forFun)
+function Engine:OpenEntries(wager, channel, forFun, options)
   if self.state ~= Engine.STATE.IDLE and self.state ~= Engine.STATE.COMPLETE then
     return false, "Finish or cancel the current round before opening entries."
   end
 
+  options = options or {}
   forFun = forFun and true or false
+  local mode = Engine.NormalizeMode(options.mode)
   local parsed, err
   if forFun then
     parsed, err = Engine.ParseFunRange(wager)
@@ -356,6 +387,14 @@ function Engine:OpenEntries(wager, channel, forFun)
   end
   if not parsed then
     return false, err
+  end
+
+  local startRoll = parsed
+  if mode == Engine.MODE.DEATHROLL then
+    startRoll, err = Engine.ParseDeathrollStart(options.startRoll, parsed)
+    if not startRoll then
+      return false, err
+    end
   end
 
   local normalized = Engine.NormalizeChannel(channel)
@@ -368,10 +407,17 @@ function Engine:OpenEntries(wager, channel, forFun)
   self.wager = parsed
   self.channel = normalized
   self.forFun = forFun
+  self.mode = mode
+  self.startRoll = startRoll
+  self.currentMax = startRoll
+  self.firstMode = options.firstMode == "order" and "order" or "coin"
   return true
 end
 
 function Engine:RemoveEntrant(playerName)
+  if self.mode == Engine.MODE.DEATHROLL and self.state == Engine.STATE.ROLLING then
+    return self:Forfeit(playerName)
+  end
   if self.state ~= Engine.STATE.ACCEPTING_ENTRIES and self.state ~= Engine.STATE.ROLLING and self.state ~= Engine.STATE.TIEBREAKER then
     return false, "No open round to remove that player from."
   end
@@ -379,12 +425,26 @@ function Engine:RemoveEntrant(playerName)
 end
 
 function Engine:HandleChat(playerName, message)
+  local text = trim(message)
+  if self.mode == Engine.MODE.DEATHROLL and self.state == Engine.STATE.ROLLING and text == "-1" then
+    local ok = self:Forfeit(playerName)
+    if ok then
+      return "forfeit"
+    end
+    return "ignored"
+  end
   if self.state ~= Engine.STATE.ACCEPTING_ENTRIES then
     return "ignored"
   end
 
   local text = trim(message)
   if text == "1" then
+    if self.mode == Engine.MODE.DEATHROLL and self:_entrantCount() >= Engine.DEATHROLL_SEATS then
+      if self:_findEntrantKey(playerName) then
+        return "duplicate"
+      end
+      return "full"
+    end
     local ok, reason = self:_addEntrant(playerName)
     if ok then
       return "entered"
@@ -403,15 +463,48 @@ function Engine:HandleChat(playerName, message)
   return "ignored"
 end
 
+function Engine:_otherKey(key)
+  for i = 1, #self.entrantOrder do
+    if self.entrantOrder[i] ~= key then
+      return self.entrantOrder[i]
+    end
+  end
+  return nil
+end
+
+function Engine:_chooseFirstKey()
+  if self.firstMode == "order" or #self.entrantOrder < 2 then
+    return self.entrantOrder[1]
+  end
+  local flip = self.random(2)
+  if flip == 2 then
+    return self.entrantOrder[2]
+  end
+  return self.entrantOrder[1]
+end
+
 function Engine:StartRolls()
   if self.state ~= Engine.STATE.ACCEPTING_ENTRIES then
     return false, "Open entries before starting rolls."
   end
-  if self:_entrantCount() < Engine.MIN_ENTRANTS then
+  if self.mode == Engine.MODE.DEATHROLL then
+    if self:_entrantCount() ~= Engine.DEATHROLL_SEATS then
+      return false, "Deathroll needs exactly 2 players."
+    end
+  elseif self:_entrantCount() < Engine.MIN_ENTRANTS then
     return false, "Need at least 1 entrant to start rolls."
   end
 
   self.state = Engine.STATE.ROLLING
+  if self.mode == Engine.MODE.DEATHROLL then
+    self.rolls = {}
+    self.firstKey = self:_chooseFirstKey()
+    self.currentTurn = self.firstKey
+    self.currentMax = self.startRoll or self.wager
+    self.lastRoll = nil
+    self.result = nil
+    return true
+  end
   self.rolls = {}
   self.tieRolls = {}
   self.highGroup = {}
@@ -460,6 +553,13 @@ function Engine:_currentRollMap()
 end
 
 function Engine:GetPendingRollers()
+  if self.mode == Engine.MODE.DEATHROLL and self.state == Engine.STATE.ROLLING then
+    local entrant = self.currentTurn and self.entrants[self.currentTurn]
+    if entrant then
+      return { entrant.name }
+    end
+    return {}
+  end
   local pending = {}
   local expected = self:_expectedRollKeys()
   local rolls = self:_currentRollMap()
@@ -485,7 +585,72 @@ function Engine:_recordRollForKey(key, roll)
   return "recorded"
 end
 
+function Engine:Forfeit(playerName)
+  if self.mode ~= Engine.MODE.DEATHROLL or self.state ~= Engine.STATE.ROLLING then
+    return false, "No deathroll is in progress."
+  end
+  local key = self:_findEntrantKey(playerName)
+  if not key then
+    return false, "That player is not in this deathroll."
+  end
+  local winnerKey = self:_otherKey(key)
+  self.lastRoll = self.lastRoll
+  self:_completeRound(winnerKey, key, self.wager, false, false)
+  if self.result then
+    self.result.forfeit = true
+    self.result.deathroll = true
+    self.result.mode = Engine.MODE.DEATHROLL
+  end
+  return true, self.result
+end
+
+function Engine:_recordDeathroll(playerName, roll, minRoll, maxRoll)
+  roll = tonumber(roll)
+  minRoll = tonumber(minRoll)
+  maxRoll = tonumber(maxRoll)
+  if not roll or not minRoll or not maxRoll then
+    return "ignored"
+  end
+  local key = self:_findEntrantKey(playerName)
+  if not key then
+    return "non_entrant"
+  end
+  if key ~= self.currentTurn then
+    return "wrong_turn"
+  end
+  if minRoll ~= 1 or maxRoll ~= self.currentMax then
+    return "wrong_range"
+  end
+  if roll < minRoll or roll > maxRoll then
+    return "ignored"
+  end
+
+  self.rolls[key] = roll
+  self.lastRoll = roll
+  if roll == 1 then
+    local winnerKey = self:_otherKey(key)
+    self:_completeRound(winnerKey, key, self.wager, false, false)
+    if self.result then
+      self.result.deathroll = true
+      self.result.mode = Engine.MODE.DEATHROLL
+      self.result.high = self.startRoll
+      self.result.low = 1
+    end
+    return "recorded"
+  end
+
+  self.currentMax = roll
+  self.currentTurn = self:_otherKey(key)
+  return "recorded"
+end
+
 function Engine:RecordRoll(playerName, roll, minRoll, maxRoll)
+  if self.mode == Engine.MODE.DEATHROLL then
+    if self.state ~= Engine.STATE.ROLLING then
+      return "ignored"
+    end
+    return self:_recordDeathroll(playerName, roll, minRoll, maxRoll)
+  end
   if self.state ~= Engine.STATE.ROLLING and self.state ~= Engine.STATE.TIEBREAKER then
     return "ignored"
   end
@@ -593,6 +758,9 @@ function Engine:_completeRound(winnerKey, loserKey, payout, push, practice)
     high = self.highValue,
     low = self.lowValue,
     wager = self.wager,
+    deathroll = self.mode == Engine.MODE.DEATHROLL,
+    mode = self.mode,
+    startRoll = self.startRoll,
   }
   return self.result
 end
@@ -700,6 +868,9 @@ function Engine:_resolveCurrentPhase()
 end
 
 function Engine:Finish()
+  if self.mode == Engine.MODE.DEATHROLL then
+    return false, "Deathroll ends when someone rolls 1, leaves, or the dealer cancels."
+  end
   if self.state == Engine.STATE.ROLLING then
     return self:_resolveMainRound(false)
   end
@@ -757,6 +928,13 @@ function Engine:GetSnapshot()
     elseif self.state == Engine.STATE.COMPLETE then
       status = roll and "rolled" or "entered"
     end
+    if self.mode == Engine.MODE.DEATHROLL and self.state == Engine.STATE.ROLLING then
+      if key == self.currentTurn then
+        status = "waiting"
+      elseif roll then
+        status = "rolled"
+      end
+    end
     rows[#rows + 1] = {
       name = entrant.name,
       roll = roll,
@@ -765,10 +943,20 @@ function Engine:GetSnapshot()
     }
   end
 
+  local currentName = self.currentTurn and self.entrants[self.currentTurn] and self.entrants[self.currentTurn].name or nil
+  local firstName = self.firstKey and self.entrants[self.firstKey] and self.entrants[self.firstKey].name or nil
+
   return {
     state = self.state,
     wager = self.wager,
     forFun = self.forFun and true or false,
+    mode = self.mode,
+    deathroll = self.mode == Engine.MODE.DEATHROLL,
+    startRoll = self.startRoll,
+    currentMax = self.currentMax,
+    currentTurn = currentName,
+    firstPlayer = firstName,
+    lastRoll = self.lastRoll,
     channel = self.channel,
     entrants = rows,
     pending = self:GetPendingRollers(),

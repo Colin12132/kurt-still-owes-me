@@ -60,6 +60,16 @@ Settings.CUSTOM_IMAGE_HELP = table.concat({
   "Tradeoff: KSOMCasino.tga in Interface\\ stays after a CurseForge update, but it sits outside the addon folder. casino.tga inside KurtStillOwesMe\\Custom\\ is easier to find, but CurseForge updates may wipe files inside the addon folder. Back up the image before updating either way.",
 }, "\n")
 
+Settings.GAME_MODES = {
+  { value = "highlow", label = "High-Low" },
+  { value = "deathroll", label = "Deathroll" },
+}
+
+Settings.DEATHROLL_FIRST = {
+  { value = "coin", label = "Coin flip" },
+  { value = "order", label = "Entry order" },
+}
+
 Settings.CHANNELS = {
   { value = "RAID", label = "Raid" },
   { value = "PARTY", label = "Party" },
@@ -93,6 +103,32 @@ Settings.SCHEMA = {
     step = 100,
     label = "Default wager",
     tooltip = "Gold amount filled in when the dealer window opens. The maximum is 1,000,000 because that is the /roll limit.",
+  },
+  {
+    key = "gameMode",
+    kind = "choice",
+    default = "highlow",
+    choices = Settings.GAME_MODES,
+    label = "Default game mode",
+    tooltip = "High-Low is the usual table. Deathroll is classic 1v1.",
+  },
+  {
+    key = "deathrollStart",
+    kind = "number",
+    default = 0,
+    min = 0,
+    max = 1000000,
+    step = 100,
+    label = "Deathroll starting roll",
+    tooltip = "0 uses the wager as the first /roll range. Otherwise this is the starting roll, capped at 1,000,000.",
+  },
+  {
+    key = "deathrollFirst",
+    kind = "choice",
+    default = "coin",
+    choices = Settings.DEATHROLL_FIRST,
+    label = "Deathroll first player",
+    tooltip = "Coin flip, or whoever typed 1 first.",
   },
   {
     key = "chatCooldown",

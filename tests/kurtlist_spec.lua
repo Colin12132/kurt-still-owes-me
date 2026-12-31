@@ -156,6 +156,29 @@ do
   ok("old character is no longer matched by the account ban alone", not KurtList.IsBanned(list, "Alice-Area52", "Area52", friends))
 end
 
+do
+  eq("blank realm uses the dealer realm", KurtList.CombineNameRealm("alice", "", "Area 52"), "alice-Area 52")
+  eq("typed realm is kept", KurtList.CombineNameRealm("Bob", "Moon Guard", "Area52"), "Bob-Moon Guard")
+  eq("name-realm in the name box still works", KurtList.CombineNameRealm("Cara-Area52", "", "Other"), "Cara-Area52")
+
+  local display, key, status = KurtList.PrepareAdd({}, "alice", "", "Area52")
+  eq("prepare add normalizes the display name", display, "Alice-Area52")
+  eq("prepare add returns the match key", key, "alice-area52")
+  ok("a new name is ready to add", status == nil)
+
+  local missing, missingErr, missingStatus = KurtList.PrepareAdd({}, "  ", "Area52", "Area52")
+  ok("empty name is rejected", missing == nil)
+  eq("empty name status", missingStatus, "empty")
+  ok("empty name error is a string", type(missingErr) == "string")
+
+  local list = {}
+  KurtList.Add(list, "Alice", "Didn't pay", "Area52")
+  local existing, existingErr, existingStatus = KurtList.PrepareAdd(list, "ALICE", "Area52", "Area52")
+  eq("duplicate add still normalizes the name", existing, "Alice-Area52")
+  eq("duplicate add is flagged", existingStatus, "exists")
+  ok("duplicate add offers a reason update", type(existingErr) == "string" and existingErr:find("Update the reason", 1, true) ~= nil)
+end
+
 io.stdout:write(string.format("\n%d passed, %d failed\n", passed, failed))
 if failed > 0 then
   os.exit(1)

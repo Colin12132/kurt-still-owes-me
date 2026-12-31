@@ -55,6 +55,9 @@ do
   eq("unpaid deadline defaults to 7 days", Settings.DEFAULTS.debtOverdueDays, 7)
   eq("auto-add non-payers defaults on", Settings.DEFAULTS.autoAddNonPayers, true)
   eq("public payment announcements default off", Settings.DEFAULTS.announcePayments, false)
+  eq("default game mode is high-low", Settings.DEFAULTS.gameMode, "highlow")
+  eq("deathroll starting roll defaults to the wager", Settings.DEFAULTS.deathrollStart, 0)
+  eq("deathroll first player defaults to a coin flip", Settings.DEFAULTS.deathrollFirst, "coin")
   eq("settings version is 2", Settings.DEFAULTS.settingsVersion, 2)
   ok("schema is a list the options panel can walk", type(Settings.SCHEMA) == "table" and #Settings.SCHEMA >= 8)
 end

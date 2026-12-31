@@ -9,6 +9,14 @@ local Stats = {}
 
 Stats.HISTORY_LIMIT = 100
 Stats.DEFAULT_TAB = "dealer"
+Stats.DEFAULT_FILTER = "all"
+Stats.FILTERS = {
+  { value = "all", label = "All" },
+  { value = "highlow", label = "High-Low" },
+  { value = "fun", label = "For Fun" },
+  { value = "deathroll", label = "Deathroll" },
+  { value = "practice", label = "Practice" },
+}
 Stats.TABS = {
   dealer = true,
   stats = true,
@@ -33,6 +41,59 @@ function Stats.NormalizeTab(tab)
   return Stats.DEFAULT_TAB
 end
 
+function Stats.NormalizeFilter(filter)
+  filter = string.lower(tostring(filter or ""))
+  for i = 1, #Stats.FILTERS do
+    if Stats.FILTERS[i].value == filter then
+      return filter
+    end
+  end
+  return Stats.DEFAULT_FILTER
+end
+
+function Stats.FilterLabel(filter)
+  filter = Stats.NormalizeFilter(filter)
+  for i = 1, #Stats.FILTERS do
+    if Stats.FILTERS[i].value == filter then
+      return Stats.FILTERS[i].label
+    end
+  end
+  return "All"
+end
+
+function Stats.GameType(entry)
+  entry = entry or {}
+  if entry.practice then
+    return "practice"
+  end
+  if entry.deathroll then
+    return "deathroll"
+  end
+  if entry.forFun then
+    return "fun"
+  end
+  return "highlow"
+end
+
+function Stats.MatchesFilter(entry, filter)
+  filter = Stats.NormalizeFilter(filter)
+  if filter == "all" then
+    return true
+  end
+  return Stats.GameType(entry) == filter
+end
+
+function Stats.FilterHistory(history, filter)
+  local rows = {}
+  history = history or {}
+  for i = 1, #history do
+    if Stats.MatchesFilter(history[i], filter) then
+      rows[#rows + 1] = history[i]
+    end
+  end
+  return rows
+end
+
 function Stats.EmptyPlayer(name)
   return {
     name = name,
@@ -45,6 +106,8 @@ function Stats.EmptyPlayer(name)
     funWins = 0,
     funLosses = 0,
     funGames = 0,
+    deathWins = 0,
+    deathLosses = 0,
     legacy = false,
   }
 end
@@ -69,6 +132,8 @@ function Stats.EnsurePlayer(players, name)
   row.funWins = num(row.funWins)
   row.funLosses = num(row.funLosses)
   row.funGames = num(row.funGames)
+  row.deathWins = num(row.deathWins)
+  row.deathLosses = num(row.deathLosses)
   row.legacy = row.legacy and true or false
   return row
 end
@@ -101,6 +166,10 @@ function Stats.Migrate(db)
     end
   end
 
+  for i = 1, #db.history do
+    Stats.MigrateHistoryEntry(db.history[i])
+  end
+
   if #db.history > Stats.HISTORY_LIMIT then
     local trimmed = {}
     local start = #db.history - Stats.HISTORY_LIMIT + 1
@@ -130,6 +199,10 @@ function Stats.HistoryEntry(result, stamp)
   local kind = "gold"
   if result.practice then
     kind = "practice"
+  elseif result.deathroll and result.forFun then
+    kind = "fun-deathroll"
+  elseif result.deathroll then
+    kind = "deathroll"
   elseif result.forFun then
     kind = "fun"
   elseif result.push then
@@ -139,11 +212,12 @@ function Stats.HistoryEntry(result, stamp)
   if result.practice or result.push or result.forFun then
     amount = 0
   end
-  return {
+  local entry = {
     time = stamp.time,
     date = stamp.date or Stats.FormatStamp(stamp.time),
     kind = kind,
     forFun = result.forFun and true or false,
+    deathroll = result.deathroll and true or false,
     practice = result.practice and true or false,
     push = result.push and true or false,
     wager = num(result.wager),
@@ -154,6 +228,32 @@ function Stats.HistoryEntry(result, stamp)
     high = result.high,
     low = result.low,
   }
+  entry.gameType = Stats.GameType(entry)
+  return entry
+end
+
+function Stats.MigrateHistoryEntry(entry)
+  if type(entry) ~= "table" then
+    return entry
+  end
+  if entry.practice == nil and entry.kind == "practice" then
+    entry.practice = true
+  end
+  if entry.forFun == nil and (entry.kind == "fun" or entry.kind == "fun-deathroll") then
+    entry.forFun = true
+  end
+  if entry.deathroll == nil and (entry.kind == "deathroll" or entry.kind == "fun-deathroll") then
+    entry.deathroll = true
+  end
+  if entry.push == nil and entry.kind == "push" then
+    entry.push = true
+  end
+  entry.practice = entry.practice and true or false
+  entry.forFun = entry.forFun and true or false
+  entry.deathroll = entry.deathroll and true or false
+  entry.push = entry.push and true or false
+  entry.gameType = Stats.GameType(entry)
+  return entry
 end
 
 function Stats.AppendHistory(history, entry)
@@ -200,10 +300,27 @@ local function applyFunPlayer(players, name, won)
   end
 end
 
+local function applyDeathPlayer(players, name, won)
+  local row = Stats.EnsurePlayer(players, name)
+  if not row then
+    return
+  end
+  if won then
+    row.deathWins = row.deathWins + 1
+  else
+    row.deathLosses = row.deathLosses + 1
+  end
+end
+
 function Stats.ApplyResult(players, result)
   players = ensureTable(players)
   if not result or result.practice or result.push or not result.winner or not result.loser then
     return players
+  end
+
+  if result.deathroll then
+    applyDeathPlayer(players, result.winner, true)
+    applyDeathPlayer(players, result.loser, false)
   end
 
   if result.forFun then
@@ -245,6 +362,8 @@ function Stats.PlayerRows(players, allTime, funAllTime)
       row.funWins = num(stored.funWins)
       row.funLosses = num(stored.funLosses)
       row.funGames = num(stored.funGames)
+      row.deathWins = num(stored.deathWins)
+      row.deathLosses = num(stored.deathLosses)
       row.legacy = stored.legacy and true or false
     end
     if allTime[name] ~= nil then
@@ -323,7 +442,18 @@ function Stats.SortHistory(history, key, descending)
   table.sort(rows, function(a, b)
     local left = a[key]
     local right = b[key]
-    if key == "date" or key == "kind" or key == "winner" or key == "loser" or key == "player" then
+    if key == "kind" or key == "gameType" or key == "type" then
+      left = string.lower(Stats.HistoryLabel(a))
+      right = string.lower(Stats.HistoryLabel(b))
+      if left == right then
+        return num(a.time) > num(b.time)
+      end
+      if descending then
+        return left > right
+      end
+      return left < right
+    end
+    if key == "date" or key == "winner" or key == "loser" or key == "player" then
       left = string.lower(tostring(left or a.player or ""))
       right = string.lower(tostring(right or b.player or ""))
       if left == right then
@@ -345,7 +475,51 @@ function Stats.SortHistory(history, key, descending)
   return rows
 end
 
-function Stats.Summary(players, allTime, funAllTime, history)
+function Stats.AggregateHistory(history, filter)
+  local players = {}
+  history = Stats.FilterHistory(history, filter)
+  for i = 1, #history do
+    local entry = history[i]
+    Stats.MigrateHistoryEntry(entry)
+    if entry.practice then
+      local name = entry.player or entry.winner
+      local row = Stats.EnsurePlayer(players, name)
+      if row then
+        row.games = row.games + 1
+      end
+    elseif entry.winner and entry.loser and not entry.push then
+      if entry.deathroll then
+        applyDeathPlayer(players, entry.winner, true)
+        applyDeathPlayer(players, entry.loser, false)
+      end
+      if entry.forFun then
+        applyFunPlayer(players, entry.winner, true)
+        applyFunPlayer(players, entry.loser, false)
+      elseif num(entry.amount) > 0 then
+        applyGoldPlayer(players, entry.winner, num(entry.amount), true)
+        applyGoldPlayer(players, entry.loser, -num(entry.amount), false)
+      end
+    end
+  end
+  return players
+end
+
+function Stats.PlayerRowsFromHistory(history, filter)
+  local players = Stats.AggregateHistory(history, filter)
+  return Stats.PlayerRows(players, {}, {})
+end
+
+function Stats.Summary(players, allTime, funAllTime, history, filter)
+  filter = Stats.NormalizeFilter(filter)
+  if filter ~= "all" then
+    history = Stats.FilterHistory(history, filter)
+    players = Stats.AggregateHistory(history, "all")
+    allTime = {}
+    funAllTime = {}
+    for name, row in pairs(players) do
+      allTime[name] = row.net
+    end
+  end
   local rows = Stats.PlayerRows(players, allTime, funAllTime)
   local goldMoved = 0
   local topEarner, topAmount = nil, 0
@@ -369,9 +543,11 @@ function Stats.Summary(players, allTime, funAllTime, history)
   local totalRounds = 0
   local practiceRounds = 0
   local funRounds = 0
+  local deathrollRounds = 0
   history = history or {}
   for i = 1, #history do
     local entry = history[i]
+    Stats.MigrateHistoryEntry(entry)
     if entry.practice then
       practiceRounds = practiceRounds + 1
     else
@@ -379,19 +555,24 @@ function Stats.Summary(players, allTime, funAllTime, history)
       if entry.forFun then
         funRounds = funRounds + 1
       end
+      if entry.deathroll then
+        deathrollRounds = deathrollRounds + 1
+      end
     end
   end
 
   -- Old saves have gold totals but no history yet. Count those as unknown
   -- extra rounds only through the gold that already moved.
-  if totalRounds == 0 and goldMoved > 0 then
+  if filter == "all" and totalRounds == 0 and goldMoved > 0 then
     totalRounds = nil
   end
 
   return {
+    filter = filter,
     totalRounds = totalRounds,
     practiceRounds = practiceRounds,
     funRounds = funRounds,
+    deathrollRounds = deathrollRounds,
     goldMoved = goldMoved,
     topEarner = topEarner,
     topAmount = topAmount,
@@ -415,6 +596,12 @@ function Stats.SummaryLines(summary, formatGold)
     if (summary.practiceRounds or 0) > 0 then
       roundsText = roundsText .. "  ·  Practice: " .. tostring(summary.practiceRounds)
     end
+    if (summary.deathrollRounds or 0) > 0 then
+      roundsText = roundsText .. "  ·  Deathroll: " .. tostring(summary.deathrollRounds)
+    end
+    if summary.filter and summary.filter ~= "all" then
+      roundsText = Stats.FilterLabel(summary.filter) .. "  ·  " .. roundsText
+    end
   end
 
   local earner = "Top earner: nobody yet"
@@ -436,11 +623,18 @@ end
 
 function Stats.HistoryLabel(entry)
   entry = entry or {}
+  Stats.MigrateHistoryEntry(entry)
   if entry.practice then
     if entry.forFun then
       return "Practice (For Fun)"
     end
     return "Practice"
+  end
+  if entry.deathroll and entry.forFun then
+    return "Deathroll (For Fun)"
+  end
+  if entry.deathroll then
+    return "Deathroll"
   end
   if entry.forFun then
     if entry.push then
@@ -449,9 +643,9 @@ function Stats.HistoryLabel(entry)
     return "For Fun"
   end
   if entry.push then
-    return "Push"
+    return "High-Low push"
   end
-  return "Gold"
+  return "High-Low"
 end
 
 local addonName, ns = ...

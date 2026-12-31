@@ -32,6 +32,8 @@ jobs:
         run: lua5.1 tests/kurtlist_spec.lua
       - name: Run debt tests
         run: lua5.1 tests/debts_spec.lua
+      - name: Run deathroll tests
+        run: lua5.1 tests/deathroll_spec.lua
       - name: Syntax-check addon Lua
         run: |
           set -euo pipefail
