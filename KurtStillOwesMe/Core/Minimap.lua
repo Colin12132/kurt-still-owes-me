@@ -6,6 +6,12 @@ local Minimap = {}
 Minimap.DEFAULT_ANGLE = 220
 Minimap.DEFAULT_RADIUS = 80
 Minimap.DEFAULT_ICON = 134400
+Minimap.KURT_TEXTURE = "Interface\\AddOns\\KurtStillOwesMe\\Media\\kurt.tga"
+Minimap.KURT_TEXTURE_NO_EXT = "Interface\\AddOns\\KurtStillOwesMe\\Media\\kurt"
+Minimap.CUSTOM_IMAGE_INTERFACE = "Interface\\KSOMCasino.tga"
+Minimap.CUSTOM_IMAGE_ADDON = "Interface\\AddOns\\KurtStillOwesMe\\Custom\\casino.tga"
+Minimap.ICON_MASK = "Interface\\CharacterFrame\\TempPortraitAlphaMask"
+Minimap.ICON_CROP = { 0.05, 0.95, 0.05, 0.95 }
 
 function Minimap.NormalizeAngle(angle)
   angle = tonumber(angle) or Minimap.DEFAULT_ANGLE
@@ -33,15 +39,57 @@ function Minimap.AngleFromDelta(dx, dy)
   return Minimap.NormalizeAngle(angle)
 end
 
-function Minimap.Icon(settings)
+local function textureExists(existsFn, path)
+  if type(existsFn) ~= "function" then
+    return true
+  end
+  return existsFn(path) and true or false
+end
+
+local function kurtTexture(existsFn)
+  if textureExists(existsFn, Minimap.KURT_TEXTURE) then
+    return Minimap.KURT_TEXTURE
+  end
+  if textureExists(existsFn, Minimap.KURT_TEXTURE_NO_EXT) then
+    return Minimap.KURT_TEXTURE_NO_EXT
+  end
+  return nil
+end
+
+function Minimap.ResolveIcon(settings, existsFn)
   settings = settings or {}
-  if settings.pictureSource == "icon" then
+  local source = settings.pictureSource
+  if source == "icon" then
     local icon = tonumber(settings.casinoIcon)
     if icon and icon > 0 then
-      return icon
+      return { kind = "icon", texture = icon }
     end
+    return { kind = "default", texture = Minimap.DEFAULT_ICON }
   end
-  return Minimap.DEFAULT_ICON
+  if source == "custom" then
+    if textureExists(existsFn, Minimap.CUSTOM_IMAGE_INTERFACE) then
+      return { kind = "texture", texture = Minimap.CUSTOM_IMAGE_INTERFACE }
+    end
+    if textureExists(existsFn, Minimap.CUSTOM_IMAGE_ADDON) then
+      return { kind = "texture", texture = Minimap.CUSTOM_IMAGE_ADDON }
+    end
+    return { kind = "default", texture = Minimap.DEFAULT_ICON }
+  end
+  if source == "player" then
+    return { kind = "player", texture = kurtTexture(existsFn) or Minimap.DEFAULT_ICON }
+  end
+  if source == "kurt" then
+    local texture = kurtTexture(existsFn)
+    if texture then
+      return { kind = "texture", texture = texture }
+    end
+    return { kind = "default", texture = Minimap.DEFAULT_ICON }
+  end
+  return { kind = "default", texture = Minimap.DEFAULT_ICON }
+end
+
+function Minimap.Icon(settings, existsFn)
+  return Minimap.ResolveIcon(settings, existsFn).texture
 end
 
 function Minimap.EnsureDb(settings)

@@ -95,7 +95,7 @@ To enable CurseForge uploads, create the project, put its ID in the TOC as `## X
 
 ## Kurt portrait
 
-The addon uses Kurt's photo as its picture in the dealer window and in WoW's AddOn list:
+The addon uses Kurt's photo as its picture in the dealer window, on the minimap button, and in WoW's AddOn list:
 
 `KurtStillOwesMe/Media/kurt.tga`
 
@@ -143,7 +143,7 @@ find KurtStillOwesMe -name '*.lua' -exec luac5.1 -p {} \;
 
 Open the panel with `/ksom config`, the gear button on the dealer window, a right-click on the minimap button, or **Options > AddOns > Kurt Owes Me Gold**. The **Show minimap button** checkbox and `/ksom minimap` both hide or show the button.
 
-**Your Casino** sets the casino name and picture. The name replaces the window title and the name in the open announcement. Picture choices are Kurt, your character portrait, a picked icon, or a custom `.tga`. Custom image steps are in that settings page.
+**Your Casino** sets the casino name and picture. The name replaces the window title and the name in the open announcement. Picture choices are Kurt, your character portrait, a picked icon, or a custom `.tga`. The minimap button and Addon Compartment icon follow that picture and update as soon as the setting changes. Custom image steps are in that settings page.
 
 Debt settings cover whether the dealer collects payments, the unpaid deadline, auto-adding non-payers, and public payment lines.
 
