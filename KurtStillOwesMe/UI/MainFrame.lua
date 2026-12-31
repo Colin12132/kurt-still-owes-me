@@ -548,6 +548,9 @@ function UI.Create()
     if frame.statsPanel and frame.statsPanel.scrollBox and frame.statsPanel.scrollBox.FullUpdate then
       frame.statsPanel.scrollBox:FullUpdate()
     end
+    if frame.statsPanel and frame.statsPanel:IsShown() and StatsTab and StatsTab.Refresh then
+      StatsTab.Refresh(frame)
+    end
     if frame.kurtListPanel and KurtListTab and KurtListTab.Refresh then
       KurtListTab.Refresh(frame)
     end

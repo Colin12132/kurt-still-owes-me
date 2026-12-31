@@ -146,6 +146,10 @@ function Sizing.Apply()
   if ns.WagerPopup and ns.WagerPopup.ApplyLayout then
     ns.WagerPopup.ApplyLayout()
   end
+  local main = ns.UI and ns.UI.GetFrame and ns.UI.GetFrame()
+  if main and main.statsPanel and main.statsPanel:IsShown() and ns.StatsTab and ns.StatsTab.Refresh then
+    ns.StatsTab.Refresh(main)
+  end
 end
 
 return Sizing

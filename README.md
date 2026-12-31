@@ -157,6 +157,7 @@ lua5.1 tests/gambler_spec.lua
 lua5.1 tests/export_spec.lua
 lua5.1 tests/persona_spec.lua
 lua5.1 tests/winner_spec.lua
+lua5.1 tests/chart_spec.lua
 find KurtStillOwesMe -name '*.lua' -exec luac5.1 -p {} \;
 ```
 
@@ -194,6 +195,13 @@ In-game checks for the Roll button and winner pop-up:
 - When the round ends, the winner pop-up shows `Nickname (Character)` when a nickname is known, a portrait, the winning roll, and gold won. Career stats fill in, or **Stats unavailable** after about 2 seconds.
 - Drag the winner pop-up corner to resize it. Close with X or Escape. With auto-close set, it hides after that many seconds.
 - If the dealer rolled in the round, Stats shows **My rolls** separately from the house ledger.
+
+In-game checks for the Stats ticker chart:
+- Open **Stats**. The cumulative net chart is a line with a shaded fill, green when the selected range is up and red when it is down.
+- The header shows the current net, plus the change and percent for **10 / 20 / 50 / All**.
+- Faint gridlines, a dashed zero line, right-side labels like `12.5k`, and a few round or date labels sit on the chart.
+- Hover a point: a crosshair and dot appear, the tooltip shows round, date, mode, result, and running total, and the header follows the hovered point. Leaving the chart restores the range header.
+- Resize the window and change UI scale and text size. The chart, labels, and W/L bars stay readable. An empty history says **No rounds yet**. A one-round range still draws a point.
 
 The dealer and Gambler windows can be resized almost to the screen, minus a small margin. Tabs stay inside the window and reflow when the window is resized or scaled. The maximum size follows the current UIParent size and the window scale. Saved sizes that no longer fit a smaller screen are clamped. Drag the bottom-right corner to resize a window, and the addon remembers the size. The Stats list runs down to just above the Stats buttons.
 

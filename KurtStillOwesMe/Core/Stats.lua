@@ -735,27 +735,206 @@ function Stats.ChartSeries(history, playerName, filter, limit)
   end
   local points = {}
   local running = 0
+  local startNet = 0
   local minValue, maxValue = 0, 0
-  for i = start, #history do
-    running = running + Stats.RoundNet(history[i], playerName)
-    points[#points + 1] = {
-      index = #points + 1,
-      net = running,
-      date = history[i].date or "",
-    }
-    if running < minValue then
-      minValue = running
+  for i = 1, #history do
+    local delta = Stats.RoundNet(history[i], playerName)
+    running = running + delta
+    if i < start then
+      startNet = running
+    else
+      points[#points + 1] = {
+        index = #points + 1,
+        round = i,
+        net = running,
+        delta = delta,
+        date = history[i].date or "",
+        mode = Stats.HistoryLabel(history[i]),
+      }
+      if running < minValue then
+        minValue = running
+      end
+      if running > maxValue then
+        maxValue = running
+      end
     end
-    if running > maxValue then
-      maxValue = running
-    end
+  end
+  if startNet < minValue then
+    minValue = startNet
+  end
+  if startNet > maxValue then
+    maxValue = startNet
   end
   return {
     points = points,
     min = minValue,
     max = maxValue,
+    startNet = startNet,
     empty = #points == 0,
+    limit = limit or 0,
   }
+end
+
+function Stats.ChartRange(series, hoverIndex)
+  series = series or {}
+  local points = series.points or {}
+  local startNet = num(series.startNet)
+  local point = points[#points]
+  if hoverIndex and points[hoverIndex] then
+    point = points[hoverIndex]
+  end
+  local current = point and num(point.net) or startNet
+  local change = current - startNet
+  local pct
+  if startNet ~= 0 then
+    pct = (change / math.abs(startNet)) * 100
+  end
+  local tone = "flat"
+  if change > 0 or (change == 0 and current > 0) then
+    tone = "up"
+  elseif change < 0 or (change == 0 and current < 0) then
+    tone = "down"
+  end
+  return {
+    current = current,
+    startNet = startNet,
+    change = change,
+    pct = pct,
+    tone = tone,
+    point = point,
+  }
+end
+
+function Stats.FormatAxisGold(amount)
+  local n = num(amount)
+  local sign = n < 0 and "-" or ""
+  n = math.abs(n)
+  local function trimDecimal(value)
+    local text = string.format("%.1f", value)
+    return (text:gsub("%.0$", ""))
+  end
+  if n >= 1000000 then
+    return sign .. trimDecimal(n / 1000000) .. "M"
+  end
+  if n >= 1000 then
+    return sign .. trimDecimal(n / 1000) .. "k"
+  end
+  return sign .. tostring(math.floor(n + 0.5))
+end
+
+function Stats.ChartTicks(minValue, maxValue, count)
+  minValue = num(minValue)
+  maxValue = num(maxValue)
+  count = math.max(2, math.floor(tonumber(count) or 4))
+  if minValue == maxValue then
+    minValue = minValue - 1
+    maxValue = maxValue + 1
+  end
+  if minValue > 0 then
+    minValue = 0
+  end
+  if maxValue < 0 then
+    maxValue = 0
+  end
+  local span = maxValue - minValue
+  local raw = span / (count - 1)
+  local mag = 10 ^ math.floor(math.log10(math.max(raw, 1)))
+  local step = mag
+  if raw / mag > 5 then
+    step = 10 * mag
+  elseif raw / mag > 2 then
+    step = 5 * mag
+  elseif raw / mag > 1 then
+    step = 2 * mag
+  end
+  local first = math.floor(minValue / step) * step
+  local ticks = {}
+  local value = first
+  while value <= maxValue + step * 0.01 do
+    if value >= minValue - step * 0.01 then
+      ticks[#ticks + 1] = value
+    end
+    value = value + step
+  end
+  local hasZero = false
+  for i = 1, #ticks do
+    if ticks[i] == 0 then
+      hasZero = true
+    end
+  end
+  if not hasZero and minValue < 0 and maxValue > 0 then
+    ticks[#ticks + 1] = 0
+    table.sort(ticks)
+  end
+  return ticks, first, math.max(maxValue, ticks[#ticks] or maxValue)
+end
+
+function Stats.NearestChartIndex(points, x, width)
+  points = points or {}
+  local count = #points
+  if count == 0 then
+    return nil
+  end
+  if count == 1 then
+    return 1
+  end
+  width = math.max(1, num(width))
+  x = math.max(0, math.min(width, num(x)))
+  local best, bestDist = 1, math.huge
+  for i = 1, count do
+    local px = ((i - 1) / (count - 1)) * width
+    local dist = math.abs(px - x)
+    if dist < bestDist then
+      best = i
+      bestDist = dist
+    end
+  end
+  return best
+end
+
+function Stats.ChartXLabels(points, maxLabels)
+  points = points or {}
+  maxLabels = math.max(2, math.floor(tonumber(maxLabels) or 4))
+  local count = #points
+  local labels = {}
+  if count == 0 then
+    return labels
+  end
+  if count == 1 then
+    labels[1] = { index = 1, text = points[1].date ~= "" and points[1].date or ("#" .. tostring(points[1].round or 1)) }
+    return labels
+  end
+  local used = {}
+  local function add(index)
+    if used[index] then
+      return
+    end
+    used[index] = true
+    local point = points[index]
+    local text = "#" .. tostring(point.round or index)
+    if point.date and point.date ~= "" and (index == 1 or index == count) then
+      text = point.date
+    end
+    labels[#labels + 1] = { index = index, text = text }
+  end
+  add(1)
+  local slots = math.min(maxLabels, count) - 2
+  for i = 1, slots do
+    add(math.floor(1 + (i * (count - 1) / (slots + 1)) + 0.5))
+  end
+  add(count)
+  table.sort(labels, function(a, b)
+    return a.index < b.index
+  end)
+  return labels
+end
+
+function Stats.ChartRangeLabel(limit)
+  limit = tonumber(limit) or 0
+  if limit == 10 or limit == 20 or limit == 50 then
+    return "Last " .. tostring(limit)
+  end
+  return "All"
 end
 
 function Stats.ModeBars(history, playerName, filter)
