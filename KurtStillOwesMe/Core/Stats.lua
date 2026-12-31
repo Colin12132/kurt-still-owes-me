@@ -45,6 +45,8 @@ function Stats.EmptyPlayer(name)
     funWins = 0,
     funLosses = 0,
     funGames = 0,
+    deathWins = 0,
+    deathLosses = 0,
     legacy = false,
   }
 end
@@ -69,6 +71,8 @@ function Stats.EnsurePlayer(players, name)
   row.funWins = num(row.funWins)
   row.funLosses = num(row.funLosses)
   row.funGames = num(row.funGames)
+  row.deathWins = num(row.deathWins)
+  row.deathLosses = num(row.deathLosses)
   row.legacy = row.legacy and true or false
   return row
 end
@@ -130,6 +134,10 @@ function Stats.HistoryEntry(result, stamp)
   local kind = "gold"
   if result.practice then
     kind = "practice"
+  elseif result.deathroll and result.forFun then
+    kind = "fun-deathroll"
+  elseif result.deathroll then
+    kind = "deathroll"
   elseif result.forFun then
     kind = "fun"
   elseif result.push then
@@ -144,6 +152,7 @@ function Stats.HistoryEntry(result, stamp)
     date = stamp.date or Stats.FormatStamp(stamp.time),
     kind = kind,
     forFun = result.forFun and true or false,
+    deathroll = result.deathroll and true or false,
     practice = result.practice and true or false,
     push = result.push and true or false,
     wager = num(result.wager),
@@ -200,10 +209,27 @@ local function applyFunPlayer(players, name, won)
   end
 end
 
+local function applyDeathPlayer(players, name, won)
+  local row = Stats.EnsurePlayer(players, name)
+  if not row then
+    return
+  end
+  if won then
+    row.deathWins = row.deathWins + 1
+  else
+    row.deathLosses = row.deathLosses + 1
+  end
+end
+
 function Stats.ApplyResult(players, result)
   players = ensureTable(players)
   if not result or result.practice or result.push or not result.winner or not result.loser then
     return players
+  end
+
+  if result.deathroll then
+    applyDeathPlayer(players, result.winner, true)
+    applyDeathPlayer(players, result.loser, false)
   end
 
   if result.forFun then
@@ -245,6 +271,8 @@ function Stats.PlayerRows(players, allTime, funAllTime)
       row.funWins = num(stored.funWins)
       row.funLosses = num(stored.funLosses)
       row.funGames = num(stored.funGames)
+      row.deathWins = num(stored.deathWins)
+      row.deathLosses = num(stored.deathLosses)
       row.legacy = stored.legacy and true or false
     end
     if allTime[name] ~= nil then
@@ -441,6 +469,12 @@ function Stats.HistoryLabel(entry)
       return "Practice (For Fun)"
     end
     return "Practice"
+  end
+  if entry.deathroll and entry.forFun then
+    return "For Fun deathroll"
+  end
+  if entry.deathroll then
+    return "Deathroll"
   end
   if entry.forFun then
     if entry.push then

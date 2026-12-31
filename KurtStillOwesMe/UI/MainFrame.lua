@@ -146,7 +146,7 @@ function UI.Refresh()
   local settings = Database.Settings()
   local roundLocked = Layout.RoundOptionLocked(snapshot.state)
   local forFun = roundLocked and snapshot.forFun or (settings.forFun == true)
-  local defaultAmount = forFun and (settings.funRollRange or Engine.DEFAULT_FUN_RANGE) or (settings.defaultWager or Engine.DEFAULT_WAGER)
+  local defaultAmount = forFun and (settings.funRollRange or settings.defaultWager or Engine.DEFAULT_WAGER) or (settings.defaultWager or Engine.DEFAULT_WAGER)
 
   local wagerLocked = Layout.WagerBoxLocked(snapshot.state)
   local nextWagerText = Layout.NextWagerBoxText({
@@ -191,6 +191,23 @@ function UI.Refresh()
   end
 
   frame.flavorCheck:SetChecked(settings.flavor ~= false)
+  local mode = settings.gameMode == "deathroll" and "deathroll" or "highlow"
+  if frame.highLowButton then
+    if mode == "highlow" then
+      frame.highLowButton:LockHighlight()
+    else
+      frame.highLowButton:UnlockHighlight()
+    end
+    setButtonEnabled(frame.highLowButton, not roundLocked)
+  end
+  if frame.deathrollButton then
+    if mode == "deathroll" then
+      frame.deathrollButton:LockHighlight()
+    else
+      frame.deathrollButton:UnlockHighlight()
+    end
+    setButtonEnabled(frame.deathrollButton, not roundLocked)
+  end
 
   local entrants = snapshot.entrants or {}
   refreshEntrants(entrants)
@@ -458,13 +475,7 @@ function UI.Create()
     end
     local settings = Database.Settings()
     settings.forFun = self:GetChecked() and true or false
-    if settings.forFun then
-      frame.wagerBox:SetText(tostring(settings.funRollRange or Engine.DEFAULT_FUN_RANGE))
-      frame.wagerBox.syncedDefault = settings.funRollRange or Engine.DEFAULT_FUN_RANGE
-    else
-      frame.wagerBox:SetText(tostring(settings.defaultWager or Engine.DEFAULT_WAGER))
-      frame.wagerBox.syncedDefault = settings.defaultWager or Engine.DEFAULT_WAGER
-    end
+    -- Keep the number already in the box. For Fun uses it as the /roll range.
     UI.Refresh()
   end)
   forFunCheck:SetScript("OnEnter", function(self)
@@ -473,7 +484,7 @@ function UI.Create()
       if ns.engine and Layout.RoundOptionLocked(ns.engine:GetState()) then
         GameTooltip:SetText("Locked while a round is open")
       else
-        GameTooltip:SetText("For Fun rounds use no gold. Default roll range is 100.")
+        GameTooltip:SetText("For Fun rounds use no gold. The box is the /roll range, from 2 to 1,000,000.")
       end
       GameTooltip:Show()
     end
@@ -543,6 +554,30 @@ function UI.Create()
   flavorLabel:SetText("Kurt's flavor lines")
   frame.flavorCheck = flavorCheck
   frame.flavorLabel = flavorLabel
+
+  local highLowButton = makeButton(frame, "High-Low", 76)
+  highLowButton:SetPoint("LEFT", flavorLabel, "RIGHT", 10, 0)
+  highLowButton:SetScript("OnClick", function()
+    if ns.engine and Layout.RoundOptionLocked(ns.engine:GetState()) then
+      Compat.Print("Finish or cancel the current round before changing modes.")
+      return
+    end
+    Database.Settings().gameMode = "highlow"
+    UI.Refresh()
+  end)
+  frame.highLowButton = highLowButton
+
+  local deathrollButton = makeButton(frame, "Deathroll", 76)
+  deathrollButton:SetPoint("LEFT", highLowButton, "RIGHT", 6, 0)
+  deathrollButton:SetScript("OnClick", function()
+    if ns.engine and Layout.RoundOptionLocked(ns.engine:GetState()) then
+      Compat.Print("Finish or cancel the current round before changing modes.")
+      return
+    end
+    Database.Settings().gameMode = "deathroll"
+    UI.Refresh()
+  end)
+  frame.deathrollButton = deathrollButton
 
   local listTitle = frame:CreateFontString(nil, "OVERLAY", "GameFontNormal")
   listTitle:SetPoint("TOPLEFT", flavorCheck, "BOTTOMLEFT", 4, -8)
@@ -665,6 +700,8 @@ local function setDealerShown(shown)
     frame.forFunLabel,
     frame.forFunLock,
     frame.flavorCheck,
+    frame.highLowButton,
+    frame.deathrollButton,
     frame.listBg,
     frame.scrollBox,
     frame.scrollBar,

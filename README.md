@@ -36,7 +36,9 @@ Use **Remind** to call out entrants who still have not rolled. **Finish** settle
 
 One entrant is enough to start. That solo round is a practice roll: Kurt announces the roll, records no debt, and does not start a tie-break.
 
-Check **For Fun (no gold)** before opening entries to play for bragging rights. The round still uses type `1`, `/roll`, and the usual tie-breaks, but nobody owes gold and the result stays out of the gold ledgers. For Fun rolls default to `1-100`, WoW's ordinary `/roll` range, so the table does not look like a `1,000,000g` gold round. The same box can set another range from `2` to `1,000,000`. The checkbox and the range lock while a round is open.
+Check **For Fun (no gold)** before opening entries to play for bragging rights. The round still uses type `1` and `/roll`, but nobody owes gold. The box is labeled **Roll to** and the number in it is the `/roll` range, from `2` to `1,000,000`. The checkbox and the range lock while a round is open.
+
+**High-Low** is the usual table. **Deathroll** is classic 1v1. First two players to type `1` are in. Kurt coin-flips who goes first, unless settings say entry order. The first player `/roll`s the starting roll, which is the wager unless you set a separate start. Each next roll is `/roll` the previous result. A `1` loses and owes the wager. For Fun deathroll is bragging rights only. **Remind** pings whoever's turn it is. `-1` mid-game is a forfeit.
 
 The main window has **Dealer**, **Stats**, and **Kurt List** tabs. Dealer is the usual table. Stats shows saved player totals, For Fun records, recent rounds, and debts. Practice rounds stay in history and are marked. **Stats - Post in Chat** lives on the Stats tab, posts the short chat summary, and keeps the 3-second cooldown. **Reset stats** asks for confirmation first. The window remembers the last tab, and resize plus scale apply across tabs.
 
@@ -127,6 +129,7 @@ lua5.1 tests/database_spec.lua
 lua5.1 tests/stats_spec.lua
 lua5.1 tests/kurtlist_spec.lua
 lua5.1 tests/debts_spec.lua
+lua5.1 tests/deathroll_spec.lua
 find KurtStillOwesMe -name '*.lua' -exec luac5.1 -p {} \;
 ```
 

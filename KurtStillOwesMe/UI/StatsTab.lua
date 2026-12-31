@@ -20,7 +20,8 @@ local PLAYER_COLUMNS = {
   { key = "owed", label = "Owed", width = 48 },
   { key = "paid", label = "Paid", width = 48 },
   { key = "biggestWin", label = "Best", width = 48 },
-  { key = "funWins", label = "Fun", width = 44 },
+  { key = "funWins", label = "Fun", width = 40 },
+  { key = "deathWins", label = "DR", width = 36 },
 }
 
 local DEBT_COLUMNS = {
@@ -75,6 +76,9 @@ local function playerCell(row, key)
   end
   if key == "funWins" then
     return tostring(row.funWins or 0) .. "/" .. tostring(row.funLosses or 0)
+  end
+  if key == "deathWins" then
+    return tostring(row.deathWins or 0) .. "/" .. tostring(row.deathLosses or 0)
   end
   if key == "owed" or key == "paid" then
     return Engine.FormatGold(row[key] or 0)
@@ -157,7 +161,7 @@ local function initStatsRow(row, data)
   if not row.cells then
     row.cells = {}
     local previous
-    for i = 1, 9 do
+    for i = 1, 10 do
       local cell = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
       cell:SetJustifyH(i == 1 and "LEFT" or "RIGHT")
       if i == 1 then

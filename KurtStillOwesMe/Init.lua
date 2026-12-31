@@ -90,7 +90,11 @@ function Controller.OpenEntries(wagerText, channel, forFun)
   end
   channel = channel or settings.lastChannel or "RAID"
 
-  local ok, err = ns.engine:OpenEntries(wager, channel, forFun)
+  local ok, err = ns.engine:OpenEntries(wager, channel, forFun, {
+    mode = settings.gameMode,
+    startRoll = settings.deathrollStart,
+    firstMode = settings.deathrollFirst,
+  })
   if not ok then
     Compat.Print(err)
     refresh()
@@ -590,7 +594,9 @@ function Controller.HandleChatEvent(event, message, sender)
   if not channel or ns.engine.channel ~= channel then
     return
   end
-  if ns.engine:GetState() ~= Engine.STATE.ACCEPTING_ENTRIES then
+  local state = ns.engine:GetState()
+  local deathrollLeave = ns.engine.mode == Engine.MODE.DEATHROLL and state == Engine.STATE.ROLLING
+  if state ~= Engine.STATE.ACCEPTING_ENTRIES and not deathrollLeave then
     return
   end
 
@@ -598,11 +604,18 @@ function Controller.HandleChatEvent(event, message, sender)
   if not name then
     return
   end
-  if Controller.BlockKurtListEntry(name, message) then
+  if state == Engine.STATE.ACCEPTING_ENTRIES and Controller.BlockKurtListEntry(name, message) then
     refresh()
     return
   end
-  ns.engine:HandleChat(name, message)
+  local status = ns.engine:HandleChat(name, message)
+  if status == "full" then
+    Compat.Print((name or "Someone") .. " tried to sit. The deathroll table is full.")
+    Announcer.DeathrollCallout(ns.engine, "full", name)
+  elseif status == "forfeit" then
+    announcePhase()
+    return
+  end
   refresh()
 end
 
@@ -655,11 +668,20 @@ function Controller.HandleSystemMessage(message)
   end
 
   local before = state
+  local rollName, roll = Engine.ParseRollMessage(message, ns.engine.rollFormat)
   local status = ns.engine:HandleRollMessage(message)
+  if ns.engine.mode == Engine.MODE.DEATHROLL and (status == "wrong_turn" or status == "wrong_range") then
+    Announcer.DeathrollCallout(ns.engine, status, rollName)
+    refresh()
+    return
+  end
   if status == "recorded" then
     if ns.engine:GetState() ~= before then
       announcePhase()
     else
+      if ns.engine.mode == Engine.MODE.DEATHROLL then
+        Announcer.Send(ns.engine.channel, Announcer.BuildDeathrollStepMessage(ns.engine, rollName, roll, Database.Settings().flavor ~= false))
+      end
       refresh()
     end
   end
