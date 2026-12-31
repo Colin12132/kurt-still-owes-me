@@ -370,15 +370,51 @@ function KurtList.Remove(list, fullName, dealerRealm)
   return true, entry
 end
 
+KurtList.EMPTY_TEXT = "Nobody's on the Kurt List yet."
+KurtList.COLUMNS = {
+  { key = "name", label = "Name-Realm" },
+  { key = "reason", label = "Reason" },
+  { key = "date", label = "Added" },
+  { key = "kind", label = "Type" },
+}
+
+function KurtList.RowKind(entry)
+  entry = entry or {}
+  if (entry.match and entry.match.kind == "bnet") or entry.bnet then
+    return "Battle.net"
+  end
+  return "Character"
+end
+
 function KurtList.Rows(list)
   local rows = {}
   for _, entry in pairs(list or {}) do
-    rows[#rows + 1] = entry
+    if type(entry) == "table" then
+      rows[#rows + 1] = {
+        name = entry.name or "",
+        reason = entry.reason or "",
+        date = entry.date or "",
+        added = entry.added,
+        kind = KurtList.RowKind(entry),
+        match = entry.match,
+        bnet = entry.bnet,
+      }
+    end
   end
   table.sort(rows, function(a, b)
     return string.lower(a.name or "") < string.lower(b.name or "")
   end)
   return rows
+end
+
+function KurtList.ListState(list)
+  local rows = KurtList.Rows(list)
+  return {
+    headers = KurtList.COLUMNS,
+    rows = rows,
+    empty = #rows == 0,
+    emptyText = KurtList.EMPTY_TEXT,
+  }
 end
 
 -- Entry blocking: a banned player who types 1 is not added.

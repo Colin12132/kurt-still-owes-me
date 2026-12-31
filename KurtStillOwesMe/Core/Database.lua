@@ -110,6 +110,11 @@ function Database.Init()
   else
     db.gamblerStats = db.gamblerStats or {}
   end
+  if Gambler and Gambler.MigrateHistory then
+    db.gamblerHistory = Gambler.MigrateHistory(db.gamblerHistory)
+  else
+    db.gamblerHistory = db.gamblerHistory or {}
+  end
   if db.settings.gamblerLastTab ~= "stats" then
     db.settings.gamblerLastTab = "table"
   end
@@ -331,11 +336,13 @@ function Database.FormatStatsLines(scope)
     lines[#lines + 1] = "For Fun bragging rights:"
     for i = 1, #funRows do
       lines[#lines + 1] = string.format(
-        "  %d. %s  %d wins, %d losses",
+        "  %d. %s  %d %s, %d %s",
         i,
         funRows[i].name,
         funRows[i].wins,
-        funRows[i].losses
+        (tonumber(funRows[i].wins) or 0) == 1 and "win" or "wins",
+        funRows[i].losses,
+        (tonumber(funRows[i].losses) or 0) == 1 and "loss" or "losses"
       )
     end
   end

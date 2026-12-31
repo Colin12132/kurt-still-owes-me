@@ -9,6 +9,7 @@ What it does right now:
 - Kurt chimes in with a little trash talk (you can turn him off)
 - 3-second cooldown on buttons so nobody spams chat
 - Stats tab with player records and recent rounds
+- CSV export for dealer and gambler stats
 - For Fun rounds with no gold
 - Your Casino name and picture
 - Kurt List for people who don't pay
@@ -48,7 +49,9 @@ Gold rounds create a debt for the loser. For Fun and practice rounds do not. The
 
 If a debt sits unpaid past the deadline (7 days by default, 1 to 30 in settings), the loser can go on the Kurt List. Auto-add is on by default. Turn it off and the Stats tab offers a one-click add instead. The dealer can always ban or unban by hand. If you unban someone who was auto-added for a debt, that same debt will not put them back on the list. A later unpaid debt still can. **Never auto-ban** is there if you want to skip someone entirely.
 
-The Kurt List lives on the dealer's machine. Other players cannot add or remove names with an addon message. A winner can confirm **They paid me**, which marks the debt paid, but taking someone off the list stays a dealer click.
+The Kurt List lives on the dealer's machine. Other players cannot add or remove names with an addon message. A winner can confirm **They paid me**, which marks the debt paid, but taking someone off the list stays a dealer click. The Kurt List tab shows a header row and a scrollable ban list under the add form. If nobody is banned yet, it says **Nobody's on the Kurt List yet.** Right-click a row to edit the private reason or remove the entry.
+
+**Export** on the dealer Stats tab and the Gambler **My Stats** tab opens a copy window. `/ksom export` opens the same window. Choose **Round history** or **Player totals**, then press Ctrl+C and paste into Google Sheets or Excel. Dealer export follows the current Stats type filter. Gold amounts are plain numbers so a spreadsheet can sum them.
 
 ## Installation
 
@@ -80,6 +83,7 @@ To enable CurseForge uploads, create the project, put its ID in the TOC as `## X
 | `/ksom finish` | Settle with the rolls recorded so far |
 | `/ksom cancel` | Cancel the current round |
 | `/ksom stats` | Post the all-time ledger to chat |
+| `/ksom export` | Open the CSV export window |
 | `/ksom resetstats` | Wipe session and all-time gold |
 | `/ksom kurtlist add <name> [reason]` | Add a character to the Kurt List |
 | `/ksom kurtlist remove <name>` | Remove a character from the Kurt List |
@@ -105,9 +109,11 @@ The Gambler window follows the dealer's `[KSOM]` chat lines and the system `/rol
 
 ## Kurt portrait
 
-The addon uses Kurt's photo as its picture in the dealer window, on the minimap button, and in WoW's AddOn list:
+The dealer window uses Kurt's full photo:
 
 `KurtStillOwesMe/Media/kurt.tga`
+
+The minimap button, Addon Compartment, and WoW AddOn list use the built-in dice icon `Interface\Icons\INV_Misc_Dice_01` (file ID `237284`) by default. Your Casino can switch the minimap icon to the casino picture.
 
 1. Save the photo as a power-of-two `.tga`, ideally 128x128 or 256x256.
 2. Place it at `KurtStillOwesMe/Media/kurt.tga`.
@@ -145,16 +151,17 @@ lua5.1 tests/debts_spec.lua
 lua5.1 tests/deathroll_spec.lua
 lua5.1 tests/minimap_spec.lua
 lua5.1 tests/gambler_spec.lua
+lua5.1 tests/export_spec.lua
 find KurtStillOwesMe -name '*.lua' -exec luac5.1 -p {} \;
 ```
 
-`Core/Engine.lua`, `Core/Stats.lua`, `Core/KurtList.lua`, `Core/Debts.lua`, `Core/Settings.lua`, `Core/Throttle.lua`, `Core/Minimap.lua`, `Core/Gambler.lua`, and `UI/Layout.lua` have no WoW API calls. `Core/Compat.lua` wraps chat, name, and backdrop APIs so other game flavors can be added later.
+`Core/Engine.lua`, `Core/Stats.lua`, `Core/KurtList.lua`, `Core/Debts.lua`, `Core/Settings.lua`, `Core/Throttle.lua`, `Core/Minimap.lua`, `Core/Gambler.lua`, `Core/Export.lua`, and `UI/Layout.lua` have no WoW API calls. `Core/Compat.lua` wraps chat, name, and backdrop APIs so other game flavors can be added later.
 
 ## Settings
 
 Open the panel with `/ksom config`, the gear button on the dealer window, a right-click on the minimap button, or **Options > AddOns > Kurt Owes Me Gold**. The **Show minimap button** checkbox and `/ksom minimap` both hide or show the button.
 
-**Your Casino** sets the casino name, dealer name, dealer title, and picture. The casino name replaces the window title and the name in the open announcement. Dealer name and title replace the subtitle, and the dealer name replaces `Kurt` in front of flavor lines. Picture choices are Kurt, your character portrait, a picked icon, or a custom `.tga`. The minimap button and Addon Compartment icon follow that picture and update as soon as the setting changes. Custom image steps are in that settings page.
+**Your Casino** sets the casino name, dealer name, dealer title, and picture. The casino name replaces the window title and the name in the open announcement. Dealer name and title replace the subtitle, and the dealer name replaces `Kurt` in front of flavor lines. Picture choices are Kurt, your character portrait, a picked icon, or a custom `.tga`. Those picture choices are a single radio group. **Minimap icon** defaults to Dice and can follow the casino picture instead. Custom image steps are in that settings page.
 
 **Post CurseForge ad (every 5 rounds)** posts the download line on the 1st opened round, then the 6th, 11th, and so on. A cancelled round still counts if it was opened. Cancel itself never posts the ad. Turn the setting off to hide the ad.
 
@@ -171,7 +178,7 @@ Existing saved settings are kept. Missing keys are filled with defaults when the
 
 Open Entries, Start Rolls, Remind, Finish, Cancel, and Stats each wait 3 seconds after a successful chat post before that same action can post again. Channel buttons only change the selected channel and do not post to chat.
 
-The dealer window uses fixed UI coordinates, so it does not depend on monitor resolution. At a high UI scale the window can take more of the screen; drag the bottom-right corner to resize it, and the addon remembers the size.
+The dealer and Gambler windows can be resized almost to the screen, minus a small margin. The maximum size follows the current UIParent size and the window scale. Saved sizes that no longer fit a smaller screen are clamped. Drag the bottom-right corner to resize a window, and the addon remembers the size. The Stats tab keeps a reserved area under the table for a later chart.
 
 ## Roadmap
 

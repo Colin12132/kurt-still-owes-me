@@ -120,6 +120,9 @@ function Gambler.ParseAnnouncement(message)
   end
 
   local count, range = text:match("^%[KSOM%] (%d+) players? are in%. Everyone roll /roll (%d+) now!")
+  if not count then
+    count, range = text:match("^%[KSOM%] (%d+) player is in%. Everyone roll /roll (%d+) now!")
+  end
   if count and range then
     return { kind = "start", count = tonumber(count), range = tonumber(range) }
   end
@@ -554,6 +557,8 @@ function Gambler.EmptyBucket()
   return { wins = 0, losses = 0, goldWon = 0, goldLost = 0, games = 0 }
 end
 
+Gambler.HISTORY_LIMIT = 100
+
 function Gambler.EmptyStats()
   return {
     highlow = Gambler.EmptyBucket(),
@@ -561,6 +566,70 @@ function Gambler.EmptyStats()
     deathroll = Gambler.EmptyBucket(),
     practice = Gambler.EmptyBucket(),
   }
+end
+
+function Gambler.HistoryEntry(session, playerName, stamp)
+  session = session or {}
+  stamp = stamp or {}
+  local result = session.result or {}
+  local payout = tonumber(result.payout) or 0
+  if result.practice or result.push or session.forFun or result.forFun then
+    payout = 0
+  end
+  local outcome = "played"
+  if result.practice then
+    outcome = "practice"
+  elseif result.push then
+    outcome = "push"
+  elseif playerName and result.winner and shortKey(result.winner) == shortKey(playerName) then
+    outcome = "win"
+  elseif playerName and result.loser and shortKey(result.loser) == shortKey(playerName) then
+    outcome = "loss"
+  end
+  return {
+    time = stamp.time,
+    date = stamp.date,
+    kind = Gambler.StatsKey(session),
+    typeLabel = Gambler.ModeLabel(session),
+    wager = tonumber(session.wager or session.range or session.startRoll) or 0,
+    entrants = copyList(session.entrants),
+    winner = result.winner,
+    high = result.high,
+    loser = result.loser,
+    low = result.low,
+    payout = payout,
+    player = playerName,
+    outcome = outcome,
+    forFun = session.forFun and true or false,
+    practice = (session.practice or result.practice) and true or false,
+    deathroll = session.mode == "deathroll",
+  }
+end
+
+function Gambler.AppendHistory(history, entry)
+  history = type(history) == "table" and history or {}
+  history[#history + 1] = entry
+  while #history > Gambler.HISTORY_LIMIT do
+    table.remove(history, 1)
+  end
+  return history
+end
+
+function Gambler.MigrateHistory(history)
+  local migrated = {}
+  if type(history) ~= "table" then
+    return migrated
+  end
+  local start = 1
+  if #history > Gambler.HISTORY_LIMIT then
+    start = #history - Gambler.HISTORY_LIMIT + 1
+  end
+  for i = start, #history do
+    if type(history[i]) == "table" then
+      migrated[#migrated + 1] = history[i]
+    end
+  end
+  return migrated
 end
 
 function Gambler.MigrateStats(stats)

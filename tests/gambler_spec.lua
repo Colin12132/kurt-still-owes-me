@@ -54,6 +54,8 @@ do
   eq("deathroll open parses the wager", death.wager, 10000)
 
   local start = Gambler.ParseAnnouncement("[KSOM] 3 players are in. Everyone roll /roll 10000 now!")
+  local singularStart = Gambler.ParseAnnouncement("[KSOM] 1 player is in. Everyone roll /roll 10000 now!")
+  eq("singular start line still parses", singularStart and singularStart.count, 1)
   eq("start line keeps the player count", start.count, 3)
   eq("start line keeps the roll range", start.range, 10000)
 
@@ -125,6 +127,9 @@ do
   eq("winner gains a win", stats.highlow.wins, 1)
   eq("winner records gold won", stats.highlow.goldWon, 8900)
   eq("winner net is the payout", Gambler.Summary(stats, "highlow").net, 8900)
+  local history = Gambler.AppendHistory({}, Gambler.HistoryEntry(session, "Alice", { time = 1, date = "2026-12-31" }))
+  eq("gambler history stores one finished round", #history, 1)
+  eq("gambler history records a win for the winner", history[1].outcome, "win")
   local again = Gambler.ApplyPersonalResult(stats, session, "Alice")
   eq("the same result is not counted twice", again.highlow.wins, 1)
 

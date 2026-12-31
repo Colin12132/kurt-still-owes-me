@@ -53,7 +53,13 @@ end
 local function screenMaxSize()
   local width = UIParent and UIParent.GetWidth and UIParent:GetWidth()
   local height = UIParent and UIParent.GetHeight and UIParent:GetHeight()
-  return Layout.MaxSizeForScreen(width, height)
+  local scale = 1
+  if frame and frame.GetScale then
+    scale = frame:GetScale() or 1
+  else
+    scale = tonumber(Database.Settings().windowScale) or 1
+  end
+  return Layout.MaxSizeForScreen(width, height, scale)
 end
 
 local function applyResizeBounds()
@@ -123,11 +129,25 @@ local function refreshEntrants(entrants)
   frame.dataProvider = provider
 end
 
+function UI.RefreshSubtitle()
+  if not frame or not frame.subtitle then
+    return
+  end
+  local settings = Database.Settings()
+  local Settings = ns.Settings
+  if Settings and Settings.DealerSubtitle then
+    frame.subtitle:SetText(Settings.DealerSubtitle(settings))
+  end
+  local dealerTab = Layout.NormalizeTab(settings.lastTab) == "dealer"
+  frame.subtitle:SetShown(dealerTab)
+end
+
 function UI.Refresh()
   if not frame or not ns.engine then
     return
   end
 
+  UI.RefreshSubtitle()
   local selectedTab = Layout.NormalizeTab(Database.Settings().lastTab)
   if selectedTab == "stats" then
     if StatsTab and StatsTab.Refresh then
@@ -370,7 +390,7 @@ function UI.Create()
   tabBar:SetPoint("TOPLEFT", frame, "BOTTOMLEFT", Layout.TAB_BOTTOM_INSET, -Layout.TAB_BOTTOM_OVERLAP)
   tabBar:SetPoint("TOPRIGHT", frame, "BOTTOMRIGHT", -Layout.TAB_BOTTOM_INSET, -Layout.TAB_BOTTOM_OVERLAP)
   tabBar:SetHeight(Layout.TAB_HEIGHT)
-  tabBar:SetFrameLevel(frame:GetFrameLevel() + 5)
+  tabBar:SetFrameLevel(frame:GetFrameLevel() + (Layout.TAB_FRAME_LEVEL or 20))
   frame.tabBar = tabBar
   frame.tabs = {}
 
@@ -899,13 +919,30 @@ function UI.RefreshPortrait()
   end
 end
 
+function UI.ApplyScreenBounds()
+  if not frame then
+    return
+  end
+  applyResizeBounds()
+  local maxWidth, maxHeight = screenMaxSize()
+  local width, height = Layout.ClampSize(frame:GetWidth(), frame:GetHeight(), maxWidth, maxHeight)
+  if width ~= frame:GetWidth() or height ~= frame:GetHeight() then
+    frame:SetSize(width, height)
+    Database.SaveSize(frame)
+  end
+end
+
 function UI.ApplySettings()
   if not frame then
     return
   end
   local settings = Database.Settings()
+  -- Update the subtitle before scale/bounds work so a later layout error
+  -- cannot leave the old "Kurt · Undermine casino dealer" text on screen.
+  UI.RefreshSubtitle()
   local scale = tonumber(settings.windowScale) or 1
   frame:SetScale(scale)
+  UI.ApplyScreenBounds()
   frame:SetMovable(not settings.lockWindow)
   UI.ApplyWindowTitle()
   UI.RefreshPortrait()
@@ -913,13 +950,7 @@ function UI.ApplySettings()
   if frame.portrait then
     frame.portrait:SetShown(dealerTab and settings.showPortrait ~= false)
   end
-  if frame.subtitle then
-    local Settings = ns.Settings
-    if Settings and Settings.DealerSubtitle then
-      frame.subtitle:SetText(Settings.DealerSubtitle(settings))
-    end
-    frame.subtitle:SetShown(dealerTab)
-  end
+  UI.RefreshSubtitle()
   if frame.resizeGrip then
     frame.resizeGrip:SetShown(not settings.lockWindow)
   end
@@ -947,7 +978,10 @@ function UI.ResetWindow()
     return
   end
   frame:SetScale(settings.windowScale or 1)
-  frame:SetSize(settings.width or Layout.DEFAULT_WIDTH, settings.height or Layout.DEFAULT_HEIGHT)
+  applyResizeBounds()
+  local maxWidth, maxHeight = screenMaxSize()
+  local width, height = Layout.ClampSize(settings.width, settings.height, maxWidth, maxHeight)
+  frame:SetSize(width, height)
   Database.RestorePosition(frame)
   UI.ApplySettings()
   UI.LayoutTabs()

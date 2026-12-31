@@ -12,34 +12,34 @@ local StatsTab = {}
 ns.StatsTab = StatsTab
 
 local PLAYER_COLUMNS = {
-  { key = "name", label = "Player", width = 92 },
-  { key = "wins", label = "W", width = 24 },
-  { key = "losses", label = "L", width = 24 },
-  { key = "games", label = "G", width = 24 },
-  { key = "net", label = "Net", width = 52 },
-  { key = "owed", label = "Owed", width = 48 },
-  { key = "paid", label = "Paid", width = 48 },
-  { key = "biggestWin", label = "Best", width = 48 },
-  { key = "funWins", label = "Fun", width = 40 },
-  { key = "deathWins", label = "DR", width = 36 },
+  { key = "name", label = "Player", width = 92, minWidth = 72, align = "LEFT" },
+  { key = "wins", label = "W", width = 28, minWidth = 22, align = "RIGHT" },
+  { key = "losses", label = "L", width = 28, minWidth = 22, align = "RIGHT" },
+  { key = "games", label = "G", width = 28, minWidth = 22, align = "RIGHT" },
+  { key = "net", label = "Net", width = 56, minWidth = 44, align = "RIGHT" },
+  { key = "owed", label = "Owed", width = 52, minWidth = 40, align = "RIGHT" },
+  { key = "paid", label = "Paid", width = 52, minWidth = 40, align = "RIGHT" },
+  { key = "biggestWin", label = "Best", width = 52, minWidth = 40, align = "RIGHT" },
+  { key = "funWins", label = "Fun", width = 44, minWidth = 36, align = "RIGHT" },
+  { key = "deathWins", label = "DR", width = 40, minWidth = 32, align = "RIGHT" },
 }
 
 local DEBT_COLUMNS = {
-  { key = "id", label = "Id", width = 58 },
-  { key = "loser", label = "Loser", width = 88 },
-  { key = "winner", label = "Winner", width = 88 },
-  { key = "owed", label = "Owed", width = 52 },
-  { key = "paid", label = "Paid", width = 48 },
-  { key = "status", label = "Status", width = 78 },
+  { key = "id", label = "Id", width = 64, minWidth = 52, align = "LEFT" },
+  { key = "loser", label = "Loser", width = 96, minWidth = 72, align = "LEFT" },
+  { key = "winner", label = "Winner", width = 96, minWidth = 72, align = "LEFT" },
+  { key = "owed", label = "Owed", width = 56, minWidth = 44, align = "RIGHT" },
+  { key = "paid", label = "Paid", width = 52, minWidth = 40, align = "RIGHT" },
+  { key = "status", label = "Status", width = 84, minWidth = 64, align = "LEFT" },
 }
 
 local HISTORY_COLUMNS = {
-  { key = "date", label = "Date", width = 92 },
-  { key = "kind", label = "Type", width = 118 },
-  { key = "wager", label = "Roll", width = 48 },
-  { key = "winner", label = "Winner", width = 78 },
-  { key = "loser", label = "Loser", width = 78 },
-  { key = "amount", label = "Gold", width = 52 },
+  { key = "date", label = "Date", width = 118, minWidth = 78, align = "LEFT" },
+  { key = "kind", label = "Type", width = 118, minWidth = 72, align = "LEFT" },
+  { key = "wager", label = "Roll", width = 64, minWidth = 36, align = "RIGHT" },
+  { key = "winner", label = "Winner", width = 90, minWidth = 64, align = "LEFT" },
+  { key = "loser", label = "Loser", width = 90, minWidth = 64, align = "LEFT" },
+  { key = "amount", label = "Gold", width = 64, minWidth = 44, align = "RIGHT" },
 }
 
 local sortState = {
@@ -89,15 +89,15 @@ local function playerCell(row, key)
   return tostring(row[key] or 0)
 end
 
-local function historyCell(entry, key)
+local function historyCell(entry, key, columnWidth)
   if key == "date" then
-    return entry.date or ""
+    return Layout.DisplayDate(entry.date or "", columnWidth)
   end
   if key == "kind" then
     return Stats.HistoryLabel(entry)
   end
   if key == "wager" then
-    return tostring(entry.wager or 0)
+    return Layout.DisplayRoll(entry.wager or 0, columnWidth)
   end
   if key == "winner" then
     return entry.winner or entry.player or "—"
@@ -163,7 +163,11 @@ local function initStatsRow(row, data)
     local previous
     for i = 1, 10 do
       local cell = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-      cell:SetJustifyH(i == 1 and "LEFT" or "RIGHT")
+      cell:SetJustifyH("LEFT")
+      cell:SetWordWrap(false)
+      if cell.SetMaxLines then
+        cell:SetMaxLines(1)
+      end
       if i == 1 then
         cell:SetPoint("LEFT", 4, 0)
       else
@@ -179,6 +183,11 @@ local function initStatsRow(row, data)
     local column = columns[i]
     if column then
       cell:SetWidth(column.width)
+      cell:SetJustifyH(column.align or (i == 1 and "LEFT" or "RIGHT"))
+      cell:SetWordWrap(false)
+      if cell.SetMaxLines then
+        cell:SetMaxLines(1)
+      end
       cell:SetText(data.cells and data.cells[i] or "")
       cell:Show()
     else
@@ -191,6 +200,20 @@ local function initStatsRow(row, data)
   row.debtId = data.debtId
   row.debtLoser = data.debtLoser
   row:EnableMouse(true)
+  row.tooltip = data.tooltip
+  row:SetScript("OnEnter", function(self)
+    if not self.tooltip or not GameTooltip then
+      return
+    end
+    GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+    GameTooltip:SetText(self.tooltip, 1, 1, 1, true)
+    GameTooltip:Show()
+  end)
+  row:SetScript("OnLeave", function()
+    if GameTooltip then
+      GameTooltip:Hide()
+    end
+  end)
   row:SetScript("OnMouseUp", function(self, button)
     if button ~= "RightButton" or not ns.Controller then
       return
@@ -240,8 +263,12 @@ local function makeHeaderButton(parent, column, onClick)
   button:SetScript("OnClick", onClick)
   local label = button:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
   label:SetAllPoints()
-  local leftAligned = column.key == "name" or column.key == "date" or column.key == "kind" or column.key == "winner" or column.key == "loser" or column.key == "id" or column.key == "status"
-  label:SetJustifyH(leftAligned and "LEFT" or "RIGHT")
+  label:SetWordWrap(false)
+  if label.SetMaxLines then
+    label:SetMaxLines(1)
+  end
+  local leftAligned = column.align == "LEFT" or column.key == "name" or column.key == "date" or column.key == "kind" or column.key == "winner" or column.key == "loser" or column.key == "id" or column.key == "status"
+  label:SetJustifyH(column.align or (leftAligned and "LEFT" or "RIGHT"))
   button.label = label
   button.columnKey = column.key
   return button
@@ -407,9 +434,20 @@ function StatsTab.Create(frame)
   end)
   panel.filterButton = filterButton
 
+  local exportButton = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
+  exportButton:SetSize(70, 20)
+  exportButton:SetPoint("LEFT", filterButton, "RIGHT", 8, 0)
+  exportButton:SetText("Export")
+  exportButton:SetScript("OnClick", function()
+    if ns.ExportFrame and ns.ExportFrame.Open then
+      ns.ExportFrame.Open("dealer")
+    end
+  end)
+  panel.exportButton = exportButton
+
   local promptButton = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
   promptButton:SetSize(180, 20)
-  promptButton:SetPoint("LEFT", filterButton, "RIGHT", 8, 0)
+  promptButton:SetPoint("LEFT", exportButton, "RIGHT", 8, 0)
   promptButton:SetText("Remove from Kurt List")
   promptButton:Hide()
   promptButton:SetScript("OnClick", function()
@@ -431,8 +469,14 @@ function StatsTab.Create(frame)
   panel.headerButtons = {}
 
   local listBg = Compat.CreateBackdropFrame("Frame", nil, panel)
+  local chartArea = CreateFrame("Frame", nil, panel)
+  chartArea:SetPoint("BOTTOMLEFT", panel, "BOTTOMLEFT", 0, 34)
+  chartArea:SetPoint("BOTTOMRIGHT", panel, "BOTTOMRIGHT", 0, 34)
+  chartArea:SetHeight(Layout.STATS_CHART_HEIGHT)
+  panel.chartArea = chartArea
+
   listBg:SetPoint("TOPLEFT", header, "BOTTOMLEFT", 0, -4)
-  listBg:SetPoint("BOTTOMRIGHT", panel, "BOTTOMRIGHT", 0, 34)
+  listBg:SetPoint("BOTTOMRIGHT", chartArea, "TOPRIGHT", 0, 4)
   Compat.ApplyBackdrop(listBg)
   panel.listBg = listBg
 
@@ -499,8 +543,21 @@ function StatsTab.Create(frame)
   return panel
 end
 
-local function rebuildHeaders(panel, frame)
+local function scaledColumns(panel)
   local columns = columnsForView()
+  local width = 0
+  if panel and panel.header and panel.header.GetWidth then
+    local gaps = math.max(0, #columns - 1) * 4
+    width = (panel.header:GetWidth() or 0) - 8 - gaps
+  end
+  if Layout.ScaleColumns then
+    return Layout.ScaleColumns(columns, width)
+  end
+  return columns
+end
+
+local function rebuildHeaders(panel, frame)
+  local columns = scaledColumns(panel)
   for i = 1, #panel.headerButtons do
     panel.headerButtons[i]:Hide()
   end
@@ -559,12 +616,17 @@ function StatsTab.Refresh(frame)
   if panel.filterButton then
     panel.filterButton:SetText(Stats.FilterLabel(filter))
   end
-  local lines = Stats.SummaryLines(view.summary, Engine.FormatGold)
+  local dealerName = "Kurt"
+  if ns.Settings and ns.Settings.DealerName then
+    dealerName = ns.Settings.DealerName(Database.Settings().dealerName)
+  end
+  local lines = Stats.SummaryLines(view.summary, Engine.FormatGold, dealerName)
   for i = 1, #panel.summaryLines do
     panel.summaryLines[i]:SetText(lines[i] or "")
   end
 
   rebuildHeaders(panel, frame)
+  local columns = scaledColumns(panel)
 
   if panel.promptButton then
     if ns.pendingKurtListRemoval then
@@ -579,7 +641,6 @@ function StatsTab.Refresh(frame)
   end
 
   local rows = {}
-  local columns = columnsForView()
   local debtTotals = Debts and Debts.PlayerTotals(Database.Debts(), ns.Controller and ns.Controller.DealerRealm and ns.Controller.DealerRealm()) or {}
   if sortState.view == "debts" then
     local debts = Database.Debts()
@@ -602,13 +663,21 @@ function StatsTab.Refresh(frame)
       local entry = history[i]
       local cells = {}
       for c = 1, #columns do
-        cells[c] = historyCell(entry, columns[c].key)
+        cells[c] = historyCell(entry, columns[c].key, columns[c].width)
       end
       rows[i] = {
         cells = cells,
         columns = columns,
         practice = entry.practice,
         forFun = entry.forFun,
+        tooltip = table.concat({
+          entry.date or "",
+          Stats.HistoryLabel(entry),
+          "Roll: " .. tostring(entry.wager or 0),
+          "Winner: " .. tostring(entry.winner or entry.player or "—") .. (entry.high and (" (" .. tostring(entry.high) .. ")") or ""),
+          "Loser: " .. tostring(entry.loser or "—") .. (entry.low and (" (" .. tostring(entry.low) .. ")") or ""),
+          "Gold: " .. tostring(entry.amount or 0),
+        }, "\n"),
       }
     end
   else

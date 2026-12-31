@@ -12,6 +12,7 @@ local SettingsPanel = ns.SettingsPanel
 local MinimapButton = ns.MinimapButton
 local GamblerUI = ns.GamblerUI
 local Gambler = ns.Gambler
+local ExportFrame = ns.ExportFrame
 
 local Controller = {}
 ns.Controller = Controller
@@ -747,6 +748,18 @@ local function handleSlash(msg)
     Controller.Stats()
     return
   end
+  if command == "export" then
+    local gamblerOpen = GamblerUI and GamblerUI.IsShown and GamblerUI.IsShown()
+    local dealing = Gambler and Gambler.IsDealing and Gambler.IsDealing(ns.engine)
+    if ExportFrame and ExportFrame.Open then
+      if gamblerOpen and not dealing then
+        ExportFrame.Open("gambler")
+      else
+        ExportFrame.Open("dealer")
+      end
+    end
+    return
+  end
   if command == "resetstats" then
     Controller.ResetStats()
     return
@@ -880,6 +893,8 @@ eventFrame:SetScript("OnEvent", function(_, event, ...)
     eventFrame:RegisterEvent("CHAT_MSG_SYSTEM")
     eventFrame:RegisterEvent("UNIT_PORTRAIT_UPDATE")
     eventFrame:RegisterEvent("PLAYER_ENTERING_WORLD")
+    eventFrame:RegisterEvent("DISPLAY_SIZE_CHANGED")
+    eventFrame:RegisterEvent("UI_SCALE_CHANGED")
     eventFrame:RegisterEvent("TRADE_SHOW")
     eventFrame:RegisterEvent("TRADE_MONEY_CHANGED")
     eventFrame:RegisterEvent("TRADE_ACCEPT_UPDATE")
@@ -902,6 +917,16 @@ eventFrame:SetScript("OnEvent", function(_, event, ...)
       end)
     end
     Compat.Print("Loaded. Type /ksom to open Kurt's table.")
+    return
+  end
+
+  if event == "DISPLAY_SIZE_CHANGED" or event == "UI_SCALE_CHANGED" then
+    if UI and UI.ApplyScreenBounds then
+      UI.ApplyScreenBounds()
+    end
+    if GamblerUI and GamblerUI.ApplyScreenBounds then
+      GamblerUI.ApplyScreenBounds()
+    end
     return
   end
 

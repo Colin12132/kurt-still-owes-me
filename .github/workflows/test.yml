@@ -38,6 +38,8 @@ jobs:
         run: lua5.1 tests/minimap_spec.lua
       - name: Run gambler tests
         run: lua5.1 tests/gambler_spec.lua
+      - name: Run export tests
+        run: lua5.1 tests/export_spec.lua
       - name: Syntax-check addon Lua
         run: |
           set -euo pipefail

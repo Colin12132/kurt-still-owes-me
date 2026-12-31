@@ -47,7 +47,7 @@ do
   ok("default list is taller than the minimum list", Layout.EstimatedListHeight(Layout.DEFAULT_HEIGHT) > Layout.MinListHeight())
   ok("default window is taller than the old overlapping 520px layout", Layout.DEFAULT_HEIGHT > 520)
   ok("minimum height no longer reserves interior space for the tabs", Layout.MIN_HEIGHT == 440)
-  ok("tabs sit on the bottom edge without overlapping the border", Layout.TAB_BOTTOM_OVERLAP == 0)
+  ok("tabs hang below the window so the bottom border does not cover them", Layout.TAB_BOTTOM_OVERLAP > 0)
   ok("tabs are 32 pixels tall", Layout.TAB_HEIGHT == 32)
   ok("tabs keep a 6 pixel gap between them", Layout.TAB_GAP == 6)
   local dealerWidth = Layout.TabButtonWidth(42)
@@ -63,8 +63,8 @@ do
   eq("stats tab stays selected", Layout.NormalizeTab("stats"), "stats")
   eq("kurt list tab stays selected", Layout.NormalizeTab("kurtlist"), "kurtlist")
   ok("stats list has room at the default height", Layout.StatsListHeight(Layout.DEFAULT_HEIGHT) > 80)
-  ok("default size is within min/max", Layout.DEFAULT_WIDTH >= Layout.MIN_WIDTH and Layout.DEFAULT_WIDTH <= Layout.MAX_WIDTH)
-  ok("default height is within min/max", Layout.DEFAULT_HEIGHT >= Layout.MIN_HEIGHT and Layout.DEFAULT_HEIGHT <= Layout.MAX_HEIGHT)
+  ok("stats tab reserves space for a later chart", Layout.STATS_CHART_HEIGHT >= 100)
+  ok("default size is at least the minimum", Layout.DEFAULT_WIDTH >= Layout.MIN_WIDTH and Layout.DEFAULT_HEIGHT >= Layout.MIN_HEIGHT)
 end
 
 -- Size clamping
@@ -77,9 +77,9 @@ do
   eq("tiny width clamps to minimum", width, Layout.MIN_WIDTH)
   eq("tiny height clamps to minimum", height, Layout.MIN_HEIGHT)
 
-  width, height = Layout.ClampSize(2000, 2000)
-  eq("huge width clamps to maximum", width, Layout.MAX_WIDTH)
-  eq("huge height clamps to maximum", height, Layout.MAX_HEIGHT)
+  width, height = Layout.ClampSize(2000, 2000, 1880, 1040)
+  eq("huge width clamps to the screen maximum", width, 1880)
+  eq("huge height clamps to the screen maximum", height, 1040)
 
   width, height = Layout.ClampSize(500.4, 600.6)
   eq("width rounds to nearest pixel", width, 500)
@@ -93,8 +93,12 @@ end
 -- Screen / UI scale: layout uses UIParent size, not raw monitor resolution.
 do
   local maxWidth, maxHeight = Layout.MaxSizeForScreen(1920, 1080)
-  eq("large UIParent keeps addon max width", maxWidth, Layout.MAX_WIDTH)
-  eq("large UIParent keeps addon max height", maxHeight, Layout.MAX_HEIGHT)
+  eq("large UIParent uses the screen width minus the margin", maxWidth, 1880)
+  eq("large UIParent leaves room for the hanging tabs", maxHeight, 1008)
+
+  maxWidth, maxHeight = Layout.MaxSizeForScreen(1920, 1080, 2)
+  eq("frame scale shrinks the usable screen width", maxWidth, 920)
+  eq("frame scale shrinks the usable screen height", maxHeight, 468)
 
   maxWidth, maxHeight = Layout.MaxSizeForScreen(400, 400)
   eq("small UIParent still allows minimum width", maxWidth, Layout.MIN_WIDTH)
@@ -102,11 +106,11 @@ do
 
   maxWidth, maxHeight = Layout.MaxSizeForScreen(600, 500)
   eq("medium UIParent caps width with margin", maxWidth, 560)
-  eq("medium UIParent caps height with margin", maxHeight, 460)
+  eq("medium UIParent caps height with margin and tabs", maxHeight, Layout.MIN_HEIGHT)
 
   local width, height = Layout.ClampSize(Layout.DEFAULT_WIDTH, Layout.DEFAULT_HEIGHT, Layout.MaxSizeForScreen(600, 500))
   eq("default width shrinks on a small UIParent", width, 480)
-  eq("default height shrinks on a small UIParent", height, 460)
+  eq("default height shrinks on a small UIParent", height, Layout.MIN_HEIGHT)
 end
 
 -- Visible rows and scrollbar need
@@ -116,6 +120,26 @@ do
   ok("raid-sized list needs a scrollbar", Layout.NeedsScrollbar(40, 12))
   ok("short list does not need a scrollbar", not Layout.NeedsScrollbar(8, 12))
   ok("exactly full list does not need a scrollbar", not Layout.NeedsScrollbar(12, 12))
+end
+
+do
+  local columns = {
+    { key = "name", label = "Player", width = 100 },
+    { key = "net", label = "Net", width = 50 },
+  }
+  local scaled = Layout.ScaleColumns(columns, 300)
+  eq("scaled first column grows with the table", scaled[1].width, 200)
+  eq("scaled last column fills the remaining width", scaled[2].width, 100)
+  local narrow = Layout.ScaleColumns({
+    { key = "name", label = "Player", width = 100, minWidth = 60 },
+    { key = "net", label = "Net", width = 50, minWidth = 40 },
+  }, 80)
+  ok("narrow tables shrink toward the minimum widths", narrow[1].width < 100 and narrow[1].width >= 40)
+  eq("narrow tables still fill the available width", narrow[1].width + narrow[2].width, 80)
+  eq("wide date columns keep the full stamp", Layout.DisplayDate("2026-12-31 13:53", 118), "2026-12-31 13:53")
+  eq("narrow date columns use a compact stamp", Layout.DisplayDate("2026-12-31 13:53", 80), "12-31 13:53")
+  eq("wide roll columns keep the full range", Layout.DisplayRoll(1000000, 64), "1000000")
+  eq("narrow roll columns compact one million", Layout.DisplayRoll(1000000, 40), "1M")
 end
 
 -- Entrant row display
@@ -242,7 +266,17 @@ do
   eq(
     "fun entries footer",
     Layout.FooterText({ state = "ACCEPTING_ENTRIES", forFun = true, channel = "RAID" }, 3),
-    "For Fun. 3 entered. Type 1 in RAID to join."
+    "For Fun. 3 players have entered. Type 1 in RAID to join."
+  )
+  eq(
+    "one waiting player uses singular footer grammar",
+    Layout.FooterText({ state = "ROLLING", pending = { "Alice" } }, 1),
+    "1 player still needs to roll."
+  )
+  eq(
+    "one entered player uses singular footer grammar",
+    Layout.FooterText({ state = "ACCEPTING_ENTRIES", channel = "RAID" }, 1),
+    "1 player has entered. Type 1 in RAID to join."
   )
 end
 

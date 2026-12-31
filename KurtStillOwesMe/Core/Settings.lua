@@ -25,6 +25,11 @@ Settings.DEFAULT_CASINO_ICON = 134400
 Settings.CUSTOM_IMAGE_INTERFACE = "Interface\\KSOMCasino.tga"
 Settings.CUSTOM_IMAGE_ADDON = "Interface\\AddOns\\KurtStillOwesMe\\Custom\\casino.tga"
 
+Settings.MINIMAP_ICON_SOURCES = {
+  { value = "dice", label = "Dice" },
+  { value = "casino", label = "Casino picture" },
+}
+
 Settings.PICTURE_SOURCES = {
   {
     value = "kurt",
@@ -286,6 +291,15 @@ Settings.SCHEMA = {
     label = "Casino icon",
     tooltip = "Icon file ID used when Picture source is Pick an icon.",
   },
+  {
+    key = "minimapIconSource",
+    kind = "choice",
+    default = "dice",
+    choices = Settings.MINIMAP_ICON_SOURCES,
+    panel = "casino",
+    label = "Minimap icon",
+    tooltip = "Dice uses the built-in dice icon. Casino picture follows the Dealer tab portrait.",
+  },
 }
 
 -- Saved window placement. These are migrated, but they are not Options controls.
@@ -456,6 +470,16 @@ end
 function Settings.DealerSubtitle(settings)
   settings = settings or {}
   return Settings.DealerName(settings.dealerName) .. "  ·  " .. Settings.DealerTitle(settings.dealerTitle)
+end
+
+function Settings.ExclusiveChoice(choices, selected)
+  local checked = {}
+  choices = choices or {}
+  for i = 1, #choices do
+    local value = choices[i].value or choices[i]
+    checked[value] = value == selected
+  end
+  return checked
 end
 
 local function sanitizeWindow(settings)

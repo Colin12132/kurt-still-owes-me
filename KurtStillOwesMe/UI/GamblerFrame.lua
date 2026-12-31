@@ -7,6 +7,7 @@ local Engine = ns.Engine
 local Layout = ns.Layout
 local Gambler = ns.Gambler
 local SettingsPanel = ns.SettingsPanel
+local ListBox = ns.ListBox
 
 local GamblerUI = {}
 ns.GamblerUI = GamblerUI
@@ -56,6 +57,46 @@ local function savePosition()
   saved.gamblerY = y or 0
   saved.gamblerWidth = frame:GetWidth()
   saved.gamblerHeight = frame:GetHeight()
+end
+
+local function screenMaxSize()
+  local width = UIParent and UIParent.GetWidth and UIParent:GetWidth()
+  local height = UIParent and UIParent.GetHeight and UIParent:GetHeight()
+  local scale = 1
+  if frame and frame.GetScale then
+    scale = frame:GetScale() or 1
+  else
+    scale = tonumber(settings().windowScale) or 1
+  end
+  return Layout.MaxSizeForScreen(width, height, scale)
+end
+
+local function applyResizeBounds()
+  if not frame then
+    return
+  end
+  local maxWidth, maxHeight = screenMaxSize()
+  if frame.SetResizeBounds then
+    frame:SetResizeBounds(Layout.MIN_WIDTH, Layout.MIN_HEIGHT, maxWidth, maxHeight)
+  elseif frame.SetMinResize then
+    frame:SetMinResize(Layout.MIN_WIDTH, Layout.MIN_HEIGHT)
+    if frame.SetMaxResize then
+      frame:SetMaxResize(maxWidth, maxHeight)
+    end
+  end
+end
+
+function GamblerUI.ApplyScreenBounds()
+  if not frame then
+    return
+  end
+  applyResizeBounds()
+  local maxWidth, maxHeight = screenMaxSize()
+  local width, height = Layout.ClampSize(frame:GetWidth(), frame:GetHeight(), maxWidth, maxHeight)
+  if width ~= frame:GetWidth() or height ~= frame:GetHeight() then
+    frame:SetSize(width, height)
+    savePosition()
+  end
 end
 
 local function restorePosition()
@@ -192,9 +233,22 @@ local function tableLines()
   return lines
 end
 
+local GAMBLER_STAT_COLUMNS = {
+  { key = "type", label = "Type", width = 90, minWidth = 70, align = "LEFT" },
+  { key = "games", label = "Games", width = 52, minWidth = 40, align = "RIGHT" },
+  { key = "wins", label = "Wins", width = 48, minWidth = 36, align = "RIGHT" },
+  { key = "losses", label = "Losses", width = 52, minWidth = 40, align = "RIGHT" },
+  { key = "won", label = "Won", width = 64, minWidth = 44, align = "RIGHT" },
+  { key = "lost", label = "Lost", width = 64, minWidth = 44, align = "RIGHT" },
+  { key = "net", label = "Net", width = 64, minWidth = 44, align = "RIGHT" },
+}
+
 local function statsLines()
+  return { "Your gambler record. This does not change the dealer's ledger." }
+end
+
+local function gamblerStatRows()
   local stats = Database.Get().gamblerStats
-  local lines = { "Your gambler record. This does not change the dealer's ledger.", " " }
   local filters = {
     { key = "all", label = "All" },
     { key = "highlow", label = "High-Low" },
@@ -202,23 +256,142 @@ local function statsLines()
     { key = "deathroll", label = "Deathroll" },
     { key = "practice", label = "Practice" },
   }
+  local rows = {}
   for i = 1, #filters do
     local summary = Gambler.Summary(stats, filters[i].key)
-    lines[#lines + 1] = string.format(
-      "%s  ·  %d games  ·  %d wins  ·  %d losses",
-      filters[i].label,
-      summary.games,
-      summary.wins,
-      summary.losses
-    )
-    lines[#lines + 1] = string.format(
-      "  Won %sg   Lost %sg   Net %sg",
-      formatGold(summary.goldWon),
-      formatGold(summary.goldLost),
-      formatGold(summary.net)
-    )
+    rows[i] = {
+      type = filters[i].label,
+      games = tostring(summary.games or 0),
+      wins = tostring(summary.wins or 0),
+      losses = tostring(summary.losses or 0),
+      won = formatGold(summary.goldWon),
+      lost = formatGold(summary.goldLost),
+      net = formatGold(summary.net),
+      tooltip = string.format(
+        "%s\n%d games, %d wins, %d losses\nWon %s  Lost %s  Net %s",
+        filters[i].label,
+        summary.games or 0,
+        summary.wins or 0,
+        summary.losses or 0,
+        formatGold(summary.goldWon),
+        formatGold(summary.goldLost),
+        formatGold(summary.net)
+      ),
+    }
   end
-  return lines
+  return rows
+end
+
+local function initGamblerStatRow(row, data)
+  row:SetHeight(Layout.ROW_HEIGHT)
+  if ListBox and ListBox.PaintRow then
+    ListBox.PaintRow(row, data.index)
+  end
+  if not row.cells then
+    row.cells = {}
+    local previous
+    for i = 1, #GAMBLER_STAT_COLUMNS do
+      local cell = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+      cell:SetWordWrap(false)
+      if cell.SetMaxLines then
+        cell:SetMaxLines(1)
+      end
+      if i == 1 then
+        cell:SetPoint("LEFT", 4, 0)
+      else
+        cell:SetPoint("LEFT", previous, "RIGHT", 4, 0)
+      end
+      row.cells[i] = cell
+      previous = cell
+    end
+  end
+  local columns = data.columns or GAMBLER_STAT_COLUMNS
+  for i = 1, #row.cells do
+    local cell = row.cells[i]
+    local column = columns[i]
+    if column then
+      cell:SetWidth(column.width)
+      cell:SetJustifyH(column.align or "LEFT")
+      cell:SetWordWrap(false)
+      if cell.SetMaxLines then
+        cell:SetMaxLines(1)
+      end
+      cell:SetText(data[column.key] or "")
+      cell:Show()
+    else
+      cell:Hide()
+    end
+  end
+  row.tooltip = data.tooltip
+  row:EnableMouse(true)
+  row:SetScript("OnEnter", function(self)
+    if self.tooltip and GameTooltip then
+      GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+      GameTooltip:SetText(self.tooltip, 1, 1, 1, true)
+      GameTooltip:Show()
+    end
+  end)
+  row:SetScript("OnLeave", function()
+    if GameTooltip then
+      GameTooltip:Hide()
+    end
+  end)
+end
+
+function GamblerUI.RefreshStatsList()
+  if not frame or not frame.statsPanel then
+    return
+  end
+  local panel = frame.statsPanel
+  local columns = GAMBLER_STAT_COLUMNS
+  local width = 0
+  if panel.header and panel.header.GetWidth then
+    width = (panel.header:GetWidth() or 0) - 8 - (#columns - 1) * 4
+  end
+  if Layout.ScaleColumns then
+    columns = Layout.ScaleColumns(GAMBLER_STAT_COLUMNS, width)
+  end
+  for i = 1, #panel.headerButtons do
+    panel.headerButtons[i]:Hide()
+  end
+  local previous
+  for i = 1, #columns do
+    local column = columns[i]
+    local button = panel.headerButtons[i]
+    if not button then
+      button = ListBox and ListBox.MakeHeaderButton and ListBox.MakeHeaderButton(panel.header, column) or CreateFrame("Button", nil, panel.header)
+      if not button.label then
+        button:SetSize(column.width, 18)
+        local label = button:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+        label:SetAllPoints()
+        button.label = label
+      end
+      panel.headerButtons[i] = button
+    end
+    button:SetSize(column.width, 18)
+    button:ClearAllPoints()
+    if i == 1 then
+      button:SetPoint("LEFT", panel.header, "LEFT", 4, 0)
+    else
+      button:SetPoint("LEFT", previous, "RIGHT", 4, 0)
+    end
+    button.label:SetWordWrap(false)
+    if button.label.SetMaxLines then
+      button.label:SetMaxLines(1)
+    end
+    button.label:SetJustifyH(column.align or "LEFT")
+    button.label:SetText(column.label)
+    button:Show()
+    previous = button
+  end
+  local rows = gamblerStatRows()
+  for i = 1, #rows do
+    rows[i].columns = columns
+    rows[i].index = i
+  end
+  if panel.scrollBox and ListBox and ListBox.SetData then
+    ListBox.SetData(panel.scrollBox, rows)
+  end
 end
 
 function GamblerUI.Refresh()
@@ -234,8 +407,9 @@ function GamblerUI.Refresh()
     Compat.SetPortrait(frame.portrait, settings())
   end
   if frame.subtitle then
-    local dealerName = current.dealerName or "Kurt"
-    local dealerTitle = current.dealerTitle or "Undermine casino dealer"
+    local Settings = ns.Settings
+    local dealerName = current.dealerName or (Settings and Settings.DealerName and Settings.DealerName(settings().dealerName)) or "Kurt"
+    local dealerTitle = current.dealerTitle or (Settings and Settings.DealerTitle and Settings.DealerTitle(settings().dealerTitle)) or "Undermine casino dealer"
     frame.subtitle:SetText(dealerName .. "  ·  " .. dealerTitle)
   end
   if frame.stateText then
@@ -252,14 +426,35 @@ function GamblerUI.Refresh()
     end
   end
   local tab = frame.selectedTab or "table"
-  local lines = tab == "stats" and statsLines() or tableLines()
-  if frame.body then
-    frame.body:SetText(table.concat(lines, "\n"))
+  if frame.bodyScroll then
+    frame.bodyScroll:SetShown(tab ~= "stats")
+  end
+  if frame.statsPanel then
+    frame.statsPanel:SetShown(tab == "stats")
+  end
+  if tab == "stats" then
+    GamblerUI.RefreshStatsList()
+  else
+    local lines = tableLines()
+    if frame.body then
+      frame.body:SetText(table.concat(lines, "\n"))
+      if frame.bodyChild and frame.bodyScroll then
+        local width = frame.bodyScroll:GetWidth() or 1
+        local height = math.max(frame.body:GetStringHeight() or 1, frame.bodyScroll:GetHeight() or 1)
+        frame.bodyChild:SetSize(width, height)
+      end
+    end
   end
   local buttons = Gambler.Buttons(current, playerName())
   setButtonReady(frame.joinButton, buttons.join, "gamblerJoin")
   setButtonReady(frame.optOutButton, buttons.optOut, "gamblerOptOut")
   setButtonReady(frame.rollButton, buttons.roll, "gamblerRoll")
+  if frame.exportButton then
+    frame.exportButton:SetShown(tab == "stats")
+  end
+  if frame.resetButton then
+    frame.resetButton:SetShown(tab ~= "stats")
+  end
   if frame.tabs then
     for i = 1, #frame.tabs do
       local button = frame.tabs[i]
@@ -330,7 +525,14 @@ function GamblerUI.Create()
   end
 
   frame = CreateFrame("Frame", "KurtOwesMeGoldGamblerFrame", UIParent, "BasicFrameTemplateWithInset")
-  frame:SetSize(settings().gamblerWidth or Layout.DEFAULT_WIDTH, settings().gamblerHeight or Layout.DEFAULT_HEIGHT)
+  local startScale = tonumber(settings().windowScale) or 1
+  local maxWidth, maxHeight = Layout.MaxSizeForScreen(
+    UIParent and UIParent.GetWidth and UIParent:GetWidth(),
+    UIParent and UIParent.GetHeight and UIParent:GetHeight(),
+    startScale
+  )
+  local startWidth, startHeight = Layout.ClampSize(settings().gamblerWidth, settings().gamblerHeight, maxWidth, maxHeight)
+  frame:SetSize(startWidth, startHeight)
   frame:SetFrameStrata("DIALOG")
   frame:SetClampedToScreen(true)
   frame:SetMovable(true)
@@ -351,18 +553,16 @@ function GamblerUI.Create()
   end)
   frame:SetScript("OnSizeChanged", function()
     layoutTabs()
+    if frame.selectedTab == "stats" then
+      GamblerUI.RefreshStatsList()
+    end
   end)
   frame:SetScript("OnHide", savePosition)
   frame:Hide()
   restorePosition()
   tinsert(UISpecialFrames, frame:GetName())
 
-  if frame.SetResizeBounds then
-    frame:SetResizeBounds(Layout.MIN_WIDTH, Layout.MIN_HEIGHT, Layout.MAX_WIDTH, Layout.MAX_HEIGHT)
-  elseif frame.SetMinResize then
-    frame:SetMinResize(Layout.MIN_WIDTH, Layout.MIN_HEIGHT)
-    frame:SetMaxResize(Layout.MAX_WIDTH, Layout.MAX_HEIGHT)
-  end
+  applyResizeBounds()
 
   local grip = CreateFrame("Button", nil, frame)
   grip:SetSize(16, 16)
@@ -370,6 +570,7 @@ function GamblerUI.Create()
   grip:SetNormalTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Up")
   grip:SetScript("OnMouseDown", function()
     if not settings().lockWindow then
+      applyResizeBounds()
       frame:StartSizing("BOTTOMRIGHT")
     end
   end)
@@ -383,7 +584,7 @@ function GamblerUI.Create()
   tabBar:SetPoint("TOPLEFT", frame, "BOTTOMLEFT", Layout.TAB_BOTTOM_INSET, -Layout.TAB_BOTTOM_OVERLAP)
   tabBar:SetPoint("TOPRIGHT", frame, "BOTTOMRIGHT", -Layout.TAB_BOTTOM_INSET, -Layout.TAB_BOTTOM_OVERLAP)
   tabBar:SetHeight(Layout.TAB_HEIGHT)
-  tabBar:SetFrameLevel(frame:GetFrameLevel() + 5)
+  tabBar:SetFrameLevel(frame:GetFrameLevel() + (Layout.TAB_FRAME_LEVEL or 20))
   frame.tabBar = tabBar
   frame.tabs = {}
 
@@ -416,12 +617,52 @@ function GamblerUI.Create()
   stateText:SetPoint("LEFT", portrait, "RIGHT", 8, -10)
   frame.stateText = stateText
 
-  local body = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-  body:SetPoint("TOPLEFT", portrait, "BOTTOMLEFT", 0, -12)
-  body:SetPoint("RIGHT", frame, "RIGHT", -16, 0)
+  local bodyScroll = CreateFrame("ScrollFrame", nil, frame)
+  bodyScroll:SetPoint("TOPLEFT", portrait, "BOTTOMLEFT", 0, -12)
+  bodyScroll:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -16, 48)
+  frame.bodyScroll = bodyScroll
+
+  local bodyChild = CreateFrame("Frame", nil, bodyScroll)
+  bodyChild:SetSize(1, 1)
+  bodyScroll:SetScrollChild(bodyChild)
+  frame.bodyChild = bodyChild
+
+  local body = bodyChild:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+  body:SetPoint("TOPLEFT", bodyChild, "TOPLEFT", 0, 0)
+  body:SetPoint("TOPRIGHT", bodyChild, "TOPRIGHT", 0, 0)
   body:SetJustifyH("LEFT")
   body:SetJustifyV("TOP")
   frame.body = body
+
+  local statsPanel = CreateFrame("Frame", nil, frame)
+  statsPanel:SetPoint("TOPLEFT", portrait, "BOTTOMLEFT", 0, -12)
+  statsPanel:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -16, 48)
+  statsPanel:Hide()
+  frame.statsPanel = statsPanel
+  local statsHint = statsPanel:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+  statsHint:SetPoint("TOPLEFT", 0, 0)
+  statsHint:SetText("Your gambler record. This does not change the dealer's ledger.")
+  local statsHeader = CreateFrame("Frame", nil, statsPanel)
+  statsHeader:SetPoint("TOPLEFT", statsHint, "BOTTOMLEFT", 0, -8)
+  statsHeader:SetPoint("RIGHT", statsPanel, "RIGHT", -Layout.SCROLLBAR_GUTTER, 0)
+  statsHeader:SetHeight(18)
+  statsPanel.header = statsHeader
+  statsPanel.headerButtons = {}
+  local statsBg = ListBox and ListBox.CreateContainer and ListBox.CreateContainer(statsPanel) or Compat.CreateBackdropFrame("Frame", nil, statsPanel)
+  statsBg:SetPoint("TOPLEFT", statsHeader, "BOTTOMLEFT", 0, -4)
+  statsBg:SetPoint("BOTTOMRIGHT", statsPanel, "BOTTOMRIGHT", 0, 0)
+  if not ListBox or not ListBox.CreateContainer then
+    Compat.ApplyBackdrop(statsBg)
+  end
+  statsPanel.listBg = statsBg
+  local statsOk = pcall(function()
+    if ListBox and ListBox.CreateScroll then
+      statsPanel.scrollBox = ListBox.CreateScroll(statsBg, initGamblerStatRow)
+    end
+  end)
+  if not statsOk then
+    statsPanel.scrollBox = nil
+  end
 
   local joinButton = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
   joinButton:SetSize(90, 22)
@@ -457,6 +698,18 @@ function GamblerUI.Create()
   end)
   frame.resetButton = resetButton
 
+  local exportButton = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
+  exportButton:SetSize(80, 22)
+  exportButton:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 16, 16)
+  exportButton:SetText("Export")
+  exportButton:SetScript("OnClick", function()
+    if ns.ExportFrame and ns.ExportFrame.Open then
+      ns.ExportFrame.Open("gambler")
+    end
+  end)
+  exportButton:Hide()
+  frame.exportButton = exportButton
+
   local gear = CreateFrame("Button", nil, frame)
   gear:SetSize(20, 20)
   gear:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -28, -4)
@@ -475,6 +728,10 @@ function GamblerUI.Create()
   return frame
 end
 
+function GamblerUI.IsShown()
+  return frame and frame.IsShown and frame:IsShown() and true or false
+end
+
 function GamblerUI.Show()
   if settings().gamblerMode == false then
     Compat.Print("Gambler mode is off. Turn it on in settings or type /ksom gambler.")
@@ -483,6 +740,7 @@ function GamblerUI.Show()
   GamblerUI.Create()
   frame:Show()
   frame:SetScale(settings().windowScale or 1)
+  GamblerUI.ApplyScreenBounds()
   GamblerUI.Refresh()
 end
 
@@ -507,7 +765,12 @@ function GamblerUI.ResetWindow()
     return
   end
   frame:SetScale(saved.windowScale or 1)
-  frame:SetSize(saved.gamblerWidth, saved.gamblerHeight)
+  applyResizeBounds()
+  local maxWidth, maxHeight = screenMaxSize()
+  local width, height = Layout.ClampSize(saved.gamblerWidth, saved.gamblerHeight, maxWidth, maxHeight)
+  saved.gamblerWidth = width
+  saved.gamblerHeight = height
+  frame:SetSize(width, height)
   restorePosition()
   GamblerUI.Refresh()
 end
@@ -518,7 +781,17 @@ local function maybeRecordStats()
     return
   end
   local db = Database.Get()
-  db.gamblerStats = Gambler.ApplyPersonalResult(db.gamblerStats, current, playerName())
+  local recorded
+  db.gamblerStats, recorded = Gambler.ApplyPersonalResult(db.gamblerStats, current, playerName())
+  if recorded and Gambler.HistoryEntry then
+    local stamp = {
+      time = time and time() or (os and os.time and os.time()),
+    }
+    if date and stamp.time then
+      stamp.date = date("%Y-%m-%d %H:%M:%S", stamp.time)
+    end
+    db.gamblerHistory = Gambler.AppendHistory(db.gamblerHistory or {}, Gambler.HistoryEntry(current, playerName(), stamp))
+  end
 end
 
 local function maybeAutoOpen(event)

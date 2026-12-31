@@ -180,6 +180,35 @@ do
   ok("duplicate add offers a reason update", type(existingErr) == "string" and existingErr:find("Update the reason", 1, true) ~= nil)
 end
 
+do
+  local empty = KurtList.ListState({})
+  ok("empty list state is marked empty", empty.empty == true)
+  eq("empty list shows the empty-state line", empty.emptyText, "Nobody's on the Kurt List yet.")
+  eq("list headers include Name-Realm", empty.headers[1].label, "Name-Realm")
+  eq("list headers include Reason", empty.headers[2].label, "Reason")
+  eq("list headers include Added", empty.headers[3].label, "Added")
+  eq("list headers include Type", empty.headers[4].label, "Type")
+
+  local list = KurtList.Migrate({
+    ["alice-area52"] = { name = "Alice-Area52", reason = "Didn't pay", date = "2026-12-30" },
+    ["bnet:42"] = {
+      name = "Debtor#1234",
+      reason = "Ghosted",
+      date = "2026-12-31",
+      match = { kind = "bnet", bnetAccountID = 42, battleTag = "Debtor#1234" },
+      bnet = { bnetAccountID = 42, battleTag = "Debtor#1234" },
+    },
+  })
+  local state = KurtList.ListState(list)
+  ok("saved entries are not treated as empty", state.empty == false)
+  eq("saved character and bnet bans both appear", #state.rows, 2)
+  eq("saved rows stay sorted by name", state.rows[1].name, "Alice-Area52")
+  eq("character bans are typed as Character", state.rows[1].kind, "Character")
+  eq("saved reason is kept", state.rows[1].reason, "Didn't pay")
+  eq("saved added date is kept", state.rows[1].date, "2026-12-30")
+  eq("bnet bans are typed as Battle.net", state.rows[2].kind, "Battle.net")
+end
+
 io.stdout:write(string.format("\n%d passed, %d failed\n", passed, failed))
 if failed > 0 then
   os.exit(1)
