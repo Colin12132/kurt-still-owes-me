@@ -103,6 +103,7 @@ function Controller.OpenEntries(wagerText, channel, forFun)
   end
   settings.lastChannel = ns.engine.channel
   ns.payoutApplied = false
+  ns.kurtListAnnounced = {}
   Announcer.Open(ns.engine)
   beginActionCooldown("open")
   return true
@@ -194,6 +195,60 @@ function Controller.ResetStats()
   Compat.Print("Session and all-time ledgers have been reset.")
 end
 
+local function kurtListStamp()
+  local now = time and time() or (os and os.time and os.time())
+  local dateText
+  if date and now then
+    dateText = date("%Y-%m-%d", now)
+  elseif os and os.date and now then
+    dateText = os.date("%Y-%m-%d", now)
+  end
+  return { time = now, date = dateText }
+end
+
+function Controller.KurtListAdd(name, reason)
+  local KurtList = ns.KurtList
+  local ok, entryOrErr = KurtList.Add(Database.KurtList(), name, reason, Controller.DealerRealm(), kurtListStamp())
+  if not ok then
+    Compat.Print(entryOrErr)
+    return false
+  end
+  Compat.Print(entryOrErr.name .. " added to the Kurt List.")
+  if ns.engine and ns.engine.RemoveEntrant then
+    ns.engine:RemoveEntrant(entryOrErr.name)
+    ns.engine:RemoveEntrant(name)
+  end
+  refresh()
+  if UI and UI.Refresh then
+    UI.Refresh()
+  end
+  return true
+end
+
+function Controller.KurtListRemove(name)
+  local ok, entryOrErr = ns.KurtList.Remove(Database.KurtList(), name, Controller.DealerRealm())
+  if not ok then
+    Compat.Print(entryOrErr)
+    return false
+  end
+  Compat.Print(entryOrErr.name .. " removed from the Kurt List.")
+  refresh()
+  return true
+end
+
+function Controller.KurtListShow()
+  local rows = ns.KurtList.Rows(Database.KurtList())
+  if #rows == 0 then
+    Compat.Print("The Kurt List is empty.")
+    return
+  end
+  Compat.Print("Kurt List:")
+  for i = 1, #rows do
+    local entry = rows[i]
+    Compat.Print(string.format("  %s — %s (%s)", entry.name, entry.reason or "Didn't pay", entry.date or "unknown date"))
+  end
+end
+
 function Controller.HandleChatEvent(event, message, sender)
   if not Compat.CanUse(message) or not Compat.CanUse(sender) then
     return
@@ -210,8 +265,41 @@ function Controller.HandleChatEvent(event, message, sender)
   if not name then
     return
   end
+  if Controller.BlockKurtListEntry(name, message) then
+    refresh()
+    return
+  end
   ns.engine:HandleChat(name, message)
   refresh()
+end
+
+function Controller.DealerRealm()
+  return Compat.PlayerRealm and Compat.PlayerRealm() or nil
+end
+
+function Controller.BlockKurtListEntry(name, message)
+  local KurtList = ns.KurtList
+  if not KurtList then
+    return false
+  end
+  local list = Database.KurtList()
+  local realm = Controller.DealerRealm()
+  if not KurtList.ShouldBlockEntry(list, name, message, realm) then
+    return false
+  end
+  local entry = KurtList.Find(list, name, realm)
+  local shown = entry and entry.name or name
+  Compat.Print(shown .. " is on the Kurt List and was not entered.")
+  local key = KurtList.AnnounceKey(name, realm) or shown
+  ns.kurtListAnnounced = ns.kurtListAnnounced or {}
+  local settings = Database.Settings()
+  if settings.kurtListAnnounce ~= false and not ns.kurtListAnnounced[key] then
+    ns.kurtListAnnounced[key] = true
+    if Announcer.KurtList then
+      Announcer.KurtList(ns.engine.channel)
+    end
+  end
+  return true
 end
 
 function Controller.HandleSystemMessage(message)
@@ -221,6 +309,14 @@ function Controller.HandleSystemMessage(message)
   local state = ns.engine:GetState()
   if state ~= Engine.STATE.ROLLING and state ~= Engine.STATE.TIEBREAKER then
     return
+  end
+
+  local KurtList = ns.KurtList
+  if KurtList then
+    local rollName = Engine.ParseRollMessage(message, ns.engine.rollFormat)
+    if rollName and KurtList.ShouldIgnoreRoll(Database.KurtList(), rollName, Controller.DealerRealm()) then
+      return
+    end
   end
 
   local before = state
@@ -283,6 +379,26 @@ local function handleSlash(msg)
   end
   if command == "resetstats" then
     Controller.ResetStats()
+    return
+  end
+  if command == "kurtlist" then
+    local action, remainder = rest:match("^(%S+)%s*(.-)$")
+    action = action and string.lower(action) or ""
+    remainder = remainder or ""
+    if action == "add" then
+      local name, reason = remainder:match("^(%S+)%s*(.-)$")
+      Controller.KurtListAdd(name, reason)
+      return
+    end
+    if action == "remove" then
+      Controller.KurtListRemove(remainder)
+      return
+    end
+    if action == "" or action == "list" then
+      Controller.KurtListShow()
+      return
+    end
+    Compat.Print("Use /ksom kurtlist add, remove, or list.")
     return
   end
   if command == "config" or command == "settings" or command == "options" then

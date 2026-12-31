@@ -14,6 +14,7 @@ Players type `1` to enter a wager. Everyone `/roll`s that amount. The highest ro
 - Session and all-time gold ledgers
 - For Fun rounds with no gold, kept out of the gold ledgers
 - Dealer and Stats tabs in the main window
+- Kurt List for characters the dealer will not seat until they pay up
 - Slash commands for every dealer action
 - 3-second cooldown on chat-posting dealer buttons so spam clicks post once
 - Pure Lua engine that can be unit-tested outside the game
@@ -66,6 +67,9 @@ To enable CurseForge uploads, create the project, put its ID in the TOC as `## X
 | `/ksom cancel` | Cancel the current round |
 | `/ksom stats` | Post the all-time ledger to chat |
 | `/ksom resetstats` | Wipe session and all-time gold |
+| `/ksom kurtlist add <name> [reason]` | Add a character to the Kurt List |
+| `/ksom kurtlist remove <name>` | Remove a character from the Kurt List |
+| `/ksom kurtlist list` | Show the Kurt List |
 | `/ksom config` | Open the settings panel |
 | `/ksom help` | Show command help |
 
@@ -106,6 +110,7 @@ lua5.1 tests/settings_spec.lua
 lua5.1 tests/announcer_spec.lua
 lua5.1 tests/database_spec.lua
 lua5.1 tests/stats_spec.lua
+lua5.1 tests/kurtlist_spec.lua
 find KurtStillOwesMe -name '*.lua' -exec luac5.1 -p {} \;
 ```
 

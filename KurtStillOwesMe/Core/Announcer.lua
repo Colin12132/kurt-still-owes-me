@@ -366,6 +366,18 @@ function Announcer.Result(engine)
   end
 end
 
+local function kurtListLine()
+  local KurtList = ns.KurtList or _G.KSOM_KurtList
+  if KurtList and KurtList.PUBLIC_LINE then
+    return KurtList.PUBLIC_LINE
+  end
+  return "Kurt: You're on the Kurt List, pal. Pay up first."
+end
+
+function Announcer.KurtList(channel)
+  Announcer.Send(channel or "SAY", kurtListLine())
+end
+
 function Announcer.Cancel(channel, forFun)
   local flavorKey = forFun and "fun_cancel" or "cancel"
   Announcer.Send(channel or "SAY", withFlavor("[KSOM] Round cancelled.", flavorKey))
@@ -391,6 +403,9 @@ function Announcer.Help()
     "/ksom cancel — cancel the current round",
     "/ksom stats — post the all-time ledger",
     "/ksom resetstats — wipe session and all-time gold",
+    "/ksom kurtlist add <name> [reason] — add a character to the Kurt List",
+    "/ksom kurtlist remove <name> — remove a character from the Kurt List",
+    "/ksom kurtlist list — show the Kurt List",
     "/ksom config — open the settings panel",
     "/ksom help — show this list",
   }

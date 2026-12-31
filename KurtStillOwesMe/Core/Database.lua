@@ -4,6 +4,7 @@ ns = ns or {}
 local Engine = ns.Engine or _G.KSOM_Engine
 local Settings = ns.Settings or _G.KSOM_Settings
 local Stats = ns.Stats or _G.KSOM_Stats
+local KurtList = ns.KurtList or _G.KSOM_KurtList
 local Database = {}
 ns.Database = Database
 
@@ -64,6 +65,11 @@ function Database.Init()
   else
     db.players = ensureTable(db.players)
     db.history = ensureTable(db.history)
+  end
+  if KurtList and KurtList.Migrate then
+    db.kurtList = KurtList.Migrate(db.kurtList)
+  else
+    db.kurtList = ensureTable(db.kurtList)
   end
   if db.settings.forFun == nil then
     db.settings.forFun = false
@@ -168,6 +174,12 @@ function Database.ApplyResult(result)
       loser.net = tonumber(db.allTime[result.loser]) or loser.net
     end
   end
+end
+
+function Database.KurtList()
+  local db = Database.Get()
+  db.kurtList = db.kurtList or {}
+  return db.kurtList
 end
 
 function Database.ResetStats()

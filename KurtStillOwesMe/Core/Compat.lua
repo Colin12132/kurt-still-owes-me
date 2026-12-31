@@ -53,6 +53,25 @@ function Compat.NormalizePlayerName(fullName)
   return Compat.Ambiguate(fullName, "none")
 end
 
+function Compat.PlayerRealm()
+  if GetNormalizedRealmName then
+    local realm = GetNormalizedRealmName()
+    if type(realm) == "string" and realm ~= "" then
+      return realm
+    end
+  end
+  if UnitFullName then
+    local _, realm = UnitFullName("player")
+    if realm and realm ~= "" then
+      return realm
+    end
+  end
+  if GetRealmName then
+    return GetRealmName()
+  end
+  return nil
+end
+
 function Compat.PlayerFullName()
   if UnitFullName then
     local name, realm = UnitFullName("player")

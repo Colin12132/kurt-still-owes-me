@@ -7,6 +7,7 @@ local Engine = ns.Engine
 local Layout = ns.Layout
 local Stats = ns.Stats
 local StatsTab = ns.StatsTab
+local KurtListTab = ns.KurtListTab
 
 local UI = {}
 ns.UI = UI
@@ -134,6 +135,12 @@ function UI.Refresh()
     end
     return
   end
+  if selectedTab == "kurtlist" then
+    if KurtListTab and KurtListTab.Refresh then
+      KurtListTab.Refresh(frame)
+    end
+    return
+  end
 
   local snapshot = ns.engine:GetSnapshot()
   local settings = Database.Settings()
@@ -234,6 +241,13 @@ local function initEntrantRow(row, data)
   row.name:SetText(data.name or "")
   row.status:SetText(data.statusText or "")
   row.status:SetTextColor(data.r or 0.85, data.g or 0.85, data.b or 0.85)
+  row.entrantName = data.name
+  row:EnableMouse(true)
+  row:SetScript("OnMouseUp", function(self, button)
+    if button == "RightButton" and self.entrantName then
+      UI.ShowEntrantMenu(self, self.entrantName)
+    end
+  end)
 end
 
 local function createEntrantList(listBg)
@@ -359,7 +373,8 @@ function UI.Create()
 
   makeTab("dealer", "Dealer", 1)
   makeTab("stats", "Stats", 2)
-  frame.numTabs = 2
+  makeTab("kurtlist", "Kurt List", 3)
+  frame.numTabs = 3
 
   local portrait = frame:CreateTexture(nil, "ARTWORK")
   portrait:SetSize(48, 48)
@@ -621,6 +636,9 @@ function UI.Create()
   if StatsTab and StatsTab.Create then
     StatsTab.Create(frame)
   end
+  if KurtListTab and KurtListTab.Create then
+    KurtListTab.Create(frame)
+  end
 
   UI.ApplySettings()
   UI.SelectTab(Database.Settings().lastTab)
@@ -686,10 +704,13 @@ function UI.SelectTab(tab)
   end
   tab = Layout.NormalizeTab(tab)
   Database.Settings().lastTab = tab
-  local dealer = tab ~= "stats"
+  local dealer = tab == "dealer"
   setDealerShown(dealer)
   if StatsTab and StatsTab.SetShown then
-    StatsTab.SetShown(frame, not dealer)
+    StatsTab.SetShown(frame, tab == "stats")
+  end
+  if KurtListTab and KurtListTab.SetShown then
+    KurtListTab.SetShown(frame, tab == "kurtlist")
   end
   if frame.tabs then
     for i = 1, #frame.tabs do
@@ -710,6 +731,40 @@ function UI.SelectTab(tab)
     end
   end
   UI.Refresh()
+end
+
+function UI.ShowEntrantMenu(anchor, entrantName)
+  local menu = frame and frame.entrantMenu
+  if not menu then
+    menu = CreateFrame("Frame", "KSOMEntrantMenu", UIParent, BackdropTemplateMixin and "BackdropTemplate" or nil)
+    menu:SetSize(150, 28)
+    menu:SetFrameStrata("FULLSCREEN_DIALOG")
+    if menu.SetBackdrop then
+      menu:SetBackdrop({
+        bgFile = "Interface\\Buttons\\WHITE8X8",
+        edgeFile = "Interface\\Buttons\\WHITE8X8",
+        edgeSize = 1,
+      })
+      menu:SetBackdropColor(0.05, 0.07, 0.06, 0.96)
+      menu:SetBackdropBorderColor(0.18, 0.55, 0.32, 1)
+    end
+    local button = CreateFrame("Button", nil, menu, "UIPanelButtonTemplate")
+    button:SetSize(140, 22)
+    button:SetPoint("CENTER")
+    button:SetText("Add to Kurt List")
+    button:SetScript("OnClick", function()
+      if menu.entrantName and ns.Controller and ns.Controller.KurtListAdd then
+        ns.Controller.KurtListAdd(menu.entrantName, "Didn't pay")
+      end
+      menu:Hide()
+    end)
+    menu:Hide()
+    frame.entrantMenu = menu
+  end
+  menu.entrantName = entrantName
+  menu:ClearAllPoints()
+  menu:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", 0, 0)
+  menu:Show()
 end
 
 function UI.ApplyWindowTitle()
@@ -745,7 +800,7 @@ function UI.ApplySettings()
   frame:SetMovable(not settings.lockWindow)
   UI.ApplyWindowTitle()
   UI.RefreshPortrait()
-  local dealerTab = Layout.NormalizeTab(settings.lastTab) ~= "stats"
+  local dealerTab = Layout.NormalizeTab(settings.lastTab) == "dealer"
   if frame.portrait then
     frame.portrait:SetShown(dealerTab and settings.showPortrait ~= false)
   end

@@ -207,8 +207,8 @@ function Layout.NextWagerBoxText(opts)
 end
 
 function Layout.NormalizeTab(tab)
-  if tab == "stats" then
-    return "stats"
+  if tab == "stats" or tab == "kurtlist" then
+    return tab
   end
   return "dealer"
 end

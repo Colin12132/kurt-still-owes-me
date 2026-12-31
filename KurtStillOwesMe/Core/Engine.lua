@@ -371,6 +371,13 @@ function Engine:OpenEntries(wager, channel, forFun)
   return true
 end
 
+function Engine:RemoveEntrant(playerName)
+  if self.state ~= Engine.STATE.ACCEPTING_ENTRIES and self.state ~= Engine.STATE.ROLLING and self.state ~= Engine.STATE.TIEBREAKER then
+    return false, "No open round to remove that player from."
+  end
+  return self:_removeEntrant(playerName)
+end
+
 function Engine:HandleChat(playerName, message)
   if self.state ~= Engine.STATE.ACCEPTING_ENTRIES then
     return "ignored"

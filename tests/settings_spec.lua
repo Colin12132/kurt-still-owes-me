@@ -50,6 +50,7 @@ do
   eq("default casino name is the current name", Settings.DEFAULTS.casinoName, "Kurt Still Owes Me")
   eq("default picture source is Kurt", Settings.DEFAULTS.pictureSource, "kurt")
   eq("default casino icon is the coin icon", Settings.DEFAULTS.casinoIcon, 134400)
+  eq("kurt list public line defaults on", Settings.DEFAULTS.kurtListAnnounce, true)
   eq("settings version is 1", Settings.DEFAULTS.settingsVersion, 1)
   ok("schema is a list the options panel can walk", type(Settings.SCHEMA) == "table" and #Settings.SCHEMA >= 8)
 end
@@ -67,6 +68,7 @@ do
   eq("empty table gets the default casino name", settings.casinoName, "Kurt Still Owes Me")
   eq("empty table gets Kurt as the picture source", settings.pictureSource, "kurt")
   eq("empty table gets the default casino icon", settings.casinoIcon, 134400)
+  eq("empty table turns the Kurt List public line on", settings.kurtListAnnounce, true)
   eq("empty table gets centered point", settings.point, "CENTER")
   eq("empty table gets default width", settings.width, 480)
   eq("empty table gets default height", settings.height, 560)

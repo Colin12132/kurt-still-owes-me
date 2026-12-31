@@ -49,6 +49,7 @@ do
   ok("minimum height leaves room for the tab bar", Layout.MIN_HEIGHT >= 470)
   eq("unknown tab normalizes to dealer", Layout.NormalizeTab("bags"), "dealer")
   eq("stats tab stays selected", Layout.NormalizeTab("stats"), "stats")
+  eq("kurt list tab stays selected", Layout.NormalizeTab("kurtlist"), "kurtlist")
   ok("stats list has room at the default height", Layout.StatsListHeight(Layout.DEFAULT_HEIGHT) > 80)
   ok("default size is within min/max", Layout.DEFAULT_WIDTH >= Layout.MIN_WIDTH and Layout.DEFAULT_WIDTH <= Layout.MAX_WIDTH)
   ok("default height is within min/max", Layout.DEFAULT_HEIGHT >= Layout.MIN_HEIGHT and Layout.DEFAULT_HEIGHT <= Layout.MAX_HEIGHT)
