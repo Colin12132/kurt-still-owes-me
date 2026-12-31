@@ -10,8 +10,24 @@ local KurtList = {}
 
 KurtList.DEFAULT_REASON = "Didn't pay"
 KurtList.REASON_MAX = 100
+KurtList.DEFAULT_LIST_NAME = "Kurt List"
 KurtList.PUBLIC_BODY = "You're on the Kurt List, pal. Pay up first."
 KurtList.PUBLIC_LINE = "Kurt: You're on the Kurt List, pal. Pay up first."
+
+function KurtList.ListName(listName)
+  if type(listName) == "string" and listName ~= "" then
+    return listName
+  end
+  return KurtList.DEFAULT_LIST_NAME
+end
+
+function KurtList.PublicBody(listName)
+  return "You're on the " .. KurtList.ListName(listName) .. ", pal. Pay up first."
+end
+
+function KurtList.EmptyText(listName)
+  return "Nobody's on the " .. KurtList.ListName(listName) .. " yet."
+end
 
 local function trim(value)
   if type(value) ~= "string" then
@@ -75,7 +91,7 @@ function KurtList.CombineNameRealm(nameText, realmText, dealerRealm)
   return name
 end
 
-function KurtList.PrepareAdd(list, nameText, realmText, dealerRealm)
+function KurtList.PrepareAdd(list, nameText, realmText, dealerRealm, listName)
   local combined, combineErr = KurtList.CombineNameRealm(nameText, realmText, dealerRealm)
   if not combined then
     return nil, combineErr, "empty"
@@ -85,7 +101,7 @@ function KurtList.PrepareAdd(list, nameText, realmText, dealerRealm)
     return nil, keyOrErr, "invalid"
   end
   if list and list[keyOrErr] then
-    return display, "That name is already on the Kurt List. Update the reason instead.", "exists", keyOrErr
+    return display, "That name is already on the " .. KurtList.ListName(listName) .. ". Update the reason instead.", "exists", keyOrErr
   end
   return display, keyOrErr, nil
 end
@@ -340,16 +356,16 @@ function KurtList.FindEntry(list, fullName, dealerRealm)
   return nil
 end
 
-function KurtList.SetReason(list, fullName, reason, dealerRealm)
+function KurtList.SetReason(list, fullName, reason, dealerRealm, listName)
   local entry = KurtList.FindEntry(list, fullName, dealerRealm)
   if not entry then
-    return false, "That name is not on the Kurt List."
+    return false, "That name is not on the " .. KurtList.ListName(listName) .. "."
   end
   entry.reason = KurtList.SanitizeReason(reason)
   return true, entry
 end
 
-function KurtList.Remove(list, fullName, dealerRealm)
+function KurtList.Remove(list, fullName, dealerRealm, listName)
   list = list or {}
   if type(fullName) == "string" and list[fullName] then
     local entry = list[fullName]
@@ -364,13 +380,13 @@ function KurtList.Remove(list, fullName, dealerRealm)
         return true, row
       end
     end
-    return false, "That name is not on the Kurt List."
+    return false, "That name is not on the " .. KurtList.ListName(listName) .. "."
   end
   list[key] = nil
   return true, entry
 end
 
-KurtList.EMPTY_TEXT = "Nobody's on the Kurt List yet."
+KurtList.EMPTY_TEXT = KurtList.EmptyText()
 KurtList.COLUMNS = {
   { key = "name", label = "Name-Realm" },
   { key = "reason", label = "Reason" },
@@ -407,13 +423,13 @@ function KurtList.Rows(list)
   return rows
 end
 
-function KurtList.ListState(list)
+function KurtList.ListState(list, listName)
   local rows = KurtList.Rows(list)
   return {
     headers = KurtList.COLUMNS,
     rows = rows,
     empty = #rows == 0,
-    emptyText = KurtList.EMPTY_TEXT,
+    emptyText = KurtList.EmptyText(listName),
   }
 end
 

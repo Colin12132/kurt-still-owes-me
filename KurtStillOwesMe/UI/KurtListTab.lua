@@ -205,6 +205,7 @@ function KurtListTab.Create(frame)
   local title = panel:CreateFontString(nil, "OVERLAY", "GameFontNormal")
   title:SetPoint("TOPLEFT", 0, 0)
   title:SetText("Kurt List")
+  panel.title = title
 
   local hint = panel:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
   hint:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -4)
@@ -300,7 +301,8 @@ function KurtListTab.Create(frame)
       Database.KurtList(),
       panelRef.nameBox:GetText(),
       panelRef.realmBox:GetText(),
-      realm
+      realm,
+      ns.Settings and ns.Settings.BanListName and ns.Settings.BanListName(Database.Settings().banListName) or "Kurt List"
     )
     if status == "empty" or status == "invalid" then
       showError(errOrKey)
@@ -628,7 +630,17 @@ function KurtListTab.Refresh(frame)
   if KurtListTab.LayoutAddForm then
     KurtListTab.LayoutAddForm(panel)
   end
-  local state = KurtList.ListState(Database.KurtList())
+  local listName = "Kurt List"
+  if ns.Settings and ns.Settings.BanListName then
+    listName = ns.Settings.BanListName(Database.Settings().banListName)
+  end
+  if panel.title then
+    panel.title:SetText(listName)
+  end
+  if panel.addButton then
+    panel.addButton:SetText("Add to " .. listName)
+  end
+  local state = KurtList.ListState(Database.KurtList(), listName)
   local columns = rebuildHeaders(panel)
   local rows = {}
   for i = 1, #state.rows do

@@ -85,7 +85,7 @@ function Gambler.ParseAnnouncement(message)
   if text == "" then
     return nil
   end
-  if text == Gambler.KURT_LIST_LINE or text:find("You're on the Kurt List", 1, true) then
+  if text == Gambler.KURT_LIST_LINE or text:find("You're on the Kurt List", 1, true) or text:find("You're on the .+, pal%. Pay up first%.") then
     return { kind = "kurtlist" }
   end
   if not text:match("^%[KSOM%]") then

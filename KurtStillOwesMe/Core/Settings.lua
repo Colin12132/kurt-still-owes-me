@@ -21,12 +21,14 @@ Settings.DEFAULT_DEALER_NAME = "Kurt"
 Settings.DEALER_NAME_MAX = 24
 Settings.DEFAULT_DEALER_TITLE = "Undermine casino dealer"
 Settings.DEALER_TITLE_MAX = 40
+Settings.DEFAULT_BAN_LIST_NAME = "Kurt List"
+Settings.BAN_LIST_NAME_MAX = 24
 Settings.DEFAULT_CASINO_ICON = 134400
 Settings.CUSTOM_IMAGE_INTERFACE = "Interface\\KSOMCasino.tga"
 Settings.CUSTOM_IMAGE_ADDON = "Interface\\AddOns\\KurtStillOwesMe\\Custom\\casino.tga"
 
 Settings.MINIMAP_ICON_SOURCES = {
-  { value = "dice", label = "Dice" },
+  { value = "coin", label = "Gold coin" },
   { value = "casino", label = "Casino picture" },
 }
 
@@ -212,15 +214,15 @@ Settings.SCHEMA = {
     step = 1,
     panel = "debts",
     label = "Unpaid deadline (days)",
-    tooltip = "A gold debt that stays unpaid or partial past this many days can be added to the Kurt List.",
+    tooltip = "A gold debt that stays unpaid or partial past this many days can be added to the ban list.",
   },
   {
     key = "autoAddNonPayers",
     kind = "boolean",
     default = true,
     panel = "debts",
-    label = "Auto-add non-payers to Kurt List",
-    tooltip = "When a debt stays unpaid past the deadline, add the loser to the Kurt List. Turn this off to use the one-click suggestion instead.",
+    label = "Auto-add non-payers to the ban list",
+    tooltip = "When a debt stays unpaid past the deadline, add the loser to the ban list. Turn this off to use the one-click suggestion instead.",
   },
   {
     key = "announcePayments",
@@ -234,7 +236,7 @@ Settings.SCHEMA = {
     key = "kurtListAnnounce",
     kind = "boolean",
     default = true,
-    label = "Kurt List public line",
+    label = "Ban list public line",
     tooltip = "When a banned player tries to enter, post the dealer's short public line once per round.",
   },
   {
@@ -272,6 +274,15 @@ Settings.SCHEMA = {
     tooltip = "Title shown after the dealer name on the dealer window.",
   },
   {
+    key = "banListName",
+    kind = "string",
+    default = Settings.DEFAULT_BAN_LIST_NAME,
+    maxLength = Settings.BAN_LIST_NAME_MAX,
+    panel = "casino",
+    label = "Ban list name",
+    tooltip = "Name shown on the ban-list tab, buttons, and public chat line. The default is Kurt List.",
+  },
+  {
     key = "pictureSource",
     kind = "choice",
     default = "kurt",
@@ -294,11 +305,11 @@ Settings.SCHEMA = {
   {
     key = "minimapIconSource",
     kind = "choice",
-    default = "dice",
+    default = "coin",
     choices = Settings.MINIMAP_ICON_SOURCES,
     panel = "casino",
     label = "Minimap icon",
-    tooltip = "Dice uses the built-in dice icon. Casino picture follows the Dealer tab portrait.",
+    tooltip = "Gold coin uses the addon coin icon. Casino picture follows the Dealer tab portrait.",
   },
 }
 
@@ -467,6 +478,10 @@ function Settings.DealerTitle(value)
   return Settings.SanitizeCasinoName(value, Settings.GetOption("dealerTitle"))
 end
 
+function Settings.BanListName(value)
+  return Settings.SanitizeCasinoName(value, Settings.GetOption("banListName"))
+end
+
 function Settings.DealerSubtitle(settings)
   settings = settings or {}
   return Settings.DealerName(settings.dealerName) .. "  ·  " .. Settings.DealerTitle(settings.dealerTitle)
@@ -536,6 +551,11 @@ function Settings.Migrate(settings)
     if settings[key] == nil then
       settings[key] = defaultValue
     end
+  end
+
+  -- The old minimap choice "dice" pointed at a bad file ID. Use the gold coin.
+  if settings.minimapIconSource == "dice" then
+    settings.minimapIconSource = "coin"
   end
 
   for i = 1, #Settings.SCHEMA do

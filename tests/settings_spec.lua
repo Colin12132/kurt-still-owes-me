@@ -59,7 +59,9 @@ do
   eq("default casino name is the current name", Settings.DEFAULTS.casinoName, "Kurt Owes Me Gold")
   eq("default picture source is Kurt", Settings.DEFAULTS.pictureSource, "kurt")
   eq("default casino icon is the coin icon", Settings.DEFAULTS.casinoIcon, 134400)
-  eq("minimap icon defaults to dice", Settings.DEFAULTS.minimapIconSource, "dice")
+  eq("minimap icon defaults to the gold coin", Settings.DEFAULTS.minimapIconSource, "coin")
+  eq("default ban list name is Kurt List", Settings.DEFAULTS.banListName, "Kurt List")
+  eq("ban list name is capped at 24", Settings.BAN_LIST_NAME_MAX, 24)
   eq("minimap icon label is clear", Settings.GetOption("minimapIconSource").label, "Minimap icon")
   eq("kurt list public line defaults on", Settings.DEFAULTS.kurtListAnnounce, true)
   eq("dealer collects defaults off", Settings.DEFAULTS.dealerCollects, false)
@@ -221,8 +223,12 @@ do
   eq("saved dealer name rebuilds the subtitle", Settings.DealerSubtitle({ dealerName = "Mara", dealerTitle = "Night dealer" }), "Mara  ·  Night dealer")
   local radios = Settings.ExclusiveChoice(Settings.PICTURE_SOURCES, "icon")
   ok("picture radios check only the saved source", radios.icon == true and radios.kurt == false and radios.player == false and radios.custom == false)
-  local minimapRadios = Settings.ExclusiveChoice(Settings.MINIMAP_ICON_SOURCES, "dice")
-  ok("minimap radios default to dice only", minimapRadios.dice == true and minimapRadios.casino == false)
+  local minimapRadios = Settings.ExclusiveChoice(Settings.MINIMAP_ICON_SOURCES, "coin")
+  ok("minimap radios default to the gold coin only", minimapRadios.coin == true and minimapRadios.casino == false)
+  local migratedDice = Settings.Migrate({ minimapIconSource = "dice" })
+  eq("saved dice minimap choice migrates to coin", migratedDice.minimapIconSource, "coin")
+  eq("custom ban list name is sanitized", Settings.BanListName("  Deadbeats  "), "Deadbeats")
+  eq("blank ban list name falls back to Kurt List", Settings.BanListName("   "), "Kurt List")
 
   local renamed = Settings.Migrate({
     casinoName = "Kurt Still Owes Me",

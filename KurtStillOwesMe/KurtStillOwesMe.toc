@@ -4,7 +4,7 @@
 ## Author: Colin OShea
 ## Version: 1.0.0
 ## SavedVariables: KurtStillOwesMeDB
-## IconTexture: 237284
+## IconTexture: Interface\AddOns\KurtStillOwesMe\Media\minimap_coin
 ## DefaultState: enabled
 ## X-Curse-Project-ID: 1904889
 ## AddonCompartmentFunc: KurtOwesMeGold_OnAddonCompartmentClick

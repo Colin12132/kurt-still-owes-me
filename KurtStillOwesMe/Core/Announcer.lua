@@ -588,11 +588,20 @@ function Announcer.Result(engine)
   end
 end
 
+local function banListName()
+  local settings = Database and Database.Settings and Database.Settings()
+  local Settings = ns.Settings or _G.KSOM_Settings
+  if Settings and Settings.BanListName then
+    return Settings.BanListName(settings and settings.banListName)
+  end
+  return "Kurt List"
+end
+
 local function kurtListLine()
   local KurtList = ns.KurtList or _G.KSOM_KurtList
-  local body = "You're on the Kurt List, pal. Pay up first."
-  if KurtList and KurtList.PUBLIC_BODY then
-    body = KurtList.PUBLIC_BODY
+  local body = "You're on the " .. banListName() .. ", pal. Pay up first."
+  if KurtList and KurtList.PublicBody then
+    body = KurtList.PublicBody(banListName())
   end
   return Announcer.PrefixedFlavor(body)
 end
@@ -633,9 +642,10 @@ function Announcer.Help()
     "/ksom stats — post the all-time ledger",
     "/ksom export — copy stats as CSV for a spreadsheet",
     "/ksom resetstats — wipe session and all-time gold",
-    "/ksom kurtlist add <name> [reason] — add a character to the Kurt List",
-    "/ksom kurtlist remove <name> — remove a character from the Kurt List",
-    "/ksom kurtlist list — show the Kurt List",
+    "/ksom kurtlist add <name> [reason] — add a character to the ban list",
+    "/ksom kurtlist remove <name> — remove a character from the ban list",
+    "/ksom kurtlist list — show the ban list",
+    "/ksom banlist — same as /ksom kurtlist",
     "/ksom kurtlist reason <name> <text> — edit a private ban reason",
     "/ksom kurtlist never <name> — never auto-ban this player",
     "/ksom kurtlist autoban <name> — allow auto-ban again",

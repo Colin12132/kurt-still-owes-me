@@ -142,6 +142,28 @@ function UI.RefreshPersona()
     return
   end
   local dealerName = currentDealerName()
+  local Settings = ns.Settings
+  local banListName = "Kurt List"
+  if Settings and Settings.BanListName then
+    banListName = Settings.BanListName(Database.Settings().banListName)
+  end
+  if frame.tabs then
+    for i = 1, #frame.tabs do
+      if frame.tabs[i].tabId == "kurtlist" then
+        frame.tabs[i]:SetText(banListName)
+      end
+    end
+    UI.LayoutTabs()
+  end
+  if frame.kurtListPanel then
+    if frame.kurtListPanel.title then
+      frame.kurtListPanel.title:SetText(banListName)
+    end
+    if frame.kurtListPanel.addButton then
+      frame.kurtListPanel.addButton:SetText("Add to " .. banListName)
+      frame.kurtListPanel.addButton:SetWidth(math.max(130, 28 + string.len("Add to " .. banListName) * 7))
+    end
+  end
   if frame.flavorLabel then
     local Settings = ns.Settings
     if Settings and Settings.FlavorCheckboxLabel then
@@ -410,28 +432,19 @@ function UI.Create()
   -- Hang the tabs off the bottom edge, like Blizzard's character frame.
   -- Parenting them to the dealer window keeps them attached while dragging,
   -- resizing, and scaling.
-  local tabBar = CreateFrame("Frame", nil, frame)
-  tabBar:SetPoint("TOPLEFT", frame, "BOTTOMLEFT", Layout.TAB_BOTTOM_INSET, -Layout.TAB_BOTTOM_OVERLAP)
-  tabBar:SetPoint("TOPRIGHT", frame, "BOTTOMRIGHT", -Layout.TAB_BOTTOM_INSET, -Layout.TAB_BOTTOM_OVERLAP)
-  tabBar:SetHeight(Layout.TAB_HEIGHT)
-  tabBar:SetFrameLevel(frame:GetFrameLevel() + (Layout.TAB_FRAME_LEVEL or 20))
-  frame.tabBar = tabBar
+  -- Ribbon tabs hang from the window's bottom edge, like the Character frame.
+  -- The first tab tucks under the border; later tabs overlap the previous tab.
   frame.tabs = {}
 
   local function makeTab(id, text, index)
-    local tab = CreateFrame("Button", "KurtStillOwesMeFrameTab" .. index, tabBar, "PanelTabButtonTemplate")
+    local tab = CreateFrame("Button", "KurtStillOwesMeFrameTab" .. index, frame, "PanelTabButtonTemplate")
     tab:SetID(index)
     tab:SetText(text)
     tab.tabId = id
-    if index == 1 then
-      tab:SetPoint("TOPLEFT", tabBar, "TOPLEFT", 0, 0)
-    else
-      tab:SetPoint("TOPLEFT", frame.tabs[index - 1], "TOPRIGHT", Layout.TAB_GAP, 0)
-    end
+    tab:SetFrameLevel(frame:GetFrameLevel() + (Layout.TAB_FRAME_LEVEL or 20))
     tab:SetScript("OnClick", function()
       UI.SelectTab(id)
     end)
-    tab:SetHeight(Layout.TAB_HEIGHT)
     frame.tabs[index] = tab
     return tab
   end
@@ -440,7 +453,13 @@ function UI.Create()
   makeTab("stats", "Stats", 2)
   makeTab("kurtlist", "Kurt List", 3)
   frame.numTabs = 3
+  if PanelTemplates_SetNumTabs then
+    PanelTemplates_SetNumTabs(frame, frame.numTabs)
+  end
   UI.LayoutTabs()
+  if frame.resizeGrip then
+    frame.resizeGrip:SetFrameLevel(frame:GetFrameLevel() + (Layout.TAB_FRAME_LEVEL or 20) + 8)
+  end
 
   local portrait = frame:CreateTexture(nil, "ARTWORK")
   portrait:SetSize(48, 48)
@@ -790,30 +809,36 @@ function UI.LayoutTabs()
   if not frame or not frame.tabs then
     return
   end
+  if PanelTemplates_SetNumTabs then
+    PanelTemplates_SetNumTabs(frame, frame.numTabs or #frame.tabs)
+  end
   for i = 1, #frame.tabs do
     local tab = frame.tabs[i]
-    local textWidth = 0
-    local fontString = tab.GetFontString and tab:GetFontString()
-    if fontString and fontString.GetStringWidth then
-      textWidth = fontString:GetStringWidth() or 0
-    end
-    if textWidth <= 0 then
-      textWidth = string.len(tab.GetText and tab:GetText() or "") * 7
-    end
     if PanelTemplates_TabResize then
       PanelTemplates_TabResize(tab, Layout.TAB_PADDING)
+    else
+      local textWidth = 0
+      local fontString = tab.GetFontString and tab:GetFontString()
+      if fontString and fontString.GetStringWidth then
+        textWidth = fontString:GetStringWidth() or 0
+      end
+      if textWidth <= 0 then
+        textWidth = string.len(tab.GetText and tab:GetText() or "") * 7
+      end
+      tab:SetWidth(Layout.TabButtonWidth(textWidth, Layout.TAB_PADDING, 40))
     end
-    local width = Layout.TabButtonWidth(textWidth, Layout.TAB_PADDING, Layout.TAB_MIN_WIDTH)
-    if tab.GetWidth and (tab:GetWidth() or 0) > width then
-      width = tab:GetWidth()
-    end
-    tab:SetSize(width, Layout.TAB_HEIGHT)
     tab:ClearAllPoints()
     if i == 1 then
-      tab:SetPoint("TOPLEFT", frame.tabBar, "TOPLEFT", 0, 0)
+      tab:SetPoint("TOPLEFT", frame, "BOTTOMLEFT", Layout.TAB_BOTTOM_INSET, Layout.TAB_ANCHOR_Y)
     else
-      tab:SetPoint("TOPLEFT", frame.tabs[i - 1], "TOPRIGHT", Layout.TAB_GAP, 0)
+      tab:SetPoint("LEFT", frame.tabs[i - 1], "RIGHT", Layout.TAB_GAP, 0)
     end
+    if PanelTemplates_SetTab then
+      PanelTemplates_SetTab(frame, i)
+    end
+  end
+  if frame.resizeGrip then
+    frame.resizeGrip:SetFrameLevel((frame.tabs[1] and frame.tabs[1]:GetFrameLevel() or frame:GetFrameLevel()) + 8)
   end
 end
 
@@ -871,7 +896,11 @@ function UI.ShowEntrantMenu(anchor, entrantName)
     local button = CreateFrame("Button", nil, menu, "UIPanelButtonTemplate")
     button:SetSize(210, 22)
     button:SetPoint("TOP", 0, -4)
-    button:SetText("Add to Kurt List")
+    local banListName = "Kurt List"
+    if ns.Settings and ns.Settings.BanListName then
+      banListName = ns.Settings.BanListName(Database.Settings().banListName)
+    end
+    button:SetText("Add to " .. banListName)
     button:SetScript("OnClick", function()
       if menu.entrantName and ns.Controller and ns.Controller.KurtListAdd then
         ns.Controller.KurtListAdd(menu.entrantName, "Didn't pay")

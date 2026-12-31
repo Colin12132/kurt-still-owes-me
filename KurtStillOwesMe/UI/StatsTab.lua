@@ -295,7 +295,7 @@ function StatsTab.ShowDebtMenu(anchor, debtId, loser)
       { text = "Forgive", action = "forgiven" },
       { text = "They paid me", action = "confirm" },
       { text = "Never auto-ban", action = "never" },
-      { text = "Add to Kurt List", action = "ban" },
+      { text = "Add to ban list", action = "ban" },
     }
     menu.buttons = {}
     for i = 1, #labels do
@@ -332,6 +332,18 @@ function StatsTab.ShowDebtMenu(anchor, debtId, loser)
   end
   menu.debtId = debtId
   menu.loser = loser
+  if menu.buttons then
+    for i = 1, #menu.buttons do
+      if menu.buttons[i].action == "ban" then
+        local listName = "Kurt List"
+        if ns.Settings and ns.Settings.BanListName then
+          listName = ns.Settings.BanListName(Database.Settings().banListName)
+        end
+        menu.buttons[i]:SetText("Add to " .. listName)
+        menu.buttons[i]:SetWidth(math.max(148, 24 + string.len("Add to " .. listName) * 7))
+      end
+    end
+  end
   menu:ClearAllPoints()
   menu:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", 0, 0)
   menu:Show()
@@ -448,7 +460,7 @@ function StatsTab.Create(frame)
   local promptButton = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
   promptButton:SetSize(180, 20)
   promptButton:SetPoint("LEFT", exportButton, "RIGHT", 8, 0)
-  promptButton:SetText("Remove from Kurt List")
+  promptButton:SetText("Remove from ban list")
   promptButton:Hide()
   promptButton:SetScript("OnClick", function()
     if ns.pendingKurtListRemoval and ns.Controller then

@@ -45,6 +45,9 @@ local function refreshAfterSave(key)
   if ns.GamblerUI and ns.GamblerUI.Refresh then
     ns.GamblerUI.Refresh()
   end
+  if key == "banListName" and ns.UI and ns.UI.RefreshPersona then
+    ns.UI.RefreshPersona()
+  end
   if key == "showMinimapButton" or key == "casinoIcon" or key == "pictureSource" or key == "minimapIconSource" then
     if ns.MinimapButton and ns.MinimapButton.ApplyVisibility then
       ns.MinimapButton.ApplyVisibility()
@@ -323,9 +326,11 @@ function Panel.BuildCasinoCanvas(parentCategory)
   canvas.dealerNameBox = dealerNameBox
   local dealerTitleLabel, dealerTitleBox = makeDealerField("Dealer title", "dealerTitle", Settings.DEALER_TITLE_MAX, dealerNameLabel)
   canvas.dealerTitleBox = dealerTitleBox
+  local banListLabel, banListBox = makeDealerField("Ban list name", "banListName", Settings.BAN_LIST_NAME_MAX, dealerTitleLabel)
+  canvas.banListBox = banListBox
 
   local pictureLabel = canvas:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-  pictureLabel:SetPoint("TOPLEFT", dealerTitleLabel, "BOTTOMLEFT", 0, -16)
+  pictureLabel:SetPoint("TOPLEFT", banListLabel, "BOTTOMLEFT", 0, -16)
   pictureLabel:SetText("Picture source")
 
   canvas.radios = {}
@@ -424,9 +429,12 @@ function Panel.BuildCasinoCanvas(parentCategory)
     if self.dealerTitleBox and not self.dealerTitleBox:HasFocus() then
       self.dealerTitleBox:SetText(settings.dealerTitle or Settings.DEFAULT_DEALER_TITLE)
     end
+    if self.banListBox and not self.banListBox:HasFocus() then
+      self.banListBox:SetText(settings.banListName or Settings.DEFAULT_BAN_LIST_NAME)
+    end
     local source = settings.pictureSource or "kurt"
     refreshRadioGroup(self.radios, source)
-    refreshRadioGroup(self.minimapRadios, settings.minimapIconSource or "dice")
+    refreshRadioGroup(self.minimapRadios, settings.minimapIconSource or "coin")
     self.explanation:SetText(Settings.PictureExplanation(source))
     self.pickButton:SetShown(source == "icon")
     self.iconPreview:SetShown(source == "icon")
@@ -480,7 +488,7 @@ function Panel.Register()
       registeredSettings[option.key] = setting
 
       if option.panel == "debts" and not debtsHeaderAdded and layout and layout.AddInitializer and CreateSettingsListSectionHeaderInitializer then
-        layout:AddInitializer(CreateSettingsListSectionHeaderInitializer("Kurt List / debts"))
+        layout:AddInitializer(CreateSettingsListSectionHeaderInitializer("Ban list / debts"))
         debtsHeaderAdded = true
       end
 

@@ -19,13 +19,15 @@ Layout.SCREEN_MARGIN = 40
 Layout.STATS_CHART_HEIGHT = 120
 Layout.TAB_HEIGHT = 32
 -- Character-frame tabs hang below the window, so they do not use interior height.
-Layout.TAB_BOTTOM_INSET = 11
--- Positive values hang the tabs below the window so the bottom border does not cover them.
-Layout.TAB_BOTTOM_OVERLAP = 8
-Layout.TAB_FRAME_LEVEL = 40
-Layout.TAB_PADDING = 28
-Layout.TAB_GAP = 6
-Layout.TAB_MIN_WIDTH = 78
+Layout.TAB_BOTTOM_INSET = 10
+-- Positive Y tucks the tab tops under the window's bottom border, like Blizzard ribbon tabs.
+Layout.TAB_ANCHOR_Y = 2
+Layout.TAB_BOTTOM_OVERLAP = Layout.TAB_ANCHOR_Y
+Layout.TAB_FRAME_LEVEL = 20
+Layout.TAB_PADDING = 16
+-- Negative gap overlaps neighboring PanelTabButtonTemplate tabs.
+Layout.TAB_GAP = -15
+Layout.TAB_MIN_WIDTH = 0
 Layout.CONTENT_TOP = 32
 
 Layout.ROW_HEIGHT = 20

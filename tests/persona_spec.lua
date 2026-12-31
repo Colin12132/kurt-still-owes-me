@@ -63,7 +63,8 @@ do
   eq("persona replace uses the custom name", Settings.ApplyPersona("Kurt is ready to deal.", "Ruby"), "Ruby is ready to deal.")
   eq("possessive persona uses the custom name", Settings.ApplyPersona("Kurt's flavor lines", "Ruby"), "Ruby's flavor lines")
   eq("brand title is left alone", Settings.ApplyPersona("Kurt Owes Me Gold", "Ruby"), "Kurt Owes Me Gold")
-  eq("Kurt List brand is left alone", Settings.ApplyPersona("You're on the Kurt List, pal. Pay up first.", "Ruby"), "You're on the Kurt List, pal. Pay up first.")
+  eq("default Kurt List brand is left alone", Settings.ApplyPersona("You're on the Kurt List, pal. Pay up first.", "Ruby"), "You're on the Kurt List, pal. Pay up first.")
+  eq("custom ban list name is used in the public line", "Ruby: " .. KurtList.PublicBody("Deadbeats"), "Ruby: You're on the Deadbeats, pal. Pay up first.")
   eq("slash command brand is left alone", Settings.ApplyPersona("/kurt", "Ruby"), "/kurt")
   eq("flavor checkbox uses the custom name", Settings.FlavorCheckboxLabel("Ruby"), "Ruby's flavor lines")
 end
@@ -84,6 +85,8 @@ do
     Settings.FlavorCheckboxLabel("Ruby"),
     Settings.ApplyPersona("Loaded. Type /ksom to open Kurt's table.", "Ruby"),
     Settings.ApplyPersona("Kurt says you're on the Kurt List. Pay up first, pal.", "Ruby"),
+    "Ruby says you're on the Deadbeats. Pay up first, pal.",
+    KurtList.EmptyText("Deadbeats"),
     Settings.DealerSubtitle({ dealerName = "Ruby", dealerTitle = "Dealer" }),
   }
 
