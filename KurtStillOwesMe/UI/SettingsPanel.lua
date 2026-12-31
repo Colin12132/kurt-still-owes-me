@@ -48,6 +48,9 @@ local function applyChange(key, value)
   if UI and UI.Refresh then
     UI.Refresh()
   end
+  if ns.GamblerUI and ns.GamblerUI.Refresh then
+    ns.GamblerUI.Refresh()
+  end
   if key == "showMinimapButton" or key == "casinoIcon" or key == "pictureSource" then
     if ns.MinimapButton and ns.MinimapButton.ApplyVisibility then
       ns.MinimapButton.ApplyVisibility()
@@ -206,7 +209,7 @@ function Panel.BuildCasinoCanvas(parentCategory)
   end
 
   local canvas = CreateFrame("Frame", "KSOMCasinoSettingsCanvas", UIParent)
-  canvas:SetSize(600, 560)
+  canvas:SetSize(600, 640)
   casinoCanvas = canvas
 
   local header = canvas:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
@@ -234,8 +237,46 @@ function Panel.BuildCasinoCanvas(parentCategory)
   nameHint:SetPoint("TOPLEFT", nameLabel, "BOTTOMLEFT", 0, -6)
   nameHint:SetText("Up to " .. Settings.CASINO_NAME_MAX .. " characters. This replaces the window title and the name in chat announcements.")
 
+  local function makeDealerField(labelText, key, maxLetters, anchor)
+    local label = canvas:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    label:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", 0, -16)
+    label:SetText(labelText)
+    local box = CreateFrame("EditBox", nil, canvas, "InputBoxTemplate")
+    box:SetSize(200, 20)
+    box:SetPoint("LEFT", label, "RIGHT", 12, 0)
+    box:SetAutoFocus(false)
+    box:SetMaxLetters(maxLetters)
+    local okButton = CreateFrame("Button", nil, canvas, "UIPanelButtonTemplate")
+    okButton:SetSize(40, 20)
+    okButton:SetPoint("LEFT", box, "RIGHT", 8, 0)
+    okButton:SetText("OK")
+    local resetButton = CreateFrame("Button", nil, canvas, "UIPanelButtonTemplate")
+    resetButton:SetSize(60, 20)
+    resetButton:SetPoint("LEFT", okButton, "RIGHT", 6, 0)
+    resetButton:SetText("Reset")
+    local function apply()
+      saveCasinoValue(key, box:GetText())
+    end
+    box:SetScript("OnEnterPressed", function(self)
+      apply()
+      self:ClearFocus()
+    end)
+    box:SetScript("OnEditFocusLost", apply)
+    okButton:SetScript("OnClick", apply)
+    resetButton:SetScript("OnClick", function()
+      local option = Settings.GetOption(key)
+      saveCasinoValue(key, option and option.default or "")
+    end)
+    return label, box
+  end
+
+  local dealerNameLabel, dealerNameBox = makeDealerField("Dealer name", "dealerName", Settings.DEALER_NAME_MAX, nameHint)
+  canvas.dealerNameBox = dealerNameBox
+  local dealerTitleLabel, dealerTitleBox = makeDealerField("Dealer title", "dealerTitle", Settings.DEALER_TITLE_MAX, dealerNameLabel)
+  canvas.dealerTitleBox = dealerTitleBox
+
   local pictureLabel = canvas:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-  pictureLabel:SetPoint("TOPLEFT", nameHint, "BOTTOMLEFT", 0, -16)
+  pictureLabel:SetPoint("TOPLEFT", dealerTitleLabel, "BOTTOMLEFT", 0, -16)
   pictureLabel:SetText("Picture source")
 
   canvas.radios = {}
@@ -304,6 +345,12 @@ function Panel.BuildCasinoCanvas(parentCategory)
     local settings = Database.Settings()
     if not self.nameBox:HasFocus() then
       self.nameBox:SetText(settings.casinoName or Settings.DEFAULT_CASINO_NAME)
+    end
+    if self.dealerNameBox and not self.dealerNameBox:HasFocus() then
+      self.dealerNameBox:SetText(settings.dealerName or Settings.DEFAULT_DEALER_NAME)
+    end
+    if self.dealerTitleBox and not self.dealerTitleBox:HasFocus() then
+      self.dealerTitleBox:SetText(settings.dealerTitle or Settings.DEFAULT_DEALER_TITLE)
     end
     local source = settings.pictureSource or "kurt"
     for i = 1, #self.radios do

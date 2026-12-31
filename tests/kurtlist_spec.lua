@@ -68,6 +68,7 @@ do
   local longReason = KurtList.SanitizeReason(string.rep("R", 140))
   eq("reason is capped at 100 characters", #longReason, KurtList.REASON_MAX)
   ok("public Kurt List line does not include the reason", KurtList.PUBLIC_LINE:find("Still owes", 1, true) == nil)
+  ok("public Kurt List body stays the fixed line", KurtList.PUBLIC_BODY == "You're on the Kurt List, pal. Pay up first.")
   ok("public Kurt List line stays the fixed Kurt line", KurtList.PUBLIC_LINE == "Kurt: You're on the Kurt List, pal. Pay up first.")
   KurtList.SetReason(list, "Alice", "Didn't pay", "Area52")
   eq("added date is stored", entry.date, "2026-12-31")

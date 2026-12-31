@@ -10,6 +10,8 @@ local Debts = ns.Debts
 local UI = ns.UI
 local SettingsPanel = ns.SettingsPanel
 local MinimapButton = ns.MinimapButton
+local GamblerUI = ns.GamblerUI
+local Gambler = ns.Gambler
 
 local Controller = {}
 ns.Controller = Controller
@@ -111,7 +113,13 @@ function Controller.OpenEntries(wagerText, channel, forFun)
   settings.lastChannel = ns.engine.channel
   ns.payoutApplied = false
   ns.kurtListAnnounced = {}
+  if Announcer.NoteRoundOpened then
+    Announcer.NoteRoundOpened(settings)
+  end
   Announcer.Open(ns.engine)
+  if GamblerUI and GamblerUI.AnnounceCasino then
+    GamblerUI.AnnounceCasino()
+  end
   beginActionCooldown("open")
   return true
 end
@@ -343,7 +351,11 @@ function Controller.NotePayment(payer, gold)
   if gold <= 0 then
     return
   end
-  Compat.Print(string.format("Kurt: %s paid up %sg. Miracles happen.", payer or "Someone", Engine.FormatGold(gold)))
+  local dealerName = "Kurt"
+  if Announcer and Announcer.DealerName then
+    dealerName = Announcer.DealerName()
+  end
+  Compat.Print(string.format("%s: %s paid up %sg. Miracles happen.", dealerName, payer or "Someone", Engine.FormatGold(gold)))
   local settings = Database.Settings()
   if settings.announcePayments and settings.flavor ~= false and ns.engine and ns.engine.channel then
     Announcer.Send(ns.engine.channel, string.format("[KSOM] %s paid %sg.", payer or "Someone", Engine.FormatGold(gold)))
@@ -799,6 +811,18 @@ local function handleSlash(msg)
     Compat.Print("Use /ksom kurtlist add, remove, reason, never, autoban, or list.")
     return
   end
+  if command == "gambler" then
+    if Database.Settings().gamblerMode == false then
+      Database.Settings().gamblerMode = true
+      if SettingsPanel and SettingsPanel.SyncSetting then
+        SettingsPanel.SyncSetting("gamblerMode")
+      end
+    end
+    if GamblerUI and GamblerUI.Show then
+      GamblerUI.Show()
+    end
+    return
+  end
   if command == "minimap" then
     if MinimapButton and MinimapButton.Toggle then
       local shown = MinimapButton.Toggle()
@@ -868,6 +892,9 @@ eventFrame:SetScript("OnEvent", function(_, event, ...)
     if C_ChatInfo and C_ChatInfo.RegisterAddonMessagePrefix and Debts then
       C_ChatInfo.RegisterAddonMessagePrefix(Debts.ADDON_PREFIX)
     end
+    if C_ChatInfo and C_ChatInfo.RegisterAddonMessagePrefix and Gambler then
+      C_ChatInfo.RegisterAddonMessagePrefix(Gambler.ADDON_PREFIX)
+    end
     Controller.CheckDebtDeadlines()
     if C_Timer and C_Timer.NewTicker then
       C_Timer.NewTicker(60, function()
@@ -890,6 +917,9 @@ eventFrame:SetScript("OnEvent", function(_, event, ...)
   end
 
   if event == "CHAT_MSG_SYSTEM" then
+    if GamblerUI and GamblerUI.HandleSystem then
+      GamblerUI.HandleSystem(...)
+    end
     Controller.HandleSystemMessage(...)
     return
   end
@@ -903,11 +933,17 @@ eventFrame:SetScript("OnEvent", function(_, event, ...)
     return
   end
   if event == "CHAT_MSG_ADDON" then
+    if GamblerUI and GamblerUI.HandleAddon then
+      GamblerUI.HandleAddon(...)
+    end
     Controller.HandleAddonMessage(...)
     return
   end
 
   if CHAT_EVENTS[event] then
+    if GamblerUI and GamblerUI.HandleChat then
+      GamblerUI.HandleChat(event, ...)
+    end
     Controller.HandleChatEvent(event, ...)
   end
 end)

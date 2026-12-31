@@ -6,6 +6,9 @@ local Settings = ns.Settings
 local MinimapMath = ns.Minimap
 local SettingsPanel = ns.SettingsPanel
 local UI = ns.UI
+local Compat = ns.Compat
+local Gambler = ns.Gambler
+local GamblerUI = ns.GamblerUI
 
 local MinimapButton = {}
 ns.MinimapButton = MinimapButton
@@ -23,7 +26,7 @@ local function fillTooltip(tooltip)
     return
   end
   tooltip:AddLine(addonTitle())
-  tooltip:AddLine("Left-click to toggle the dealer window.", 1, 1, 1)
+  tooltip:AddLine("Left-click to open the dealer or Gambler window.", 1, 1, 1)
   tooltip:AddLine("Right-click to open settings.", 1, 1, 1)
 end
 
@@ -32,6 +35,12 @@ local function handleClick(mouseButton)
     if SettingsPanel and SettingsPanel.Open then
       SettingsPanel.Open()
     end
+    return
+  end
+  local dealing = Gambler and Gambler.IsDealing and Gambler.IsDealing(ns.engine)
+  local gamblerOn = Database.Settings().gamblerMode ~= false
+  if not dealing and gamblerOn and GamblerUI and GamblerUI.Toggle then
+    GamblerUI.Toggle()
     return
   end
   if UI and UI.Toggle then
@@ -48,6 +57,61 @@ end
 
 local function minimapDb()
   return MinimapMath.EnsureDb(Database.Settings())
+end
+
+local function textureExists(path)
+  if Compat and Compat.TextureExists then
+    return Compat.TextureExists(path)
+  end
+  return true
+end
+
+local function resolveIcon()
+  return MinimapMath.ResolveIcon(Database.Settings(), textureExists)
+end
+
+local function cropIcon(texture)
+  if not texture then
+    return
+  end
+  local crop = MinimapMath.ICON_CROP
+  if texture.SetTexCoord and crop then
+    texture:SetTexCoord(crop[1], crop[2], crop[3], crop[4])
+  end
+  if texture.SetMask and MinimapMath.ICON_MASK then
+    texture:SetMask(MinimapMath.ICON_MASK)
+  end
+end
+
+local function applyTexture(texture, resolved)
+  if not texture or not resolved then
+    return
+  end
+  if resolved.kind == "player" and SetPortraitTexture then
+    SetPortraitTexture(texture, "player")
+  else
+    texture:SetTexture(resolved.texture)
+  end
+  cropIcon(texture)
+end
+
+local function updateCompartmentIcon(resolved)
+  if not AddonCompartmentFrame or type(AddonCompartmentFrame.registeredAddons) ~= "table" then
+    return
+  end
+  local title = addonTitle()
+  local icon = resolved and resolved.texture
+  local updated = false
+  for i = 1, #AddonCompartmentFrame.registeredAddons do
+    local entry = AddonCompartmentFrame.registeredAddons[i]
+    if entry and (entry.text == title or entry.text == BUTTON_NAME) then
+      entry.icon = icon
+      updated = true
+    end
+  end
+  if updated and AddonCompartmentFrame.UpdateDisplay then
+    AddonCompartmentFrame:UpdateDisplay()
+  end
 end
 
 local function minimapRadius()
@@ -97,6 +161,7 @@ local function createFallback()
   local icon = fallbackButton:CreateTexture(nil, "BACKGROUND")
   icon:SetSize(20, 20)
   icon:SetPoint("CENTER", 0, 1)
+  cropIcon(icon)
   fallbackButton.icon = icon
 
   local border = fallbackButton:CreateTexture(nil, "OVERLAY")
@@ -132,13 +197,19 @@ local function createFallback()
 end
 
 function MinimapButton.UpdateIcon()
-  local icon = MinimapMath.Icon(Database.Settings())
+  local resolved = resolveIcon()
   if dataObject then
-    dataObject.icon = icon
+    dataObject.icon = resolved.texture
+  end
+  local _, iconLib = libraries()
+  local ldbButton = iconLib and iconLib.GetMinimapButton and iconLib:GetMinimapButton(BUTTON_NAME)
+  if ldbButton and ldbButton.icon then
+    applyTexture(ldbButton.icon, resolved)
   end
   if fallbackButton and fallbackButton.icon then
-    fallbackButton.icon:SetTexture(icon)
+    applyTexture(fallbackButton.icon, resolved)
   end
+  updateCompartmentIcon(resolved)
 end
 
 function MinimapButton.ApplyVisibility()
@@ -168,7 +239,7 @@ function MinimapButton.Create()
       dataObject = ldb:NewDataObject(BUTTON_NAME, {
         type = "launcher",
         text = addonTitle(),
-        icon = MinimapMath.Icon(Database.Settings()),
+        icon = resolveIcon().texture,
         OnClick = function(_, mouseButton)
           handleClick(mouseButton)
         end,

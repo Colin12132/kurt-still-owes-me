@@ -49,9 +49,29 @@ do
 
   eq("cursor to the right is 0 degrees", Minimap.AngleFromDelta(10, 0), 0)
   eq("cursor above is 90 degrees", Minimap.AngleFromDelta(0, 10), 90)
-  eq("default icon is the gold coin", Minimap.Icon({}), Minimap.DEFAULT_ICON)
+  eq("unset picture falls back to the gold coin", Minimap.Icon({}), Minimap.DEFAULT_ICON)
   eq("picked casino icon is used", Minimap.Icon({ pictureSource = "icon", casinoIcon = 133784 }), 133784)
-  eq("kurt portrait still uses the coin on the minimap", Minimap.Icon({ pictureSource = "kurt", casinoIcon = 133784 }), Minimap.DEFAULT_ICON)
+  eq("missing casino icon falls back to the gold coin", Minimap.Icon({ pictureSource = "icon" }), Minimap.DEFAULT_ICON)
+  eq("kurt picture uses the Kurt texture", Minimap.Icon({ pictureSource = "kurt" }), Minimap.KURT_TEXTURE)
+  eq("kurt picture can use the extensionless TOC path", Minimap.Icon({ pictureSource = "kurt" }, function(path)
+    return path == Minimap.KURT_TEXTURE_NO_EXT
+  end), Minimap.KURT_TEXTURE_NO_EXT)
+  eq("missing Kurt texture falls back to the gold coin", Minimap.Icon({ pictureSource = "kurt" }, function()
+    return false
+  end), Minimap.DEFAULT_ICON)
+  eq("custom picture prefers the Interface file", Minimap.Icon({ pictureSource = "custom" }, function(path)
+    return path == Minimap.CUSTOM_IMAGE_INTERFACE
+  end), Minimap.CUSTOM_IMAGE_INTERFACE)
+  eq("custom picture can use the addon Custom file", Minimap.Icon({ pictureSource = "custom" }, function(path)
+    return path == Minimap.CUSTOM_IMAGE_ADDON
+  end), Minimap.CUSTOM_IMAGE_ADDON)
+  eq("missing custom image falls back to the gold coin", Minimap.Icon({ pictureSource = "custom" }, function()
+    return false
+  end), Minimap.DEFAULT_ICON)
+  eq("player picture keeps a texture for LibDBIcon", Minimap.Icon({ pictureSource = "player" }), Minimap.KURT_TEXTURE)
+  eq("player picture is marked for a live portrait", Minimap.ResolveIcon({ pictureSource = "player" }).kind, "player")
+  eq("minimap crop starts at 5 percent", Minimap.ICON_CROP[1], 0.05)
+  eq("minimap mask is the round portrait mask", Minimap.ICON_MASK, "Interface\\CharacterFrame\\TempPortraitAlphaMask")
 
   local settings = { showMinimapButton = true, minimapAngle = 45 }
   local db = Minimap.EnsureDb(settings)

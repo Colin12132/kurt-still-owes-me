@@ -17,6 +17,10 @@ Settings.OLD_DEFAULT_CASINO_NAME = "Kurt Still Owes Me"
 
 Settings.DEFAULT_CASINO_NAME = "Kurt Owes Me Gold"
 Settings.CASINO_NAME_MAX = 32
+Settings.DEFAULT_DEALER_NAME = "Kurt"
+Settings.DEALER_NAME_MAX = 24
+Settings.DEFAULT_DEALER_TITLE = "Undermine casino dealer"
+Settings.DEALER_TITLE_MAX = 40
 Settings.DEFAULT_CASINO_ICON = 134400
 Settings.CUSTOM_IMAGE_INTERFACE = "Interface\\KSOMCasino.tga"
 Settings.CUSTOM_IMAGE_ADDON = "Interface\\AddOns\\KurtStillOwesMe\\Custom\\casino.tga"
@@ -173,6 +177,20 @@ Settings.SCHEMA = {
     tooltip = "Show the Kurt Owes Me Gold button on the minimap.",
   },
   {
+    key = "gamblerMode",
+    kind = "boolean",
+    default = true,
+    label = "Gambler mode",
+    tooltip = "Show the Gambler window so you can follow and play a round without typing every command.",
+  },
+  {
+    key = "autoOpenGambler",
+    kind = "boolean",
+    default = true,
+    label = "Auto-open when a game starts",
+    tooltip = "Open the Gambler window when another player's addon opens a game in your group or guild.",
+  },
+  {
     key = "dealerCollects",
     kind = "boolean",
     default = false,
@@ -218,8 +236,8 @@ Settings.SCHEMA = {
     key = "announcePlug",
     kind = "boolean",
     default = true,
-    label = "Post CurseForge ad in chat",
-    tooltip = "When entries open, also post the CurseForge download line. Turn this off to hide the ad.",
+    label = "Post CurseForge ad (every 5 rounds)",
+    tooltip = "Post the CurseForge download line on the 1st opened round, then every 5th round after that. Cancel never posts the ad. Turn this off to hide it.",
   },
   {
     key = "casinoName",
@@ -229,6 +247,24 @@ Settings.SCHEMA = {
     panel = "casino",
     label = "Casino name",
     tooltip = "Name shown on the dealer window and in chat announcements.",
+  },
+  {
+    key = "dealerName",
+    kind = "string",
+    default = Settings.DEFAULT_DEALER_NAME,
+    maxLength = Settings.DEALER_NAME_MAX,
+    panel = "casino",
+    label = "Dealer name",
+    tooltip = "Name shown on the dealer subtitle and in front of Kurt's chat lines.",
+  },
+  {
+    key = "dealerTitle",
+    kind = "string",
+    default = Settings.DEFAULT_DEALER_TITLE,
+    maxLength = Settings.DEALER_TITLE_MAX,
+    panel = "casino",
+    label = "Dealer title",
+    tooltip = "Title shown after the dealer name on the dealer window.",
   },
   {
     key = "pictureSource",
@@ -407,6 +443,19 @@ end
 
 function Settings.WindowTitle(casinoName)
   return Settings.SanitizeCasinoName(casinoName)
+end
+
+function Settings.DealerName(value)
+  return Settings.SanitizeCasinoName(value, Settings.GetOption("dealerName"))
+end
+
+function Settings.DealerTitle(value)
+  return Settings.SanitizeCasinoName(value, Settings.GetOption("dealerTitle"))
+end
+
+function Settings.DealerSubtitle(settings)
+  settings = settings or {}
+  return Settings.DealerName(settings.dealerName) .. "  ·  " .. Settings.DealerTitle(settings.dealerTitle)
 end
 
 local function sanitizeWindow(settings)

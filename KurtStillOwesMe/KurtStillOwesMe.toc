@@ -1,6 +1,6 @@
 ## Interface: 120107, 120200
 ## Title: Kurt Owes Me Gold
-## Notes: Gold rolls for your guild, raid, or party. Kurt deals. Losers pay.
+## Notes: Gold rolls for your guild, raid, or party. Deal or open Gambler mode. Losers pay.
 ## Author: Colin OShea
 ## Version: 1.0.0
 ## SavedVariables: KurtStillOwesMeDB
@@ -26,10 +26,12 @@ Core\Minimap.lua
 Core\Database.lua
 Core\Throttle.lua
 Core\Announcer.lua
+Core\Gambler.lua
 UI\Layout.lua
 UI\StatsTab.lua
 UI\KurtListTab.lua
 UI\MainFrame.lua
 UI\SettingsPanel.lua
 UI\MinimapButton.lua
+UI\GamblerFrame.lua
 Init.lua

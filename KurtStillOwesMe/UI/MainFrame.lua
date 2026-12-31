@@ -407,6 +407,9 @@ function UI.Create()
   local subtitle = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
   subtitle:SetPoint("LEFT", portrait, "RIGHT", 8, 8)
   subtitle:SetText("Kurt  ·  Undermine casino dealer")
+  if ns.Settings and ns.Settings.DealerSubtitle then
+    subtitle:SetText(ns.Settings.DealerSubtitle(Database.Settings()))
+  end
   frame.subtitle = subtitle
 
   local stateText = frame:CreateFontString(nil, "OVERLAY", "GameFontNormal")
@@ -911,6 +914,10 @@ function UI.ApplySettings()
     frame.portrait:SetShown(dealerTab and settings.showPortrait ~= false)
   end
   if frame.subtitle then
+    local Settings = ns.Settings
+    if Settings and Settings.DealerSubtitle then
+      frame.subtitle:SetText(Settings.DealerSubtitle(settings))
+    end
     frame.subtitle:SetShown(dealerTab)
   end
   if frame.resizeGrip then
