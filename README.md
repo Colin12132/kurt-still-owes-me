@@ -26,7 +26,9 @@ Players type `1` to enter a wager. Everyone `/roll`s that amount. The highest ro
 6. If two or more players tie for highest or lowest, only those tied players `/roll` again until one winner and one loser remain. The gold amount still uses the original high and low rolls.
 7. If every recorded roll is identical, the round is a `0g` push.
 
-Use **Remind** to call out entrants who still have not rolled. **Finish** settles with the rolls recorded so far (at least two). **Cancel** closes the table with no gold change.
+Use **Remind** to call out entrants who still have not rolled. **Finish** settles with the rolls recorded so far (at least two, or the single practice roll). **Cancel** closes the table with no gold change.
+
+One entrant is enough to start. That solo round is a practice roll: Kurt announces the roll, records no debt, and does not start a tie-break.
 
 ## Installation
 

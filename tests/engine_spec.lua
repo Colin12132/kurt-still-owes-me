@@ -273,8 +273,40 @@ do
   engine:OpenEntries(10000, "SAY")
   engine:HandleChat("Alice", "1")
   local okStart, err = engine:StartRolls()
-  ok("start requires two entrants", okStart == false)
-  ok("start error mentions entrants", type(err) == "string" and err:find("2", 1, true) ~= nil)
+  ok("one entrant can start a practice round", okStart == true)
+  eq("practice round is rolling", engine:GetState(), "ROLLING")
+  local finishedEarly, finishErr = engine:Finish()
+  ok("practice finish waits for the solo roll", finishedEarly == false)
+  ok("practice finish error mentions the roll", type(finishErr) == "string" and finishErr:find("practice", 1, true) ~= nil)
+end
+
+do
+  local engine = newEngine()
+  engine:OpenEntries(10000, "SAY")
+  local okStart, err = engine:StartRolls()
+  ok("start requires at least one entrant", okStart == false)
+  ok("start error mentions entrants", type(err) == "string" and err:find("1", 1, true) ~= nil)
+end
+
+do
+  local engine = newEngine()
+  engine:OpenEntries(10000, "SAY")
+  engine:HandleChat("Alice", "1")
+  assert(engine:StartRolls())
+  eq("solo roll is recorded", engine:HandleRollMessage(rollMsg("Alice", 4242, 1, 10000)), "recorded")
+  eq("solo roll completes the round", engine:GetState(), "COMPLETE")
+  ok("solo round is marked practice", engine.result and engine.result.practice == true)
+  ok("solo round is not a push", engine.push == false)
+  eq("solo round has no winner", engine.winner, nil)
+  eq("solo round has no loser", engine.loser, nil)
+  eq("solo round payout is zero", engine.payout, 0)
+  eq("solo round records the practice roll", engine.result.high, 4242)
+  eq("solo round names the practice player", engine.result.player, "Alice")
+  eq("solo round does not enter a tie-break", engine:GetState(), "COMPLETE")
+
+  local session = {}
+  Engine.ApplyPayout(session, engine.winner, engine.loser, engine.payout)
+  eq("practice payout does not change a ledger", session.Alice, nil)
 end
 
 do

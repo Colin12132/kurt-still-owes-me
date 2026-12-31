@@ -136,6 +136,16 @@ function Announcer.Result(engine)
     return
   end
 
+  if result.practice then
+    local message = string.format(
+      "[KSOM] Solo practice round. %s rolled %s. No debt recorded.",
+      result.player or "The lone entrant",
+      Engine.FormatGold(result.high or 0)
+    )
+    Announcer.Send(engine.channel, message)
+    return
+  end
+
   if result.push then
     local message = string.format(
       "[KSOM] Everyone rolled %s. Push — nobody owes gold.",

@@ -92,6 +92,9 @@ end
 
 local function footerText(snapshot, entrants)
   if snapshot.state == "COMPLETE" and snapshot.result then
+    if snapshot.result.practice then
+      return "Solo practice round. No debt recorded."
+    end
     if snapshot.result.push then
       return "Push — nobody owes gold."
     end
@@ -172,7 +175,7 @@ function UI.Refresh()
 
   local idleOrDone = snapshot.state == "IDLE" or snapshot.state == "COMPLETE"
   setButtonEnabled(frame.openButton, actionEnabled(idleOrDone, "open"))
-  setButtonEnabled(frame.startButton, actionEnabled(snapshot.state == "ACCEPTING_ENTRIES", "start"))
+  setButtonEnabled(frame.startButton, actionEnabled(snapshot.state == "ACCEPTING_ENTRIES" and #entrants >= 1, "start"))
   setButtonEnabled(frame.remindButton, actionEnabled(snapshot.state == "ROLLING" or snapshot.state == "TIEBREAKER", "remind"))
   setButtonEnabled(frame.finishButton, actionEnabled(snapshot.state == "ROLLING" or snapshot.state == "TIEBREAKER", "finish"))
   setButtonEnabled(frame.cancelButton, actionEnabled(not idleOrDone, "cancel"))

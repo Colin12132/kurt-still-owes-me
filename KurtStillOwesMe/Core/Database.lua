@@ -93,7 +93,7 @@ function Database.SaveSize(frame)
 end
 
 function Database.ApplyResult(result)
-  if not result or result.push or not result.winner or not result.loser then
+  if not result or result.practice or result.push or not result.winner or not result.loser then
     return
   end
   local db = Database.Get()

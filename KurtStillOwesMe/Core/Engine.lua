@@ -21,6 +21,7 @@ Engine.CHANNELS = {
 
 Engine.MIN_WAGER = 2
 Engine.MAX_WAGER = 1000000
+Engine.MIN_ENTRANTS = 1
 Engine.DEFAULT_ROLL_FORMAT = "%s rolls %d (%d-%d)"
 
 local function trim(value)
@@ -227,6 +228,7 @@ function Engine:Reset()
   self.loser = nil
   self.payout = 0
   self.push = false
+  self.practice = false
   self.result = nil
 end
 
@@ -359,8 +361,8 @@ function Engine:StartRolls()
   if self.state ~= Engine.STATE.ACCEPTING_ENTRIES then
     return false, "Open entries before starting rolls."
   end
-  if self:_entrantCount() < 2 then
-    return false, "Need at least 2 entrants to start rolls."
+  if self:_entrantCount() < Engine.MIN_ENTRANTS then
+    return false, "Need at least 1 entrant to start rolls."
   end
 
   self.state = Engine.STATE.ROLLING
@@ -372,6 +374,7 @@ function Engine:StartRolls()
   self.loser = nil
   self.payout = 0
   self.push = false
+  self.practice = false
   self.result = nil
   return true
 end
@@ -521,9 +524,10 @@ function Engine:_extremeGroups(entries, pickHigh)
   return group, best
 end
 
-function Engine:_completeRound(winnerKey, loserKey, payout, push)
+function Engine:_completeRound(winnerKey, loserKey, payout, push, practice)
   self.state = Engine.STATE.COMPLETE
   self.push = push and true or false
+  self.practice = practice and true or false
   self.payout = payout or 0
   self.winner = winnerKey and self.entrants[winnerKey] and self.entrants[winnerKey].name or nil
   self.loser = loserKey and self.entrants[loserKey] and self.entrants[loserKey].name or nil
@@ -534,6 +538,8 @@ function Engine:_completeRound(winnerKey, loserKey, payout, push)
     loser = self.loser,
     payout = self.payout,
     push = self.push,
+    practice = self.practice,
+    player = self.practice and (self.entrants[self.entrantOrder[1]] and self.entrants[self.entrantOrder[1]].name) or nil,
     high = self.highValue,
     low = self.lowValue,
     wager = self.wager,
@@ -552,6 +558,15 @@ end
 
 function Engine:_resolveMainRound(requireAll)
   local rolled = self:_valuesFrom(self.entrantOrder, self.rolls)
+  if self:_entrantCount() == 1 then
+    if #rolled < 1 then
+      return false, "Need the practice roll before finishing."
+    end
+    self.highValue = rolled[1].roll
+    self.lowValue = rolled[1].roll
+    self:_completeRound(nil, nil, 0, false, true)
+    return true, self.result
+  end
   if #rolled < 2 then
     return false, "Need at least 2 recorded rolls to finish."
   end
