@@ -48,6 +48,11 @@ local function applyChange(key, value)
   if UI and UI.Refresh then
     UI.Refresh()
   end
+  if key == "showMinimapButton" or key == "casinoIcon" or key == "pictureSource" then
+    if ns.MinimapButton and ns.MinimapButton.ApplyVisibility then
+      ns.MinimapButton.ApplyVisibility()
+    end
+  end
 end
 
 local function addChoiceOptions(option)

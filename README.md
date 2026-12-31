@@ -13,8 +13,9 @@ What it does right now:
 - Your Casino name and picture
 - Kurt List for people who don't pay
 - Tracks debts and payments, including trades and mail
+- Minimap button and Addon Compartment entry
 
-Type /ksom to open the dealer window.
+Type `/ksom` to open the dealer window. Left-click the minimap button to toggle it, and right-click to open settings. Drag the button around the minimap edge to move it.
 
 I'm a comp sci student, I work full time, and I raid, so updates come when they come. If you have ideas or find a bug, drop a comment. I read all of them.
 
@@ -86,6 +87,7 @@ To enable CurseForge uploads, create the project, put its ID in the TOC as `## X
 | `/ksom kurtlist autoban <name>` | Allow auto-ban again |
 | `/ksom debts` | List recorded debts |
 | `/ksom debt paid\|partial\|unpaid\|forgiven <id>` | Update a debt |
+| `/ksom minimap` | Show or hide the minimap button |
 | `/ksom config` | Open the settings panel |
 | `/ksom help` | Show command help |
 
@@ -113,6 +115,7 @@ If that file is not present yet, the dealer window falls back to the built-in go
 - Last selected main-window tab
 - Kurt List, debts, payment matches, and never-auto-ban names
 - Default wager, default announce channel, window position and size
+- Minimap button visibility and position
 - Kurt's flavor lines, chat button cooldown, window lock, window scale, portrait visibility, For Fun mode, the For Fun roll range, casino name and picture, and debt settings
 
 Session gold lasts until logout, `/reload`, or `/ksom resetstats`.
@@ -130,14 +133,15 @@ lua5.1 tests/stats_spec.lua
 lua5.1 tests/kurtlist_spec.lua
 lua5.1 tests/debts_spec.lua
 lua5.1 tests/deathroll_spec.lua
+lua5.1 tests/minimap_spec.lua
 find KurtStillOwesMe -name '*.lua' -exec luac5.1 -p {} \;
 ```
 
-`Core/Engine.lua`, `Core/Stats.lua`, `Core/KurtList.lua`, `Core/Debts.lua`, `Core/Settings.lua`, `Core/Throttle.lua`, and `UI/Layout.lua` have no WoW API calls. `Core/Compat.lua` wraps chat, name, and backdrop APIs so other game flavors can be added later.
+`Core/Engine.lua`, `Core/Stats.lua`, `Core/KurtList.lua`, `Core/Debts.lua`, `Core/Settings.lua`, `Core/Throttle.lua`, `Core/Minimap.lua`, and `UI/Layout.lua` have no WoW API calls. `Core/Compat.lua` wraps chat, name, and backdrop APIs so other game flavors can be added later.
 
 ## Settings
 
-Open the panel with `/ksom config`, the gear button on the dealer window, or **Options > AddOns > Kurt Owes Me Gold**.
+Open the panel with `/ksom config`, the gear button on the dealer window, a right-click on the minimap button, or **Options > AddOns > Kurt Owes Me Gold**. The **Show minimap button** checkbox and `/ksom minimap` both hide or show the button.
 
 **Your Casino** sets the casino name and picture. The name replaces the window title and the name in the open announcement. Picture choices are Kurt, your character portrait, a picked icon, or a custom `.tga`. Custom image steps are in that settings page.
 

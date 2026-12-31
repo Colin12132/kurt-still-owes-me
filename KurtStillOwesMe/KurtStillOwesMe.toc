@@ -7,6 +7,14 @@
 ## IconTexture: Interface\AddOns\KurtStillOwesMe\Media\kurt
 ## DefaultState: enabled
 ## X-Curse-Project-ID: 1904889
+## AddonCompartmentFunc: KurtOwesMeGold_OnAddonCompartmentClick
+## AddonCompartmentFuncOnEnter: KurtOwesMeGold_OnAddonCompartmentEnter
+## AddonCompartmentFuncOnLeave: KurtOwesMeGold_OnAddonCompartmentLeave
+
+Libs\LibStub\LibStub.lua
+Libs\CallbackHandler-1.0\CallbackHandler-1.0.lua
+Libs\LibDataBroker-1.1\LibDataBroker-1.1.lua
+Libs\LibDBIcon-1.0\LibDBIcon-1.0.lua
 
 Core\Compat.lua
 Core\Engine.lua
@@ -14,6 +22,7 @@ Core\Stats.lua
 Core\KurtList.lua
 Core\Debts.lua
 Core\Settings.lua
+Core\Minimap.lua
 Core\Database.lua
 Core\Throttle.lua
 Core\Announcer.lua
@@ -22,4 +31,5 @@ UI\StatsTab.lua
 UI\KurtListTab.lua
 UI\MainFrame.lua
 UI\SettingsPanel.lua
+UI\MinimapButton.lua
 Init.lua
