@@ -182,7 +182,7 @@ function Announcer.PickFlavor(key, randomFn)
   randomFn = randomFn or math.random
   if #pool == 1 then
     lastFlavor[key] = pool[1]
-    return pool[1]
+    return Announcer.PersonaText(pool[1])
   end
 
   local bag = flavorBags[key]
@@ -196,7 +196,7 @@ function Announcer.PickFlavor(key, randomFn)
     pick = table.remove(bag, 1)
   end
   lastFlavor[key] = pick
-  return pick
+  return Announcer.PersonaText(pick)
 end
 
 local function flavorEnabled()
@@ -226,11 +226,19 @@ function Announcer.DealerName()
   return "Kurt"
 end
 
+function Announcer.PersonaText(line)
+  local Settings = ns.Settings or _G.KSOM_Settings
+  if Settings and Settings.ApplyPersona then
+    return Settings.ApplyPersona(line, Announcer.DealerName())
+  end
+  return line
+end
+
 function Announcer.PrefixedFlavor(line)
   if type(line) ~= "string" or line == "" then
     return line
   end
-  return Announcer.DealerName() .. ": " .. line
+  return Announcer.DealerName() .. ": " .. Announcer.PersonaText(line)
 end
 
 local function withFlavor(message, key, flavorOn)

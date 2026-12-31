@@ -6,7 +6,7 @@ What it does right now:
 - Run rolls in raid, party, guild, or say
 - Handles ties automatically with re-rolls
 - Keeps track of who won, who lost, and who owes what
-- Kurt chimes in with a little trash talk (you can turn him off)
+- The dealer chimes in with a little trash talk (you can turn the flavor lines off)
 - 3-second cooldown on buttons so nobody spams chat
 - Stats tab with player records and recent rounds
 - CSV export for dealer and gambler stats
@@ -132,7 +132,7 @@ If that file is not present yet, the dealer window falls back to the built-in go
 - Kurt List, debts, payment matches, and never-auto-ban names
 - Default wager, default announce channel, window position and size
 - Minimap button visibility and position
-- Kurt's flavor lines, chat button cooldown, window lock, window scale, portrait visibility, For Fun mode, the For Fun roll range, casino name and picture, and debt settings
+- Flavor lines, chat button cooldown, window lock, window scale, portrait visibility, For Fun mode, the For Fun roll range, casino name, dealer name and title, picture, and debt settings
 
 Session gold lasts until logout, `/reload`, or `/ksom resetstats`.
 
@@ -152,6 +152,7 @@ lua5.1 tests/deathroll_spec.lua
 lua5.1 tests/minimap_spec.lua
 lua5.1 tests/gambler_spec.lua
 lua5.1 tests/export_spec.lua
+lua5.1 tests/persona_spec.lua
 find KurtStillOwesMe -name '*.lua' -exec luac5.1 -p {} \;
 ```
 

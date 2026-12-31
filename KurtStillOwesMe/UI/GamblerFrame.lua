@@ -171,7 +171,13 @@ local function tableLines()
     lines[#lines + 1] = "Dealer: " .. current.dealer
   end
   if current.onKurtList then
-    lines[#lines + 1] = "Kurt says you're on the Kurt List. Pay up first, pal."
+    local dealerName = current.dealerName
+    local Settings = ns.Settings
+    if (not dealerName or dealerName == "") and Settings and Settings.DealerName then
+      dealerName = Settings.DealerName(settings().dealerName)
+    end
+    dealerName = dealerName or "Kurt"
+    lines[#lines + 1] = dealerName .. " says you're on the Kurt List. Pay up first, pal."
   end
   lines[#lines + 1] = " "
   if current.mode == "deathroll" and #current.deathTurns > 0 then
@@ -610,7 +616,10 @@ function GamblerUI.Create()
 
   local subtitle = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
   subtitle:SetPoint("LEFT", portrait, "RIGHT", 8, 8)
-  subtitle:SetText("Kurt  ·  Undermine casino dealer")
+  local Settings = ns.Settings
+  if Settings and Settings.DealerSubtitle then
+    subtitle:SetText(Settings.DealerSubtitle(settings()))
+  end
   frame.subtitle = subtitle
 
   local stateText = frame:CreateFontString(nil, "OVERLAY", "GameFontNormal")

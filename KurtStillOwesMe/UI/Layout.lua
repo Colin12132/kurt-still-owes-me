@@ -283,8 +283,9 @@ function Layout.CountText(count, singular, plural)
   return tostring(count) .. " " .. Layout.Plural(count, singular, plural)
 end
 
-function Layout.FooterText(snapshot, entrantCount)
+function Layout.FooterText(snapshot, entrantCount, dealerName)
   snapshot = snapshot or {}
+  dealerName = dealerName or "Kurt"
   local result = snapshot.result
   if snapshot.state == "COMPLETE" and result then
     if result.practice then
@@ -324,9 +325,9 @@ function Layout.FooterText(snapshot, entrantCount)
     return prefix .. Layout.CountText(count, "player") .. " " .. verb .. " entered. Type 1 in " .. (snapshot.channel or "chat") .. " to join."
   end
   if snapshot.forFun then
-    return "Kurt is ready to deal a For Fun round."
+    return dealerName .. " is ready to deal a For Fun round."
   end
-  return "Kurt is ready to deal."
+  return dealerName .. " is ready to deal."
 end
 
 function Layout.NextWagerBoxText(opts)

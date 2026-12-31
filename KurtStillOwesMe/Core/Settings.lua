@@ -93,8 +93,8 @@ Settings.SCHEMA = {
     key = "flavor",
     kind = "boolean",
     default = true,
-    label = "Kurt's flavor lines",
-    tooltip = "Add Kurt's casino one-liners to chat announcements.",
+    label = "Flavor lines",
+    tooltip = "Add the dealer's casino one-liners to chat announcements.",
   },
   {
     key = "lastChannel",
@@ -235,7 +235,7 @@ Settings.SCHEMA = {
     kind = "boolean",
     default = true,
     label = "Kurt List public line",
-    tooltip = "When a banned player tries to enter, post Kurt's short public line once per round.",
+    tooltip = "When a banned player tries to enter, post the dealer's short public line once per round.",
   },
   {
     key = "announcePlug",
@@ -260,7 +260,7 @@ Settings.SCHEMA = {
     maxLength = Settings.DEALER_NAME_MAX,
     panel = "casino",
     label = "Dealer name",
-    tooltip = "Name shown on the dealer subtitle and in front of Kurt's chat lines.",
+    tooltip = "Name shown on the dealer subtitle and in front of the dealer's chat lines.",
   },
   {
     key = "dealerTitle",
@@ -470,6 +470,35 @@ end
 function Settings.DealerSubtitle(settings)
   settings = settings or {}
   return Settings.DealerName(settings.dealerName) .. "  ·  " .. Settings.DealerTitle(settings.dealerTitle)
+end
+
+function Settings.FlavorCheckboxLabel(dealerName)
+  return Settings.DealerName(dealerName) .. "'s flavor lines"
+end
+
+-- Replace the dealer persona name in user-facing text. Brand names stay put:
+-- Kurt Owes Me Gold, Kurt Still Owes Me, Kurt List, KurtStillOwesMe, and /kurt.
+function Settings.ApplyPersona(text, dealerName)
+  if type(text) ~= "string" or text == "" then
+    return text
+  end
+  dealerName = Settings.DealerName(dealerName)
+  local protected = {
+    { "Kurt Owes Me Gold", "\1KOMG\1" },
+    { "Kurt Still Owes Me", "\1KSOME\1" },
+    { "KurtStillOwesMe", "\1KSOMDB\1" },
+    { "Kurt List", "\1KLIST\1" },
+    { "/kurt", "\1KURTCMD\1" },
+  }
+  for i = 1, #protected do
+    text = text:gsub(protected[i][1], protected[i][2])
+  end
+  text = text:gsub("Kurt's", dealerName .. "'s")
+  text = text:gsub("Kurt", dealerName)
+  for i = 1, #protected do
+    text = text:gsub(protected[i][2], protected[i][1])
+  end
+  return text
 end
 
 function Settings.ExclusiveChoice(choices, selected)

@@ -99,8 +99,16 @@ function UI.GetFrame()
   return frame
 end
 
+local function currentDealerName()
+  local Settings = ns.Settings
+  if Settings and Settings.DealerName then
+    return Settings.DealerName(Database.Settings().dealerName)
+  end
+  return "Kurt"
+end
+
 local function footerText(snapshot, entrants)
-  local text = Layout.FooterText(snapshot, #entrants)
+  local text = Layout.FooterText(snapshot, #entrants, currentDealerName())
   if snapshot.state == "COMPLETE" and snapshot.result and not snapshot.result.practice and not snapshot.result.forFun and not snapshot.result.push then
     return string.format(
       "%s owes %s %sg",
@@ -129,6 +137,21 @@ local function refreshEntrants(entrants)
   frame.dataProvider = provider
 end
 
+function UI.RefreshPersona()
+  if not frame then
+    return
+  end
+  local dealerName = currentDealerName()
+  if frame.flavorLabel then
+    local Settings = ns.Settings
+    if Settings and Settings.FlavorCheckboxLabel then
+      frame.flavorLabel:SetText(Settings.FlavorCheckboxLabel(dealerName))
+    else
+      frame.flavorLabel:SetText(dealerName .. "'s flavor lines")
+    end
+  end
+end
+
 function UI.RefreshSubtitle()
   if not frame or not frame.subtitle then
     return
@@ -148,6 +171,7 @@ function UI.Refresh()
   end
 
   UI.RefreshSubtitle()
+  UI.RefreshPersona()
   local selectedTab = Layout.NormalizeTab(Database.Settings().lastTab)
   if selectedTab == "stats" then
     if StatsTab and StatsTab.Refresh then
@@ -426,7 +450,6 @@ function UI.Create()
 
   local subtitle = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
   subtitle:SetPoint("LEFT", portrait, "RIGHT", 8, 8)
-  subtitle:SetText("Kurt  ·  Undermine casino dealer")
   if ns.Settings and ns.Settings.DealerSubtitle then
     subtitle:SetText(ns.Settings.DealerSubtitle(Database.Settings()))
   end
@@ -575,7 +598,7 @@ function UI.Create()
   end)
   local flavorLabel = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
   flavorLabel:SetPoint("LEFT", flavorCheck, "RIGHT", 2, 0)
-  flavorLabel:SetText("Kurt's flavor lines")
+  flavorLabel:SetText(currentDealerName() .. "'s flavor lines")
   frame.flavorCheck = flavorCheck
   frame.flavorLabel = flavorLabel
 
@@ -951,6 +974,7 @@ function UI.ApplySettings()
     frame.portrait:SetShown(dealerTab and settings.showPortrait ~= false)
   end
   UI.RefreshSubtitle()
+  UI.RefreshPersona()
   if frame.resizeGrip then
     frame.resizeGrip:SetShown(not settings.lockWindow)
   end

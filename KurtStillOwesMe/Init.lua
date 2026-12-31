@@ -916,7 +916,11 @@ eventFrame:SetScript("OnEvent", function(_, event, ...)
         Controller.CheckDebtDeadlines()
       end)
     end
-    Compat.Print("Loaded. Type /ksom to open Kurt's table.")
+    local dealerName = "Kurt"
+    if ns.Settings and ns.Settings.DealerName then
+      dealerName = ns.Settings.DealerName(Database.Settings().dealerName)
+    end
+    Compat.Print("Loaded. Type /ksom to open " .. dealerName .. "'s table.")
     return
   end
 
