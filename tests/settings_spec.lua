@@ -130,6 +130,28 @@ do
   eq("sanitize clamps cooldown below zero", Settings.SanitizeValue("chatCooldown", -4), 0)
 end
 
+do
+  local settings = {
+    point = "TOPLEFT",
+    relativePoint = "TOPLEFT",
+    x = 40,
+    y = -20,
+    width = 600,
+    height = 700,
+    windowScale = 1.4,
+    flavor = false,
+    defaultWager = 2500,
+  }
+  Settings.ApplyWindowReset(settings)
+  eq("reset restores default window scale", settings.windowScale, Settings.DEFAULTS.windowScale)
+  eq("reset restores default width", settings.width, Settings.WINDOW_DEFAULTS.width)
+  eq("reset restores default height", settings.height, Settings.WINDOW_DEFAULTS.height)
+  eq("reset restores centered point", settings.point, "CENTER")
+  eq("reset restores zero x", settings.x, 0)
+  eq("reset leaves flavor alone", settings.flavor, false)
+  eq("reset leaves default wager alone", settings.defaultWager, 2500)
+end
+
 io.stdout:write(string.format("\n%d passed, %d failed\n", passed, failed))
 if failed > 0 then
   os.exit(1)

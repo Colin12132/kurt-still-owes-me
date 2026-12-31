@@ -529,19 +529,27 @@ function UI.ApplySettings()
 end
 
 function UI.ResetWindow()
+  local Settings = ns.Settings
   local settings = Database.Settings()
-  settings.point = "CENTER"
-  settings.relativePoint = "CENTER"
-  settings.x = 0
-  settings.y = 0
-  settings.width = Layout.DEFAULT_WIDTH
-  settings.height = Layout.DEFAULT_HEIGHT
-  settings.windowScale = 1
+  if Settings and Settings.ApplyWindowReset then
+    Settings.ApplyWindowReset(settings)
+  else
+    settings.point = "CENTER"
+    settings.relativePoint = "CENTER"
+    settings.x = 0
+    settings.y = 0
+    settings.width = Layout.DEFAULT_WIDTH
+    settings.height = Layout.DEFAULT_HEIGHT
+    settings.windowScale = 1
+  end
+  if ns.SettingsPanel and ns.SettingsPanel.SyncSetting then
+    ns.SettingsPanel.SyncSetting("windowScale")
+  end
   if not frame then
     return
   end
-  frame:SetScale(1)
-  frame:SetSize(Layout.DEFAULT_WIDTH, Layout.DEFAULT_HEIGHT)
+  frame:SetScale(settings.windowScale or 1)
+  frame:SetSize(settings.width or Layout.DEFAULT_WIDTH, settings.height or Layout.DEFAULT_HEIGHT)
   Database.RestorePosition(frame)
   UI.ApplySettings()
   UI.Refresh()

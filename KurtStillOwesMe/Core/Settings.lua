@@ -218,6 +218,21 @@ function Settings.GetOption(key)
   return findOption(key)
 end
 
+function Settings.ApplyWindowReset(settings)
+  if type(settings) ~= "table" then
+    settings = {}
+  end
+  local window = Settings.WINDOW_DEFAULTS
+  settings.point = window.point
+  settings.relativePoint = window.relativePoint
+  settings.x = window.x
+  settings.y = window.y
+  settings.width = window.width
+  settings.height = window.height
+  settings.windowScale = Settings.DEFAULTS.windowScale
+  return settings
+end
+
 local addonName, ns = ...
 if type(ns) == "table" then
   ns.Settings = Settings

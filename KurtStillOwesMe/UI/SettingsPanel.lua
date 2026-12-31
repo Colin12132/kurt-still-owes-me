@@ -13,6 +13,7 @@ ns.SettingsPanel = Panel
 local SettingsAPI = _G.Settings
 
 local category
+local registeredSettings = {}
 
 local function variableType(defaultValue)
   local kind = type(defaultValue)
@@ -82,6 +83,7 @@ function Panel.Register()
     setting:SetValueChangedCallback(function(_, value)
       applyChange(option.key, value)
     end)
+    registeredSettings[option.key] = setting
 
     if option.kind == "boolean" then
       SettingsAPI.CreateCheckbox(category, setting, option.tooltip)
@@ -111,6 +113,14 @@ function Panel.Register()
   end
 
   return category
+end
+
+function Panel.SyncSetting(key)
+  local setting = registeredSettings[key]
+  local value = Database.Settings()[key]
+  if setting and setting.SetValue and value ~= nil then
+    setting:SetValue(value)
+  end
 end
 
 function Panel.Open()
