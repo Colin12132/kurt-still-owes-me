@@ -54,7 +54,9 @@ function KurtListTab.Create(frame)
 
   local hint = panel:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
   hint:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -4)
-  hint:SetText("Banned characters cannot enter. Right-click a row to remove it.")
+  hint:SetText("Character-name bans apply to everyone. Battle.net account bans only work for friends on your Battle.net friends list. Right-click a row to remove it.")
+  hint:SetPoint("RIGHT", panel, "RIGHT", 0, 0)
+  hint:SetJustifyH("LEFT")
 
   local nameBox = CreateFrame("EditBox", nil, panel, "InputBoxTemplate")
   nameBox:SetSize(140, 20)
@@ -75,15 +77,62 @@ function KurtListTab.Create(frame)
   addButton:SetText("Add")
   addButton:SetScript("OnClick", function()
     if ns.Controller and ns.Controller.KurtListAdd then
-      ns.Controller.KurtListAdd(panel.nameBox:GetText(), panel.reasonBox:GetText())
+      local banBnet = panel.bnetCheck and panel.bnetCheck:GetChecked() and true or false
+      ns.Controller.KurtListAdd(panel.nameBox:GetText(), panel.reasonBox:GetText(), banBnet)
       panel.nameBox:SetText("")
       panel.reasonBox:SetText(KurtList.DEFAULT_REASON)
+      if panel.bnetCheck then
+        panel.bnetCheck:SetChecked(false)
+      end
     end
   end)
   panel.addButton = addButton
 
+  local bnetCheck = CreateFrame("CheckButton", nil, panel, "UICheckButtonTemplate")
+  bnetCheck:SetPoint("TOPLEFT", nameBox, "BOTTOMLEFT", -4, -4)
+  bnetCheck:SetScript("OnEnter", function(self)
+    if GameTooltip then
+      GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+      GameTooltip:SetText("Ban their whole Battle.net account")
+      GameTooltip:AddLine("Only works if that character is on your Battle.net friends list. Character-name bans still apply to everyone.", 1, 1, 1, true)
+      GameTooltip:Show()
+    end
+  end)
+  bnetCheck:SetScript("OnLeave", function()
+    if GameTooltip then
+      GameTooltip:Hide()
+    end
+  end)
+  panel.bnetCheck = bnetCheck
+  local bnetLabel = panel:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+  bnetLabel:SetPoint("LEFT", bnetCheck, "RIGHT", 2, 0)
+  bnetLabel:SetText("Ban their whole Battle.net account")
+  panel.bnetLabel = bnetLabel
+
+  local friendButton = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
+  friendButton:SetSize(170, 22)
+  friendButton:SetPoint("LEFT", bnetLabel, "RIGHT", 8, 0)
+  friendButton:SetText("Ban a Battle.net friend")
+  friendButton:SetScript("OnClick", function()
+    KurtListTab.ShowFriendPicker(panel)
+  end)
+  friendButton:SetScript("OnEnter", function(self)
+    if GameTooltip then
+      GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+      GameTooltip:SetText("Ban a Battle.net friend")
+      GameTooltip:AddLine("Only people on your Battle.net friends list can be banned by account. Everyone else needs a character-name ban.", 1, 1, 1, true)
+      GameTooltip:Show()
+    end
+  end)
+  friendButton:SetScript("OnLeave", function()
+    if GameTooltip then
+      GameTooltip:Hide()
+    end
+  end)
+  panel.friendButton = friendButton
+
   local listBg = Compat.CreateBackdropFrame("Frame", nil, panel)
-  listBg:SetPoint("TOPLEFT", nameBox, "BOTTOMLEFT", -4, -10)
+  listBg:SetPoint("TOPLEFT", bnetCheck, "BOTTOMLEFT", 4, -8)
   listBg:SetPoint("BOTTOMRIGHT", panel, "BOTTOMRIGHT", 0, 0)
   Compat.ApplyBackdrop(listBg)
   panel.listBg = listBg
@@ -106,6 +155,64 @@ function KurtListTab.Create(frame)
   end
 
   return panel
+end
+
+function KurtListTab.ShowFriendPicker(panel)
+  if not Compat.BattleNetAvailable or not Compat.BattleNetAvailable() then
+    Compat.Print("Battle.net friends are not available on this client. Character-name bans still work.")
+    return
+  end
+  local friends = ns.Controller and ns.Controller.BattleNetFriends and ns.Controller.BattleNetFriends() or {}
+  if #friends == 0 then
+    Compat.Print("No Battle.net friends are available to ban.")
+    return
+  end
+  local picker = panel.friendPicker
+  if not picker then
+    picker = CreateFrame("Frame", "KSOMBnetFriendPicker", UIParent, BackdropTemplateMixin and "BackdropTemplate" or nil)
+    picker:SetSize(280, 220)
+    picker:SetPoint("CENTER")
+    picker:SetFrameStrata("DIALOG")
+    if picker.SetBackdrop then
+      picker:SetBackdrop({
+        bgFile = "Interface\\Buttons\\WHITE8X8",
+        edgeFile = "Interface\\Buttons\\WHITE8X8",
+        edgeSize = 1,
+      })
+      picker:SetBackdropColor(0.05, 0.07, 0.06, 0.96)
+      picker:SetBackdropBorderColor(0.18, 0.55, 0.32, 1)
+    end
+    picker.buttons = {}
+    panel.friendPicker = picker
+  end
+  for i = 1, #picker.buttons do
+    picker.buttons[i]:Hide()
+  end
+  for i = 1, math.min(#friends, 8) do
+    local friend = friends[i]
+    local button = picker.buttons[i]
+    if not button then
+      button = CreateFrame("Button", nil, picker, "UIPanelButtonTemplate")
+      button:SetSize(250, 22)
+      picker.buttons[i] = button
+    end
+    local character = friend.gameAccountInfo and friend.gameAccountInfo.characterName
+    local label = friend.battleTag or "Battle.net friend"
+    if character then
+      label = label .. " (" .. character .. ")"
+    end
+    button:SetText(label)
+    button:ClearAllPoints()
+    button:SetPoint("TOP", 0, -8 - (i - 1) * 24)
+    button:SetScript("OnClick", function()
+      if ns.Controller and ns.Controller.KurtListAddBnet then
+        ns.Controller.KurtListAddBnet(friend, panel.reasonBox:GetText())
+      end
+      picker:Hide()
+    end)
+    button:Show()
+  end
+  picker:Show()
 end
 
 function KurtListTab.Refresh(frame)

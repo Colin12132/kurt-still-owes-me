@@ -14,7 +14,7 @@ Players type `1` to enter a wager. Everyone `/roll`s that amount. The highest ro
 - Session and all-time gold ledgers
 - For Fun rounds with no gold, kept out of the gold ledgers
 - Dealer and Stats tabs in the main window
-- Kurt List for characters the dealer will not seat until they pay up
+- Kurt List for characters the dealer will not seat until they pay up, including optional Battle.net friend account bans
 - Slash commands for every dealer action
 - 3-second cooldown on chat-posting dealer buttons so spam clicks post once
 - Pure Lua engine that can be unit-tested outside the game

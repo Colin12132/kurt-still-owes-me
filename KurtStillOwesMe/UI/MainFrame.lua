@@ -737,7 +737,7 @@ function UI.ShowEntrantMenu(anchor, entrantName)
   local menu = frame and frame.entrantMenu
   if not menu then
     menu = CreateFrame("Frame", "KSOMEntrantMenu", UIParent, BackdropTemplateMixin and "BackdropTemplate" or nil)
-    menu:SetSize(150, 28)
+    menu:SetSize(230, 56)
     menu:SetFrameStrata("FULLSCREEN_DIALOG")
     if menu.SetBackdrop then
       menu:SetBackdrop({
@@ -749,8 +749,8 @@ function UI.ShowEntrantMenu(anchor, entrantName)
       menu:SetBackdropBorderColor(0.18, 0.55, 0.32, 1)
     end
     local button = CreateFrame("Button", nil, menu, "UIPanelButtonTemplate")
-    button:SetSize(140, 22)
-    button:SetPoint("CENTER")
+    button:SetSize(210, 22)
+    button:SetPoint("TOP", 0, -4)
     button:SetText("Add to Kurt List")
     button:SetScript("OnClick", function()
       if menu.entrantName and ns.Controller and ns.Controller.KurtListAdd then
@@ -758,10 +758,39 @@ function UI.ShowEntrantMenu(anchor, entrantName)
       end
       menu:Hide()
     end)
+    local bnetButton = CreateFrame("Button", nil, menu, "UIPanelButtonTemplate")
+    bnetButton:SetSize(210, 22)
+    bnetButton:SetPoint("TOP", button, "BOTTOM", 0, -4)
+    bnetButton:SetText("Ban their whole Battle.net account")
+    bnetButton:SetScript("OnClick", function()
+      if menu.entrantName and ns.Controller and ns.Controller.KurtListBanFriendCharacter then
+        ns.Controller.KurtListAdd(menu.entrantName, "Didn't pay")
+        ns.Controller.KurtListBanFriendCharacter(menu.entrantName, "Didn't pay")
+      end
+      menu:Hide()
+    end)
+    bnetButton:SetScript("OnEnter", function(self)
+      if GameTooltip then
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:SetText("Only works for people on your Battle.net friends list.")
+        GameTooltip:Show()
+      end
+    end)
+    bnetButton:SetScript("OnLeave", function()
+      if GameTooltip then
+        GameTooltip:Hide()
+      end
+    end)
+    menu.bnetButton = bnetButton
     menu:Hide()
     frame.entrantMenu = menu
   end
   menu.entrantName = entrantName
+  local friend = ns.KurtList and ns.Controller and ns.KurtList.FindFriendForCharacter(ns.Controller.BattleNetFriends(), entrantName, ns.Controller.DealerRealm())
+  if menu.bnetButton then
+    menu.bnetButton:SetShown(friend ~= nil)
+    menu:SetHeight(friend and 56 or 30)
+  end
   menu:ClearAllPoints()
   menu:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", 0, 0)
   menu:Show()

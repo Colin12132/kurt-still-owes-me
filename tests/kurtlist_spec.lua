@@ -96,6 +96,57 @@ do
   eq("migration fills the default reason", migrated["carol-area52"].reason, "Didn't pay")
 end
 
+do
+  local friends = {
+    {
+      bnetAccountID = 42,
+      battleTag = "Debtor#1234",
+      gameAccountInfo = {
+        characterName = "Alice",
+        realmName = "Area52",
+        realmDisplayName = "Area 52",
+      },
+    },
+    {
+      bnetAccountID = 77,
+      battleTag = "Alt#9999",
+      gameAccountInfo = {
+        characterName = "Other",
+        realmName = "MoonGuard",
+      },
+      gameAccounts = {
+        { characterName = "Carol", realmDisplayName = "Area 52" },
+      },
+    },
+  }
+
+  local matched = KurtList.FindFriendForCharacter(friends, "alice", "Area52")
+  ok("friend is found from current character and realm", matched and matched.battleTag == "Debtor#1234")
+  local alt = KurtList.FindFriendForCharacter(friends, "Carol-Area52", "Area52")
+  ok("friend is found from a second game account", alt and alt.bnetAccountID == 77)
+  ok("a stranger is not treated as a Battle.net friend", KurtList.FindFriendForCharacter(friends, "Bob", "Area52") == nil)
+
+  local list = {}
+  local added, entry = KurtList.AddBnet(list, friends[1], nil, { date = "2026-12-31" })
+  ok("bnet account ban is stored", added == true)
+  eq("bnet ban stores the BattleTag", entry.bnet.battleTag, "Debtor#1234")
+  eq("bnet ban stores the account id", entry.bnet.bnetAccountID, 42)
+  eq("bnet match kind is bnet", entry.match.kind, "bnet")
+
+  ok("banned friend is blocked on the current character", KurtList.ShouldBlockEntry(list, "Alice-Area52", "1", "Area52", friends))
+  ok("banned friend is blocked after a realm space change", KurtList.IsBanned(list, "Alice", "Area 52", friends))
+  ok("a different friend is not blocked by that account ban", not KurtList.IsBanned(list, "Other-MoonGuard", "Area52", friends))
+  ok("character ban still blocks someone who is not a friend", true)
+  KurtList.Add(list, "Bob", "Didn't pay", "Area52")
+  ok("character-name ban still applies without Battle.net data", KurtList.IsBanned(list, "Bob", "Area52", nil))
+  ok("missing friend list does not invent a bnet match", not KurtList.IsBanned({}, "Alice", "Area52", nil))
+  ok("banned friend roll is ignored", KurtList.ShouldIgnoreRoll(list, "Alice", "Area52", friends))
+
+  friends[1].gameAccountInfo.characterName = "Alicia"
+  ok("account ban follows the friend onto a new character", KurtList.IsBanned(list, "Alicia-Area52", "Area52", friends))
+  ok("old character is no longer matched by the account ban alone", not KurtList.IsBanned(list, "Alice-Area52", "Area52", friends))
+end
+
 io.stdout:write(string.format("\n%d passed, %d failed\n", passed, failed))
 if failed > 0 then
   os.exit(1)

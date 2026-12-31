@@ -53,6 +53,64 @@ function Compat.NormalizePlayerName(fullName)
   return Compat.Ambiguate(fullName, "none")
 end
 
+local function safeCall(fn, ...)
+  if type(fn) ~= "function" then
+    return nil
+  end
+  local ok, a, b, c = pcall(fn, ...)
+  if not ok then
+    return nil
+  end
+  return a, b, c
+end
+
+function Compat.BattleNetAvailable()
+  return C_BattleNet ~= nil and type(C_BattleNet.GetFriendAccountInfo) == "function"
+end
+
+local function addGameAccount(friend, info)
+  if type(info) ~= "table" then
+    return
+  end
+  friend.gameAccounts = friend.gameAccounts or {}
+  friend.gameAccounts[#friend.gameAccounts + 1] = {
+    characterName = info.characterName,
+    realmName = info.realmName,
+    realmDisplayName = info.realmDisplayName,
+  }
+  if not friend.gameAccountInfo then
+    friend.gameAccountInfo = friend.gameAccounts[1]
+  end
+end
+
+function Compat.GetBattleNetFriends()
+  local friends = {}
+  if not Compat.BattleNetAvailable() then
+    return friends
+  end
+  local count = safeCall(C_BattleNet.GetNumFriends) or (BNGetNumFriends and safeCall(BNGetNumFriends)) or 0
+  count = tonumber(count) or 0
+  for index = 1, count do
+    local info = safeCall(C_BattleNet.GetFriendAccountInfo, index)
+    if type(info) == "table" then
+      local friend = {
+        bnetAccountID = info.bnetAccountID,
+        battleTag = info.battleTag,
+        accountName = info.accountName,
+        gameAccounts = {},
+      }
+      addGameAccount(friend, info.gameAccountInfo)
+      local extra = safeCall(C_BattleNet.GetFriendNumGameAccounts, index) or 0
+      extra = tonumber(extra) or 0
+      for gameIndex = 1, extra do
+        addGameAccount(friend, safeCall(C_BattleNet.GetFriendGameAccountInfo, index, gameIndex))
+      end
+      friends[#friends + 1] = friend
+    end
+  end
+  return friends
+end
+
 function Compat.PlayerRealm()
   if GetNormalizedRealmName then
     local realm = GetNormalizedRealmName()

@@ -206,7 +206,14 @@ local function kurtListStamp()
   return { time = now, date = dateText }
 end
 
-function Controller.KurtListAdd(name, reason)
+function Controller.BattleNetFriends()
+  if Compat.GetBattleNetFriends then
+    return Compat.GetBattleNetFriends()
+  end
+  return {}
+end
+
+function Controller.KurtListAdd(name, reason, banBnet)
   local KurtList = ns.KurtList
   local ok, entryOrErr = KurtList.Add(Database.KurtList(), name, reason, Controller.DealerRealm(), kurtListStamp())
   if not ok then
@@ -214,10 +221,37 @@ function Controller.KurtListAdd(name, reason)
     return false
   end
   Compat.Print(entryOrErr.name .. " added to the Kurt List.")
+  if banBnet then
+    Controller.KurtListBanFriendCharacter(name, reason)
+  end
   if ns.engine and ns.engine.RemoveEntrant then
     ns.engine:RemoveEntrant(entryOrErr.name)
     ns.engine:RemoveEntrant(name)
   end
+  refresh()
+  if UI and UI.Refresh then
+    UI.Refresh()
+  end
+  return true
+end
+
+function Controller.KurtListBanFriendCharacter(name, reason)
+  local KurtList = ns.KurtList
+  local friend = KurtList.FindFriendForCharacter(Controller.BattleNetFriends(), name, Controller.DealerRealm())
+  if not friend then
+    Compat.Print("Battle.net account bans only work for people on your Battle.net friends list.")
+    return false
+  end
+  return Controller.KurtListAddBnet(friend, reason)
+end
+
+function Controller.KurtListAddBnet(friend, reason)
+  local ok, entryOrErr = ns.KurtList.AddBnet(Database.KurtList(), friend, reason, kurtListStamp())
+  if not ok then
+    Compat.Print(entryOrErr)
+    return false
+  end
+  Compat.Print((entryOrErr.name or "Battle.net friend") .. " account added to the Kurt List.")
   refresh()
   if UI and UI.Refresh then
     UI.Refresh()
@@ -284,10 +318,11 @@ function Controller.BlockKurtListEntry(name, message)
   end
   local list = Database.KurtList()
   local realm = Controller.DealerRealm()
-  if not KurtList.ShouldBlockEntry(list, name, message, realm) then
+  local friends = Controller.BattleNetFriends()
+  if not KurtList.ShouldBlockEntry(list, name, message, realm, friends) then
     return false
   end
-  local entry = KurtList.Find(list, name, realm)
+  local _, entry = KurtList.IsBanned(list, name, realm, friends)
   local shown = entry and entry.name or name
   Compat.Print(shown .. " is on the Kurt List and was not entered.")
   local key = KurtList.AnnounceKey(name, realm) or shown
@@ -314,7 +349,7 @@ function Controller.HandleSystemMessage(message)
   local KurtList = ns.KurtList
   if KurtList then
     local rollName = Engine.ParseRollMessage(message, ns.engine.rollFormat)
-    if rollName and KurtList.ShouldIgnoreRoll(Database.KurtList(), rollName, Controller.DealerRealm()) then
+    if rollName and KurtList.ShouldIgnoreRoll(Database.KurtList(), rollName, Controller.DealerRealm(), Controller.BattleNetFriends()) then
       return
     end
   end

@@ -1,9 +1,10 @@
 -- Kurt List (blacklist) name rules and entry checks.
 -- No WoW UI APIs: this file can be loaded and unit-tested outside the game.
 --
--- Entries are stored by character key so a later Battle.net match can sit
--- beside the same record. This version matches character Name-Realm only.
--- The addon cannot see BattleTags for strangers, so it does not ban by Bnet.
+-- Character bans match Name-Realm for anyone. Battle.net account bans match
+-- only friends on the dealer's Battle.net friends list, using the friend's
+-- current character from gameAccountInfo. Strangers cannot be banned by
+-- BattleTag because the addon cannot see those tags.
 
 local KurtList = {}
 
@@ -63,13 +64,42 @@ function KurtList.EmptyList()
   return {}
 end
 
+function KurtList.BnetKey(accountID, battleTag)
+  if accountID ~= nil and tostring(accountID) ~= "" then
+    return "bnet:" .. tostring(accountID)
+  end
+  if type(battleTag) == "string" and trim(battleTag) ~= "" then
+    return "bnettag:" .. string.lower(trim(battleTag))
+  end
+  return nil
+end
+
 function KurtList.Migrate(list)
   if type(list) ~= "table" then
     return {}
   end
   local migrated = {}
   for key, entry in pairs(list) do
-    if type(entry) == "table" and type(entry.name) == "string" then
+    if type(entry) == "table" and entry.bnet and (entry.match and entry.match.kind == "bnet" or entry.bnet.bnetAccountID or entry.bnet.battleTag) then
+      local bnetKey = KurtList.BnetKey(entry.bnet.bnetAccountID, entry.bnet.battleTag)
+      if bnetKey then
+        migrated[bnetKey] = {
+          name = entry.name or entry.bnet.battleTag or bnetKey,
+          reason = (type(entry.reason) == "string" and trim(entry.reason) ~= "" and trim(entry.reason)) or KurtList.DEFAULT_REASON,
+          added = tonumber(entry.added) or nil,
+          date = entry.date,
+          match = {
+            kind = "bnet",
+            bnetAccountID = entry.bnet.bnetAccountID,
+            battleTag = entry.bnet.battleTag,
+          },
+          bnet = {
+            bnetAccountID = entry.bnet.bnetAccountID,
+            battleTag = entry.bnet.battleTag,
+          },
+        }
+      end
+    elseif type(entry) == "table" and type(entry.name) == "string" then
       local display, matchKey = KurtList.Normalize(entry.name, entry.realm)
       if display then
         migrated[matchKey] = {
@@ -112,9 +142,91 @@ function KurtList.Find(list, fullName, dealerRealm)
   return list[key], key, display
 end
 
-function KurtList.IsBanned(list, fullName, dealerRealm)
+function KurtList.CharacterKey(characterName, realmName, dealerRealm)
+  if type(characterName) ~= "string" or trim(characterName) == "" then
+    return nil
+  end
+  local full = characterName
+  if realmName and trim(realmName) ~= "" then
+    full = characterName .. "-" .. realmName
+  end
+  local _, key = KurtList.Normalize(full, dealerRealm)
+  return key
+end
+
+function KurtList.FriendCharacters(friend, dealerRealm)
+  local keys = {}
+  if type(friend) ~= "table" then
+    return keys
+  end
+  local accounts = {}
+  if type(friend.gameAccountInfo) == "table" then
+    accounts[#accounts + 1] = friend.gameAccountInfo
+  end
+  if type(friend.gameAccounts) == "table" then
+    for i = 1, #friend.gameAccounts do
+      accounts[#accounts + 1] = friend.gameAccounts[i]
+    end
+  end
+  for i = 1, #accounts do
+    local info = accounts[i]
+    if type(info) == "table" then
+      local realm = info.realmName or info.realmDisplayName
+      local key = KurtList.CharacterKey(info.characterName, realm, dealerRealm)
+      if key then
+        keys[key] = true
+      end
+    end
+  end
+  return keys
+end
+
+function KurtList.FindFriendForCharacter(friends, fullName, dealerRealm)
+  if type(friends) ~= "table" then
+    return nil
+  end
+  local _, wantKey = KurtList.Normalize(fullName, dealerRealm)
+  if not wantKey then
+    return nil
+  end
+  for i = 1, #friends do
+    local friend = friends[i]
+    local keys = KurtList.FriendCharacters(friend, dealerRealm)
+    if keys[wantKey] then
+      return friend
+    end
+  end
+  return nil
+end
+
+function KurtList.FindBnetBan(list, friend)
+  if type(list) ~= "table" or type(friend) ~= "table" then
+    return nil
+  end
+  local key = KurtList.BnetKey(friend.bnetAccountID, friend.battleTag)
+  if key and list[key] then
+    return list[key], key
+  end
+  if friend.battleTag then
+    local tagKey = KurtList.BnetKey(nil, friend.battleTag)
+    if tagKey and list[tagKey] then
+      return list[tagKey], tagKey
+    end
+  end
+  return nil
+end
+
+function KurtList.IsBanned(list, fullName, dealerRealm, friends)
   local entry = KurtList.Find(list, fullName, dealerRealm)
-  return entry ~= nil, entry
+  if entry then
+    return true, entry
+  end
+  local friend = KurtList.FindFriendForCharacter(friends, fullName, dealerRealm)
+  local bnetEntry = KurtList.FindBnetBan(list, friend)
+  if bnetEntry then
+    return true, bnetEntry
+  end
+  return false, nil
 end
 
 function KurtList.Add(list, fullName, reason, dealerRealm, stamp)
@@ -139,10 +251,54 @@ function KurtList.Add(list, fullName, reason, dealerRealm, stamp)
   return true, list[keyOrErr]
 end
 
+function KurtList.AddBnet(list, friend, reason, stamp)
+  list = list or {}
+  if type(friend) ~= "table" then
+    return false, "Battle.net friend info is missing."
+  end
+  local key = KurtList.BnetKey(friend.bnetAccountID, friend.battleTag)
+  if not key then
+    return false, "That Battle.net friend has no account id or BattleTag."
+  end
+  stamp = stamp or {}
+  reason = trim(reason or "")
+  if reason == "" then
+    reason = KurtList.DEFAULT_REASON
+  end
+  local label = friend.battleTag or ("Battle.net " .. tostring(friend.bnetAccountID))
+  list[key] = {
+    name = label,
+    reason = reason,
+    added = stamp.time,
+    date = stamp.date,
+    match = {
+      kind = "bnet",
+      bnetAccountID = friend.bnetAccountID,
+      battleTag = friend.battleTag,
+    },
+    bnet = {
+      bnetAccountID = friend.bnetAccountID,
+      battleTag = friend.battleTag,
+    },
+  }
+  return true, list[key]
+end
+
 function KurtList.Remove(list, fullName, dealerRealm)
   list = list or {}
+  if type(fullName) == "string" and list[fullName] then
+    local entry = list[fullName]
+    list[fullName] = nil
+    return true, entry
+  end
   local entry, key = KurtList.Find(list, fullName, dealerRealm)
   if not entry then
+    for listKey, row in pairs(list) do
+      if row and (row.name == fullName or (row.bnet and row.bnet.battleTag == fullName)) then
+        list[listKey] = nil
+        return true, row
+      end
+    end
     return false, "That name is not on the Kurt List."
   end
   list[key] = nil
@@ -161,16 +317,16 @@ function KurtList.Rows(list)
 end
 
 -- Entry blocking: a banned player who types 1 is not added.
-function KurtList.ShouldBlockEntry(list, fullName, message, dealerRealm)
+function KurtList.ShouldBlockEntry(list, fullName, message, dealerRealm, friends)
   local text = trim(message or "")
   if text ~= "1" then
     return false
   end
-  return KurtList.IsBanned(list, fullName, dealerRealm)
+  return KurtList.IsBanned(list, fullName, dealerRealm, friends)
 end
 
-function KurtList.ShouldIgnoreRoll(list, fullName, dealerRealm)
-  return KurtList.IsBanned(list, fullName, dealerRealm)
+function KurtList.ShouldIgnoreRoll(list, fullName, dealerRealm, friends)
+  return KurtList.IsBanned(list, fullName, dealerRealm, friends)
 end
 
 function KurtList.AnnounceKey(fullName, dealerRealm)
