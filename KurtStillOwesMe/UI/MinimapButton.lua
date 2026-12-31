@@ -74,6 +74,16 @@ local function cropIcon(texture, resolved)
   if not texture then
     return
   end
+  if resolved and resolved.kind == "coin" then
+    local crop = MinimapMath.FULL_CROP or { 0, 1, 0, 1 }
+    if texture.SetTexCoord then
+      texture:SetTexCoord(crop[1], crop[2], crop[3], crop[4])
+    end
+    if texture.SetMask then
+      pcall(texture.SetMask, texture, "")
+    end
+    return
+  end
   if resolved and resolved.kind == "icon" then
     if texture.SetTexCoord then
       texture:SetTexCoord(0.08, 0.92, 0.08, 0.92)
@@ -209,7 +219,7 @@ function MinimapButton.UpdateIcon()
   local resolved = resolveIcon()
   if dataObject then
     dataObject.icon = resolved.texture
-    dataObject.iconCoords = MinimapMath.ICON_CROP
+    dataObject.iconCoords = resolved.kind == "coin" and (MinimapMath.FULL_CROP or { 0, 1, 0, 1 }) or MinimapMath.ICON_CROP
   end
   local _, iconLib = libraries()
   local ldbButton = iconLib and iconLib.GetMinimapButton and iconLib:GetMinimapButton(BUTTON_NAME)
@@ -250,7 +260,7 @@ function MinimapButton.Create()
         type = "launcher",
         text = addonTitle(),
         icon = resolveIcon().texture,
-        iconCoords = MinimapMath.ICON_CROP,
+        iconCoords = resolveIcon().kind == "coin" and (MinimapMath.FULL_CROP or { 0, 1, 0, 1 }) or MinimapMath.ICON_CROP,
         OnClick = function(_, mouseButton)
           handleClick(mouseButton)
         end,

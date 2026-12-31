@@ -122,17 +122,26 @@ local function layoutTabs()
     if fontString and fontString.GetStringWidth then
       textWidth = fontString:GetStringWidth() or 0
     end
-    if textWidth <= 0 then
-      textWidth = string.len(tab.GetText and tab:GetText() or "") * 7
+    if PanelTemplates_TabResize then
+      PanelTemplates_TabResize(tab, Layout.TAB_PADDING)
+    else
+      if textWidth <= 0 then
+        textWidth = string.len(tab.GetText and tab:GetText() or "") * 7
+      end
+      tab:SetWidth(Layout.TabButtonWidth(textWidth, Layout.TAB_PADDING, 40))
     end
-    local width = Layout.TabButtonWidth(textWidth, Layout.TAB_PADDING, Layout.TAB_MIN_WIDTH)
-    tab:SetSize(width, Layout.TAB_HEIGHT)
     tab:ClearAllPoints()
     if i == 1 then
-      tab:SetPoint("TOPLEFT", frame.tabBar, "TOPLEFT", 0, 0)
+      tab:SetPoint("TOPLEFT", frame, "BOTTOMLEFT", Layout.TAB_BOTTOM_INSET, Layout.TAB_ANCHOR_Y)
     else
-      tab:SetPoint("TOPLEFT", frame.tabs[i - 1], "TOPRIGHT", Layout.TAB_GAP, 0)
+      tab:SetPoint("LEFT", frame.tabs[i - 1], "RIGHT", Layout.TAB_GAP, 0)
     end
+    if PanelTemplates_SetTab then
+      PanelTemplates_SetTab(frame, i)
+    end
+  end
+  if frame.resizeGrip then
+    frame.resizeGrip:SetFrameLevel((frame.tabs[1] and frame.tabs[1]:GetFrameLevel() or frame:GetFrameLevel()) + 8)
   end
 end
 
@@ -171,7 +180,17 @@ local function tableLines()
     lines[#lines + 1] = "Dealer: " .. current.dealer
   end
   if current.onKurtList then
-    lines[#lines + 1] = "Kurt says you're on the Kurt List. Pay up first, pal."
+    local dealerName = current.dealerName
+    local Settings = ns.Settings
+    if (not dealerName or dealerName == "") and Settings and Settings.DealerName then
+      dealerName = Settings.DealerName(settings().dealerName)
+    end
+    dealerName = dealerName or "Kurt"
+    local listName = "Kurt List"
+    if Settings and Settings.BanListName then
+      listName = Settings.BanListName(settings().banListName)
+    end
+    lines[#lines + 1] = dealerName .. " says you're on the " .. listName .. ". Pay up first, pal."
   end
   lines[#lines + 1] = " "
   if current.mode == "deathroll" and #current.deathTurns > 0 then
@@ -580,19 +599,14 @@ function GamblerUI.Create()
   end)
   frame.resizeGrip = grip
 
-  local tabBar = CreateFrame("Frame", nil, frame)
-  tabBar:SetPoint("TOPLEFT", frame, "BOTTOMLEFT", Layout.TAB_BOTTOM_INSET, -Layout.TAB_BOTTOM_OVERLAP)
-  tabBar:SetPoint("TOPRIGHT", frame, "BOTTOMRIGHT", -Layout.TAB_BOTTOM_INSET, -Layout.TAB_BOTTOM_OVERLAP)
-  tabBar:SetHeight(Layout.TAB_HEIGHT)
-  tabBar:SetFrameLevel(frame:GetFrameLevel() + (Layout.TAB_FRAME_LEVEL or 20))
-  frame.tabBar = tabBar
   frame.tabs = {}
 
   local function makeTab(id, text, index)
-    local tab = CreateFrame("Button", "KurtOwesMeGoldGamblerFrameTab" .. index, tabBar, "PanelTabButtonTemplate")
+    local tab = CreateFrame("Button", "KurtOwesMeGoldGamblerFrameTab" .. index, frame, "PanelTabButtonTemplate")
     tab:SetID(index)
     tab:SetText(text)
     tab.tabId = id
+    tab:SetFrameLevel(frame:GetFrameLevel() + (Layout.TAB_FRAME_LEVEL or 20))
     tab:SetScript("OnClick", function()
       GamblerUI.SelectTab(id)
     end)
@@ -601,6 +615,12 @@ function GamblerUI.Create()
   makeTab("table", "Table", 1)
   makeTab("stats", "My Stats", 2)
   frame.numTabs = 2
+  if PanelTemplates_SetNumTabs then
+    PanelTemplates_SetNumTabs(frame, frame.numTabs)
+  end
+  if frame.resizeGrip then
+    frame.resizeGrip:SetFrameLevel(frame:GetFrameLevel() + (Layout.TAB_FRAME_LEVEL or 20) + 8)
+  end
   frame.selectedTab = settings().gamblerLastTab == "stats" and "stats" or "table"
 
   local portrait = frame:CreateTexture(nil, "ARTWORK")
@@ -610,7 +630,10 @@ function GamblerUI.Create()
 
   local subtitle = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
   subtitle:SetPoint("LEFT", portrait, "RIGHT", 8, 8)
-  subtitle:SetText("Kurt  ·  Undermine casino dealer")
+  local Settings = ns.Settings
+  if Settings and Settings.DealerSubtitle then
+    subtitle:SetText(Settings.DealerSubtitle(settings()))
+  end
   frame.subtitle = subtitle
 
   local stateText = frame:CreateFontString(nil, "OVERLAY", "GameFontNormal")

@@ -6,7 +6,7 @@ What it does right now:
 - Run rolls in raid, party, guild, or say
 - Handles ties automatically with re-rolls
 - Keeps track of who won, who lost, and who owes what
-- Kurt chimes in with a little trash talk (you can turn him off)
+- The dealer chimes in with a little trash talk (you can turn the flavor lines off)
 - 3-second cooldown on buttons so nobody spams chat
 - Stats tab with player records and recent rounds
 - CSV export for dealer and gambler stats
@@ -113,7 +113,7 @@ The dealer window uses Kurt's full photo:
 
 `KurtStillOwesMe/Media/kurt.tga`
 
-The minimap button, Addon Compartment, and WoW AddOn list use the built-in dice icon `Interface\Icons\INV_Misc_Dice_01` (file ID `237284`) by default. Your Casino can switch the minimap icon to the casino picture.
+The minimap button, Addon Compartment, and WoW AddOn list use the gold coin icon `KurtStillOwesMe/Media/minimap_coin.tga` by default. Your Casino can switch the minimap icon to the casino picture. **Ban list name** on Your Casino renames the Kurt List tab, buttons, and public chat line. The default stays Kurt List. `/ksom kurtlist` and `/ksom banlist` both manage the list.
 
 1. Save the photo as a power-of-two `.tga`, ideally 128x128 or 256x256.
 2. Place it at `KurtStillOwesMe/Media/kurt.tga`.
@@ -132,7 +132,7 @@ If that file is not present yet, the dealer window falls back to the built-in go
 - Kurt List, debts, payment matches, and never-auto-ban names
 - Default wager, default announce channel, window position and size
 - Minimap button visibility and position
-- Kurt's flavor lines, chat button cooldown, window lock, window scale, portrait visibility, For Fun mode, the For Fun roll range, casino name and picture, and debt settings
+- Flavor lines, chat button cooldown, window lock, window scale, portrait visibility, For Fun mode, the For Fun roll range, casino name, dealer name and title, picture, and debt settings
 
 Session gold lasts until logout, `/reload`, or `/ksom resetstats`.
 
@@ -152,6 +152,7 @@ lua5.1 tests/deathroll_spec.lua
 lua5.1 tests/minimap_spec.lua
 lua5.1 tests/gambler_spec.lua
 lua5.1 tests/export_spec.lua
+lua5.1 tests/persona_spec.lua
 find KurtStillOwesMe -name '*.lua' -exec luac5.1 -p {} \;
 ```
 

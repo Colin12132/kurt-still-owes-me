@@ -17,6 +17,13 @@ local ExportFrame = ns.ExportFrame
 local Controller = {}
 ns.Controller = Controller
 
+local function banListName()
+  if ns.Settings and ns.Settings.BanListName then
+    return ns.Settings.BanListName(Database.Settings().banListName)
+  end
+  return "Kurt List"
+end
+
 local CHAT_EVENTS = {
   CHAT_MSG_RAID = "RAID",
   CHAT_MSG_RAID_LEADER = "RAID",
@@ -236,7 +243,7 @@ function Controller.KurtListAdd(name, reason, banBnet)
     Compat.Print(entryOrErr)
     return false
   end
-  Compat.Print(entryOrErr.name .. " added to the Kurt List.")
+  Compat.Print(entryOrErr.name .. " added to the " .. banListName() .. ".")
   if banBnet then
     Controller.KurtListBanFriendCharacter(name, reason)
   end
@@ -267,7 +274,7 @@ function Controller.KurtListAddBnet(friend, reason)
     Compat.Print(entryOrErr)
     return false
   end
-  Compat.Print((entryOrErr.name or "Battle.net friend") .. " account added to the Kurt List.")
+  Compat.Print((entryOrErr.name or "Battle.net friend") .. " account added to the " .. banListName() .. ".")
   refresh()
   if UI and UI.Refresh then
     UI.Refresh()
@@ -276,7 +283,7 @@ function Controller.KurtListAddBnet(friend, reason)
 end
 
 function Controller.KurtListSetReason(name, reason)
-  local ok, entryOrErr = ns.KurtList.SetReason(Database.KurtList(), name, reason, Controller.DealerRealm())
+  local ok, entryOrErr = ns.KurtList.SetReason(Database.KurtList(), name, reason, Controller.DealerRealm(), banListName())
   if not ok then
     Compat.Print(entryOrErr)
     return false
@@ -290,7 +297,7 @@ function Controller.KurtListSetReason(name, reason)
 end
 
 function Controller.KurtListRemove(name)
-  local ok, entryOrErr = ns.KurtList.Remove(Database.KurtList(), name, Controller.DealerRealm())
+  local ok, entryOrErr = ns.KurtList.Remove(Database.KurtList(), name, Controller.DealerRealm(), banListName())
   if not ok then
     Compat.Print(entryOrErr)
     return false
@@ -301,7 +308,7 @@ function Controller.KurtListRemove(name)
   if ns.pendingKurtListRemoval and Debts and Debts.NamesMatch(ns.pendingKurtListRemoval, entryOrErr.name or name, Controller.DealerRealm()) then
     ns.pendingKurtListRemoval = nil
   end
-  Compat.Print(entryOrErr.name .. " removed from the Kurt List.")
+  Compat.Print(entryOrErr.name .. " removed from the " .. banListName() .. ".")
   refresh()
   return true
 end
@@ -316,9 +323,9 @@ function Controller.SetNeverAutoBan(name, enabled)
     return false
   end
   if enabled then
-    Compat.Print((name or "That player") .. " will not be auto-added to the Kurt List.")
+    Compat.Print((name or "That player") .. " will not be auto-added to the " .. banListName() .. ".")
   else
-    Compat.Print((name or "That player") .. " can be auto-added to the Kurt List again.")
+    Compat.Print((name or "That player") .. " can be auto-added to the " .. banListName() .. " again.")
   end
   refresh()
   return true
@@ -399,7 +406,7 @@ function Controller.OfferKurtListRemoval(payer)
   end
   if not stillOwes then
     ns.pendingKurtListRemoval = payer
-    Compat.Print(payer .. " has paid. Remove them from the Kurt List only if you choose to.")
+    Compat.Print(payer .. " has paid. Remove them from the " .. banListName() .. " only if you choose to.")
   end
 end
 
@@ -423,7 +430,7 @@ function Controller.CheckDebtDeadlines()
       local reason = Debts.AutoAddReason(debt)
       Controller.KurtListAdd(debt.loser, reason)
       debt.autoListed = true
-      Compat.Print(debt.loser .. " was added to the Kurt List: " .. reason)
+      Compat.Print(debt.loser .. " was added to the " .. banListName() .. ": " .. reason)
     end
   else
     ns.pendingKurtListAdds = Debts.PendingSuggestions(debts, now, days, false, opts)
@@ -433,7 +440,7 @@ function Controller.CheckDebtDeadlines()
     end
     if suggestionKey ~= "" and ns.suggestedOverdueKey ~= suggestionKey then
       ns.suggestedOverdueKey = suggestionKey
-      Compat.Print("Overdue debts can be added to the Kurt List from the Stats tab.")
+      Compat.Print("Overdue debts can be added to the " .. banListName() .. " from the Stats tab.")
     elseif suggestionKey == "" then
       ns.suggestedOverdueKey = nil
     end
@@ -590,10 +597,10 @@ end
 function Controller.KurtListShow()
   local rows = ns.KurtList.Rows(Database.KurtList())
   if #rows == 0 then
-    Compat.Print("The Kurt List is empty.")
+    Compat.Print("The " .. banListName() .. " is empty.")
     return
   end
-  Compat.Print("Kurt List:")
+  Compat.Print(banListName() .. ":")
   for i = 1, #rows do
     local entry = rows[i]
     Compat.Print(string.format("  %s — %s (%s)", entry.name, entry.reason or "Didn't pay", entry.date or "unknown date"))
@@ -651,7 +658,7 @@ function Controller.BlockKurtListEntry(name, message)
   local _, entry = KurtList.IsBanned(list, name, realm, friends)
   local shown = entry and entry.name or name
   local reason = entry and entry.reason or KurtList.DEFAULT_REASON
-  Compat.Print(shown .. " is on the Kurt List (" .. reason .. ") and was not entered.")
+  Compat.Print(shown .. " is on the " .. banListName() .. " (" .. reason .. ") and was not entered.")
   local key = KurtList.AnnounceKey(name, realm) or shown
   ns.kurtListAnnounced = ns.kurtListAnnounced or {}
   local settings = Database.Settings()
@@ -791,7 +798,7 @@ local function handleSlash(msg)
     Compat.Print("Use /ksom debt paid, partial, unpaid, or forgiven.")
     return
   end
-  if command == "kurtlist" then
+  if command == "kurtlist" or command == "banlist" then
     local action, remainder = rest:match("^(%S+)%s*(.-)$")
     action = action and string.lower(action) or ""
     remainder = remainder or ""
@@ -821,7 +828,7 @@ local function handleSlash(msg)
       Controller.KurtListShow()
       return
     end
-    Compat.Print("Use /ksom kurtlist add, remove, reason, never, autoban, or list.")
+    Compat.Print("Use /ksom kurtlist add, remove, reason, never, autoban, or list. /ksom banlist does the same.")
     return
   end
   if command == "gambler" then
@@ -916,7 +923,11 @@ eventFrame:SetScript("OnEvent", function(_, event, ...)
         Controller.CheckDebtDeadlines()
       end)
     end
-    Compat.Print("Loaded. Type /ksom to open Kurt's table.")
+    local dealerName = "Kurt"
+    if ns.Settings and ns.Settings.DealerName then
+      dealerName = ns.Settings.DealerName(Database.Settings().dealerName)
+    end
+    Compat.Print("Loaded. Type /ksom to open " .. dealerName .. "'s table.")
     return
   end
 

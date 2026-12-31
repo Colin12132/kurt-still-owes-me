@@ -184,6 +184,7 @@ do
   local empty = KurtList.ListState({})
   ok("empty list state is marked empty", empty.empty == true)
   eq("empty list shows the empty-state line", empty.emptyText, "Nobody's on the Kurt List yet.")
+  eq("custom ban list name changes the empty-state line", KurtList.ListState({}, "Deadbeats").emptyText, "Nobody's on the Deadbeats yet.")
   eq("list headers include Name-Realm", empty.headers[1].label, "Name-Realm")
   eq("list headers include Reason", empty.headers[2].label, "Reason")
   eq("list headers include Added", empty.headers[3].label, "Added")
