@@ -2,10 +2,11 @@ local addonName, ns = ...
 ns = ns or {}
 
 local Engine = ns.Engine
+local Settings = ns.Settings
 local Database = {}
 ns.Database = Database
 
-local DEFAULTS = {
+local DEFAULTS = (Settings and Settings.DEFAULTS) or {
   defaultWager = 10000,
   lastChannel = "RAID",
   flavor = true,
@@ -29,9 +30,13 @@ function Database.Init()
   local db = KurtStillOwesMeDB
 
   db.settings = ensureTable(db.settings)
-  for key, value in pairs(DEFAULTS) do
-    if db.settings[key] == nil then
-      db.settings[key] = value
+  if Settings and Settings.Migrate then
+    Settings.Migrate(db.settings)
+  else
+    for key, value in pairs(DEFAULTS) do
+      if db.settings[key] == nil then
+        db.settings[key] = value
+      end
     end
   end
 

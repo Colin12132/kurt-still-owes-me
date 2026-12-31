@@ -263,10 +263,17 @@ function UI.Create()
   frame:SetResizable(true)
   frame:EnableMouse(true)
   frame:RegisterForDrag("LeftButton")
-  frame:SetScript("OnDragStart", frame.StartMoving)
+  frame:SetScript("OnDragStart", function(self)
+    if Database.Settings().lockWindow then
+      return
+    end
+    self:StartMoving()
+  end)
   frame:SetScript("OnDragStop", function(self)
     self:StopMovingOrSizing()
-    Database.SavePosition(self)
+    if not Database.Settings().lockWindow then
+      Database.SavePosition(self)
+    end
   end)
   frame:SetScript("OnSizeChanged", function()
     refreshScrollBox()
@@ -422,8 +429,68 @@ function UI.Create()
 
   createResizeGrip()
 
+  local gear = CreateFrame("Button", nil, frame)
+  gear:SetSize(20, 20)
+  gear:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -28, -4)
+  gear:SetNormalTexture("Interface\\Buttons\\UI-OptionsButton")
+  gear:SetHighlightTexture("Interface\\Buttons\\UI-Common-MouseHilight", "ADD")
+  gear:SetScript("OnClick", function()
+    if ns.SettingsPanel and ns.SettingsPanel.Open then
+      ns.SettingsPanel.Open()
+    end
+  end)
+  gear:SetScript("OnEnter", function(self)
+    if GameTooltip then
+      GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+      GameTooltip:SetText("Kurt Still Owes Me settings")
+      GameTooltip:Show()
+    end
+  end)
+  gear:SetScript("OnLeave", function()
+    if GameTooltip then
+      GameTooltip:Hide()
+    end
+  end)
+  frame.gearButton = gear
+
+  UI.ApplySettings()
   UI.Refresh()
   return frame
+end
+
+function UI.ApplySettings()
+  if not frame then
+    return
+  end
+  local settings = Database.Settings()
+  local scale = tonumber(settings.windowScale) or 1
+  frame:SetScale(scale)
+  frame:SetMovable(not settings.lockWindow)
+  if frame.portrait then
+    frame.portrait:SetShown(settings.showPortrait ~= false)
+  end
+  if frame.resizeGrip then
+    frame.resizeGrip:SetShown(not settings.lockWindow)
+  end
+end
+
+function UI.ResetWindow()
+  local settings = Database.Settings()
+  settings.point = "CENTER"
+  settings.relativePoint = "CENTER"
+  settings.x = 0
+  settings.y = 0
+  settings.width = Layout.DEFAULT_WIDTH
+  settings.height = Layout.DEFAULT_HEIGHT
+  settings.windowScale = 1
+  if not frame then
+    return
+  end
+  frame:SetScale(1)
+  frame:SetSize(Layout.DEFAULT_WIDTH, Layout.DEFAULT_HEIGHT)
+  Database.RestorePosition(frame)
+  UI.ApplySettings()
+  UI.Refresh()
 end
 
 function UI.Toggle()
@@ -432,6 +499,7 @@ function UI.Toggle()
     frame:Hide()
   else
     frame:Show()
+    UI.ApplySettings()
     UI.Refresh()
   end
 end
@@ -439,6 +507,7 @@ end
 function UI.Show()
   UI.Create()
   frame:Show()
+  UI.ApplySettings()
   UI.Refresh()
 end
 
