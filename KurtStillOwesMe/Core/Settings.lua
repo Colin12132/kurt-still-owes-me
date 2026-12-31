@@ -395,6 +395,23 @@ Settings.SCHEMA = {
     label = "Pop-up scale",
     tooltip = "Scale for the wager pop-up when it does not follow the UI scale.",
   },
+  {
+    key = "showWinnerPopup",
+    kind = "boolean",
+    default = true,
+    label = "Show winner pop-up",
+    tooltip = "Show a winner pop-up when a round ends.",
+  },
+  {
+    key = "winnerPopupSeconds",
+    kind = "number",
+    default = 0,
+    min = 0,
+    max = 60,
+    step = 1,
+    label = "Winner pop-up auto-close",
+    tooltip = "Seconds before the winner pop-up closes. 0 leaves it open until you close it.",
+  },
 }
 
 -- Saved window placement. These are migrated, but they are not Options controls.
@@ -417,6 +434,16 @@ Settings.POPUP_DEFAULTS = {
   popupSized = false,
 }
 
+Settings.WINNER_DEFAULTS = {
+  winnerPoint = "CENTER",
+  winnerRelativePoint = "CENTER",
+  winnerX = 0,
+  winnerY = 40,
+  winnerWidth = 320,
+  winnerHeight = 220,
+  winnerSized = false,
+}
+
 local function copyDefaults()
   local defaults = {}
   for i = 1, #Settings.SCHEMA do
@@ -427,6 +454,9 @@ local function copyDefaults()
     defaults[key] = value
   end
   for key, value in pairs(Settings.POPUP_DEFAULTS) do
+    defaults[key] = value
+  end
+  for key, value in pairs(Settings.WINNER_DEFAULTS) do
     defaults[key] = value
   end
   defaults.settingsVersion = Settings.VERSION

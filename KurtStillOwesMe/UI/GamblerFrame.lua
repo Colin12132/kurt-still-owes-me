@@ -177,6 +177,26 @@ local function setButtonReady(button, enabled, key)
   button:SetShown(enabled or cooling)
 end
 
+local function setRollReady(button, enabled)
+  if not button then
+    return
+  end
+  local current = GamblerUI.CurrentRollSession and GamblerUI.CurrentRollSession() or session()
+  local rolling = current.state == "rolling" or current.state == "tie"
+  local throttle = ns.throttle
+  local cooling = throttle and not throttle:Ready("gamblerRoll")
+  local ready = enabled and not cooling
+  button:SetShown(rolling)
+  if ready then
+    button:Enable()
+  else
+    button:Disable()
+  end
+  if button.glow then
+    button.glow:SetShown(ready)
+  end
+end
+
 local function tableLines()
   local current = session()
   local lines = {}
@@ -547,9 +567,10 @@ function GamblerUI.Refresh()
     end
   end
   local buttons = Gambler.Buttons(current, playerName())
+  local rollButtons = Gambler.Buttons(GamblerUI.CurrentRollSession(), playerName())
   setButtonReady(frame.joinButton, buttons.join, "gamblerJoin")
   setButtonReady(frame.optOutButton, buttons.optOut, "gamblerOptOut")
-  setButtonReady(frame.rollButton, buttons.roll, "gamblerRoll")
+  setRollReady(frame.rollButton, rollButtons.roll)
   if frame.exportButton then
     frame.exportButton:SetShown(tab == "stats")
   end
@@ -594,15 +615,27 @@ local function sendChannelMessage(text, key)
   end
 end
 
+function GamblerUI.CurrentRollSession()
+  if Gambler.IsDealing and Gambler.IsDealing(ns.engine) and ns.engine.GetSnapshot then
+    return Gambler.SessionFromDealer(ns.engine:GetSnapshot())
+  end
+  return session()
+end
+
+function GamblerUI.CanRollNow()
+  local current = GamblerUI.CurrentRollSession()
+  local me = playerName()
+  return Gambler.CanRoll(current, me)
+end
+
 local function doRoll()
-  local current = session()
-  local range = Gambler.RollRange(current)
+  local canRoll, range = GamblerUI.CanRollNow()
   local throttle = ns.throttle
   if throttle and not throttle:Ready("gamblerRoll") then
     Compat.Print("Wait a moment before sending that again.")
     return
   end
-  if not range then
+  if not canRoll or not range then
     return
   end
   if RandomRoll then
@@ -613,6 +646,9 @@ local function doRoll()
   if throttle then
     throttle:Trigger("gamblerRoll")
     Compat.After(throttle.cooldown or 3, GamblerUI.Refresh)
+  end
+  if ns.WagerPopup and ns.WagerPopup.Refresh then
+    ns.WagerPopup.Refresh()
   end
   GamblerUI.Refresh()
 end
@@ -803,6 +839,11 @@ function GamblerUI.Create()
   rollButton:SetText("Roll")
   rollButton:SetScript("OnClick", doRoll)
   frame.rollButton = rollButton
+  frame.rollButton.glow = rollButton:CreateTexture(nil, "OVERLAY")
+  frame.rollButton.glow:SetPoint("TOPLEFT", -2, 2)
+  frame.rollButton.glow:SetPoint("BOTTOMRIGHT", 2, -2)
+  frame.rollButton.glow:SetColorTexture(1, 0.82, 0.28, 0.35)
+  frame.rollButton.glow:Hide()
 
   local resetButton = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
   resetButton:SetSize(110, 22)
@@ -900,6 +941,14 @@ local function maybeRecordStats()
   local db = Database.Get()
   local recorded
   db.gamblerStats, recorded = Gambler.ApplyPersonalResult(db.gamblerStats, current, playerName())
+  if ns.WinnerPopup and ns.WinnerPopup.MaybeShow and current.result then
+    local watching = ns.wagerPopupWasOpen
+    local inRound = recorded or (ns.PlayerRecord and ns.PlayerRecord.DealerPlayed(current.result, playerName()))
+    if inRound or watching then
+      ns.WinnerPopup.MaybeShow(current.result, watching)
+    end
+    ns.wagerPopupWasOpen = false
+  end
   if recorded and Gambler.HistoryEntry then
     local stamp = {
       time = time and time() or (os and os.time and os.time()),
@@ -1037,6 +1086,11 @@ function GamblerUI.CreatePanel(host)
     GamblerUI.Roll()
   end)
   panel.rollButton = rollButton
+  panel.rollButton.glow = rollButton:CreateTexture(nil, "OVERLAY")
+  panel.rollButton.glow:SetPoint("TOPLEFT", -2, 2)
+  panel.rollButton.glow:SetPoint("BOTTOMRIGHT", 2, -2)
+  panel.rollButton.glow:SetColorTexture(1, 0.82, 0.28, 0.35)
+  panel.rollButton.glow:Hide()
 
   host.gamblerPanel = panel
   return panel
@@ -1089,9 +1143,10 @@ function refreshPanel()
     panel.body:SetText(table.concat(tableLines(), "\n"))
   end
   local buttons = Gambler.Buttons(current, playerName())
+  local rollButtons = Gambler.Buttons(GamblerUI.CurrentRollSession(), playerName())
   setButtonReady(panel.joinButton, buttons.join, "gamblerJoin")
   setButtonReady(panel.optOutButton, buttons.optOut, "gamblerOptOut")
-  setButtonReady(panel.rollButton, buttons.roll, "gamblerRoll")
+  setRollReady(panel.rollButton, rollButtons.roll)
 end
 
 function GamblerUI.HandleSystem(message)

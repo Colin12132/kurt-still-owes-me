@@ -151,11 +151,16 @@ function WagerPopup.ApplyLayout(rowCount)
   applyingSize = false
   local buttonHeight = Layout.Scaled and Layout.Scaled(22, textSize()) or 22
   local buttonWidth = Layout.Scaled and Layout.Scaled(70, textSize()) or 70
-  local buttons = { frame.joinButton, frame.optOutButton, frame.rollButton }
-  for i = 1, #buttons do
-    if buttons[i] then
-      buttons[i]:SetSize(buttonWidth, buttonHeight)
-    end
+  local rollHeight = Layout.Scaled and Layout.Scaled(26, textSize()) or 26
+  local rollWidth = Layout.Scaled and Layout.Scaled(88, textSize()) or 88
+  if frame.joinButton then
+    frame.joinButton:SetSize(buttonWidth, buttonHeight)
+  end
+  if frame.optOutButton then
+    frame.optOutButton:SetSize(buttonWidth, buttonHeight)
+  end
+  if frame.rollButton then
+    frame.rollButton:SetSize(rollWidth, rollHeight)
   end
   if frame.header then
     frame.header:SetWordWrap(false)
@@ -277,11 +282,23 @@ function WagerPopup.Create()
   rollButton:SetPoint("LEFT", optOutButton, "RIGHT", 6, 0)
   rollButton:SetText("Roll")
   rollButton:SetScript("OnClick", function()
+    if ns.GamblerUI and ns.GamblerUI.CanRollNow and not ns.GamblerUI.CanRollNow() then
+      return
+    end
+    rollButton:Disable()
+    if frame.rollGlow then
+      frame.rollGlow:Hide()
+    end
     if ns.GamblerUI and ns.GamblerUI.Roll then
       ns.GamblerUI.Roll()
     end
   end)
   frame.rollButton = rollButton
+  frame.rollGlow = rollButton:CreateTexture(nil, "OVERLAY")
+  frame.rollGlow:SetPoint("TOPLEFT", -2, 2)
+  frame.rollGlow:SetPoint("BOTTOMRIGHT", 2, -2)
+  frame.rollGlow:SetColorTexture(1, 0.82, 0.28, 0.35)
+  frame.rollGlow:Hide()
 
   local grip = CreateFrame("Button", nil, frame)
   grip:SetSize(16, 16)
@@ -361,17 +378,40 @@ function WagerPopup.Refresh()
   if frame.scrollBox and ListBox and ListBox.SetData then
     ListBox.SetData(frame.scrollBox, data.rows or {})
   end
-  local session = ns.gamblerSession or {}
-  local player = UnitName and UnitName("player")
-  local buttons = Gambler and Gambler.Buttons and Gambler.Buttons(session, player) or {}
+  ns.wagerPopupWasOpen = true
   local dealing = Gambler and Gambler.IsDealing and Gambler.IsDealing(ns.engine)
+  local session = ns.gamblerSession or {}
+  if dealing and Gambler.SessionFromDealer and ns.engine and ns.engine.GetSnapshot then
+    session = Gambler.SessionFromDealer(ns.engine:GetSnapshot())
+  end
+  local player = UnitName and UnitName("player")
+  if ns.Compat and ns.Compat.PlayerFullName then
+    player = ns.Compat.PlayerFullName() or player
+  end
+  local buttons = Gambler and Gambler.Buttons and Gambler.Buttons(session, player) or {}
   frame.joinButton:SetShown(not dealing)
   frame.optOutButton:SetShown(not dealing)
-  frame.rollButton:SetShown(not dealing)
+  if dealing then
+    frame.rollButton:ClearAllPoints()
+    frame.rollButton:SetPoint("BOTTOMLEFT", 12, 12)
+  else
+    frame.rollButton:ClearAllPoints()
+    frame.rollButton:SetPoint("LEFT", frame.optOutButton, "RIGHT", 6, 0)
+  end
   if not dealing then
     frame.joinButton:SetEnabled(buttons.join and true or false)
     frame.optOutButton:SetEnabled(buttons.optOut and true or false)
-    frame.rollButton:SetEnabled(buttons.roll and true or false)
+  end
+  local rolling = session.state == "rolling" or session.state == "tie"
+  local canRoll = buttons.roll == true
+  local throttle = ns.throttle
+  if throttle and not throttle:Ready("gamblerRoll") then
+    canRoll = false
+  end
+  frame.rollButton:SetShown(rolling)
+  frame.rollButton:SetEnabled(canRoll)
+  if frame.rollGlow then
+    frame.rollGlow:SetShown(canRoll)
   end
   if ns.Sizing and ns.Sizing.Apply then
     ns.Sizing.Apply()

@@ -365,7 +365,7 @@ Layout.POPUP_MIN_ROWS = 3
 Layout.POPUP_MAX_ROWS = 12
 Layout.POPUP_ROLL_WIDTH = 78
 Layout.POPUP_NAME_CHARS = 28
-Layout.POPUP_CHROME_HEIGHT = 96
+Layout.POPUP_CHROME_HEIGHT = 104
 Layout.POPUP_BUTTON_ROW = 40
 
 function Layout.ClampTextSize(value)

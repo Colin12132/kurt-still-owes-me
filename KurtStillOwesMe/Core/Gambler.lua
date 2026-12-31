@@ -526,9 +526,59 @@ end
 function Gambler.RollRange(session)
   session = session or {}
   if session.mode == "deathroll" then
-    return session.currentMax or session.range or session.wager
+    return session.currentMax or session.range or session.startRoll or session.wager
   end
   return session.range or session.wager
+end
+
+local DEALER_STATE = {
+  ACCEPTING_ENTRIES = "entries",
+  ROLLING = "rolling",
+  TIEBREAKER = "tie",
+  COMPLETE = "complete",
+  IDLE = "idle",
+}
+
+function Gambler.SessionFromDealer(snapshot)
+  snapshot = snapshot or {}
+  local session = {
+    active = snapshot.state ~= nil and snapshot.state ~= "IDLE",
+    state = DEALER_STATE[snapshot.state] or "idle",
+    mode = snapshot.mode or (snapshot.deathroll and "deathroll" or "highlow"),
+    wager = snapshot.wager,
+    range = snapshot.wager,
+    startRoll = snapshot.startRoll,
+    currentMax = snapshot.currentMax,
+    currentTurn = snapshot.currentTurn,
+    forFun = snapshot.forFun and true or false,
+    practice = snapshot.practice and true or false,
+    entrants = {},
+    rolls = {},
+    tieNames = {},
+    deathTurns = {},
+  }
+  for i = 1, #(snapshot.entrants or {}) do
+    local entry = snapshot.entrants[i]
+    local name = entry.name
+    session.entrants[#session.entrants + 1] = name
+    if session.state == "tie" then
+      if entry.tieRoll ~= nil then
+        session.rolls[name] = entry.tieRoll
+      end
+      if entry.status == "tie_waiting" or entry.status == "tie_rolled" then
+        session.tieNames[#session.tieNames + 1] = name
+      end
+    elseif entry.roll ~= nil then
+      session.rolls[name] = entry.roll
+    end
+  end
+  return session
+end
+
+function Gambler.CanRoll(session, playerName)
+  local buttons = Gambler.Buttons(session, playerName)
+  local range = Gambler.RollRange(session)
+  return buttons.roll == true and tonumber(range) ~= nil, tonumber(range)
 end
 
 function Gambler.Buttons(session, playerName)
@@ -546,7 +596,9 @@ function Gambler.Buttons(session, playerName)
   if session.state == "rolling" or session.state == "tie" then
     if session.mode == "deathroll" then
       buttons.optOut = joined
-      buttons.roll = joined and namesMatch(session.currentTurn, playerName)
+      local last = session.deathTurns and session.deathTurns[#session.deathTurns]
+      local rolledThisTurn = last and namesMatch(last.name, playerName) and namesMatch(session.currentTurn, playerName)
+      buttons.roll = joined and namesMatch(session.currentTurn, playerName) and not rolledThisTurn
       return buttons
     end
     local needsRoll = false

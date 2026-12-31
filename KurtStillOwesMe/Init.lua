@@ -201,8 +201,17 @@ local function announcePhase()
       Database.ApplyResult(engine.result)
       ns.payoutApplied = true
       Controller.CheckDebtDeadlines()
+      local PlayerRecord = ns.PlayerRecord
+      local me = Compat.PlayerFullName and Compat.PlayerFullName() or (UnitName and UnitName("player"))
+      if PlayerRecord and PlayerRecord.DealerPlayed(engine.result, me) then
+        Database.Get().dealerRollStats = PlayerRecord.ApplyDealerRoll(Database.Get().dealerRollStats, engine.result, me)
+      end
     end
     Announcer.Result(engine)
+    if ns.WinnerPopup and ns.WinnerPopup.MaybeShow then
+      ns.WinnerPopup.MaybeShow(engine.result, ns.wagerPopupWasOpen)
+    end
+    ns.wagerPopupWasOpen = false
   end
   refresh()
 end
@@ -792,6 +801,9 @@ function Controller.TabWarning(name)
 end
 
 function Controller.HandleAddonMessage(prefix, message, _, sender)
+  if ns.WinnerPopup and ns.WinnerPopup.HandleAddon and ns.WinnerPopup.HandleAddon(prefix, message, sender) then
+    return
+  end
   if Controller.HandleNickname(prefix, message, sender) then
     return
   end
@@ -1178,6 +1190,9 @@ eventFrame:SetScript("OnEvent", function(_, event, ...)
     end
     if C_ChatInfo and C_ChatInfo.RegisterAddonMessagePrefix and ns.CharStore then
       C_ChatInfo.RegisterAddonMessagePrefix(ns.CharStore.ADDON_PREFIX)
+    end
+    if C_ChatInfo and C_ChatInfo.RegisterAddonMessagePrefix and ns.PlayerRecord then
+      C_ChatInfo.RegisterAddonMessagePrefix(ns.PlayerRecord.ADDON_PREFIX)
     end
     Controller.BroadcastNickname()
     Controller.CheckDebtDeadlines()

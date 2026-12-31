@@ -33,6 +33,7 @@ Core\EntryTimer.lua
 Core\Announcer.lua
 Core\Gambler.lua
 Core\WagerBoard.lua
+Core\PlayerRecord.lua
 Core\Export.lua
 UI\Layout.lua
 UI\Fonts.lua
@@ -47,6 +48,7 @@ UI\SettingsPanel.lua
 UI\MinimapButton.lua
 UI\GamblerFrame.lua
 UI\WagerPopup.lua
+UI\WinnerPopup.lua
 UI\RolePrompt.lua
 UI\SetupWizard.lua
 UI\FlavorEditor.lua

@@ -31,10 +31,12 @@ Dedicated to Kurt, who never paid up and never once did a starsplinter right. RI
 1. The dealer opens the window with `/ksom` (or `/kurt`), enters a wager, picks a channel, and clicks **Open Entries**. The default wager is `1000000`, the highest `/roll` range. Retail gold can go to `9999999`, but `/roll` cannot.
 2. Kurt announces that the table is open. Players type `1` to enter or `-1` to leave. With **Auto-close entries** on, the open line includes the entry time, the status line counts down, and rolls start when the timer ends. The dealer can still start early or cancel.
 3. The dealer clicks **Start Rolls**. Kurt tells everyone to `/roll 10000`.
-4. The addon records each entrant's first valid `1-10000` roll.
-5. Highest roll wins, lowest roll loses. On a `10,000g` wager, a high roll of `9,000` and a low roll of `4,000` means the lowest roller owes the highest roller `5,000g`.
-6. If two or more players tie for highest or lowest, only those tied players `/roll` again until one winner and one loser remain. The gold amount still uses the original high and low rolls.
-7. If every recorded roll is identical, the round is a `0g` push.
+4. Entrants can click **Roll** on the wager pop-up or the Gambler tab instead of typing `/roll`. The button stays off while entries are open, lights up for a locked-in entrant who still needs to roll, and uses the right range for High-Low, Deathroll, For Fun, and practice. The dealer gets the same button when they are in the round. After a valid roll is seen, the button turns off, and in Deathroll it comes back on that player's next turn.
+5. The addon records each entrant's first valid `1-10000` roll.
+6. Highest roll wins, lowest roll loses. On a `10,000g` wager, a high roll of `9,000` and a low roll of `4,000` means the lowest roller owes the highest roller `5,000g`.
+7. If two or more players tie for highest or lowest, only those tied players `/roll` again until one winner and one loser remain. The gold amount still uses the original high and low rolls.
+8. If every recorded roll is identical, the round is a `0g` push.
+9. When the round ends, a winner pop-up shows the winner, portrait, roll, and gold. It asks that player for career wins, losses, net gold, win rate, and biggest win. If no reply arrives, it says **Stats unavailable**. Close it with the X or Escape. **Show winner pop-up** and **Winner pop-up auto-close** are in settings.
 
 Use **Remind** to call out entrants who still have not rolled. Remind posts only the plain `[KSOM]` reminder. The dealer flavor line posts once, on the open announcement, and the flavor checkbox turns that line on or off. **Finish** settles with the rolls recorded so far (at least two, or the single practice roll). **Cancel** closes the table with no gold change.
 
@@ -154,6 +156,7 @@ lua5.1 tests/minimap_spec.lua
 lua5.1 tests/gambler_spec.lua
 lua5.1 tests/export_spec.lua
 lua5.1 tests/persona_spec.lua
+lua5.1 tests/winner_spec.lua
 find KurtStillOwesMe -name '*.lua' -exec luac5.1 -p {} \;
 ```
 
@@ -181,6 +184,16 @@ To add a new setting later:
 Existing saved settings are kept. Missing keys are filled with defaults when the addon loads.
 
 Open Entries, Start Rolls, Remind, Finish, Cancel, and Stats each wait 3 seconds after a successful chat post before that same action can post again. Channel buttons only change the selected channel and do not post to chat.
+
+In-game checks for the Roll button and winner pop-up:
+- While entries are open, **Roll** is hidden or disabled on the wager pop-up and the Gambler tab.
+- After **Start Rolls**, a locked-in entrant who has not rolled sees **Roll** enabled with a gold highlight. A watcher who did not join never sees it enabled.
+- Click **Roll** once. It calls `/roll` with the wager max for High-Low, the current Deathroll value on your turn, or the For Fun / practice range. A second click during the cooldown does nothing.
+- After the valid roll shows in chat, **Roll** turns off. In Deathroll it turns on again only on your next turn.
+- If the dealer joined the round, the dealer wager pop-up shows the same **Roll** button.
+- When the round ends, the winner pop-up shows `Nickname (Character)` when a nickname is known, a portrait, the winning roll, and gold won. Career stats fill in, or **Stats unavailable** after about 2 seconds.
+- Drag the winner pop-up corner to resize it. Close with X or Escape. With auto-close set, it hides after that many seconds.
+- If the dealer rolled in the round, Stats shows **My rolls** separately from the house ledger.
 
 The dealer and Gambler windows can be resized almost to the screen, minus a small margin. Tabs stay inside the window and reflow when the window is resized or scaled. The maximum size follows the current UIParent size and the window scale. Saved sizes that no longer fit a smaller screen are clamped. Drag the bottom-right corner to resize a window, and the addon remembers the size. The Stats list runs down to just above the Stats buttons.
 

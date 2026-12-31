@@ -77,6 +77,8 @@ do
   eq("UI scale defaults to 100 percent", Settings.DEFAULTS.uiScale, 1)
   eq("text size defaults to 100 percent", Settings.DEFAULTS.textSize, 1)
   eq("pop-up scale follows UI scale by default", Settings.DEFAULTS.popupScaleFollowUI, true)
+  eq("winner pop-up defaults on", Settings.DEFAULTS.showWinnerPopup, true)
+  eq("winner pop-up stays open until closed by default", Settings.DEFAULTS.winnerPopupSeconds, 0)
   eq("UI scale clamps below the minimum", Settings.SanitizeValue("uiScale", 0.2), 0.75)
   eq("UI scale clamps above the maximum", Settings.SanitizeValue("uiScale", 3), 2)
   eq("text size clamps below the minimum", Settings.SanitizeValue("textSize", 0.2), 0.8)
