@@ -9,6 +9,7 @@ local Throttle = ns.Throttle
 local Debts = ns.Debts
 local UI = ns.UI
 local SettingsPanel = ns.SettingsPanel
+local MinimapButton = ns.MinimapButton
 
 local Controller = {}
 ns.Controller = Controller
@@ -798,6 +799,13 @@ local function handleSlash(msg)
     Compat.Print("Use /ksom kurtlist add, remove, reason, never, autoban, or list.")
     return
   end
+  if command == "minimap" then
+    if MinimapButton and MinimapButton.Toggle then
+      local shown = MinimapButton.Toggle()
+      Compat.Print(shown and "Minimap button shown." or "Minimap button hidden.")
+    end
+    return
+  end
   if command == "config" or command == "settings" or command == "options" then
     if SettingsPanel and SettingsPanel.Open then
       SettingsPanel.Open()
@@ -839,6 +847,9 @@ eventFrame:SetScript("OnEvent", function(_, event, ...)
       SettingsPanel.Register()
     end
     UI.Create()
+    if MinimapButton and MinimapButton.Create then
+      MinimapButton.Create()
+    end
     for chatEvent in pairs(CHAT_EVENTS) do
       eventFrame:RegisterEvent(chatEvent)
     end

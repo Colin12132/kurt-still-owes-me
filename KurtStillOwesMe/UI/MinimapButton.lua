@@ -1,0 +1,221 @@
+local addonName, ns = ...
+ns = ns or {}
+
+local Database = ns.Database
+local Settings = ns.Settings
+local MinimapMath = ns.Minimap
+local SettingsPanel = ns.SettingsPanel
+local UI = ns.UI
+
+local MinimapButton = {}
+ns.MinimapButton = MinimapButton
+
+local BUTTON_NAME = "KurtOwesMeGold"
+local dataObject
+local fallbackButton
+
+local function addonTitle()
+  return Settings and Settings.DEFAULT_CASINO_NAME or "Kurt Owes Me Gold"
+end
+
+local function fillTooltip(tooltip)
+  if not tooltip then
+    return
+  end
+  tooltip:AddLine(addonTitle())
+  tooltip:AddLine("Left-click to toggle the dealer window.", 1, 1, 1)
+  tooltip:AddLine("Right-click to open settings.", 1, 1, 1)
+end
+
+local function handleClick(mouseButton)
+  if mouseButton == "RightButton" then
+    if SettingsPanel and SettingsPanel.Open then
+      SettingsPanel.Open()
+    end
+    return
+  end
+  if UI and UI.Toggle then
+    UI.Toggle()
+  end
+end
+
+local function libraries()
+  if type(LibStub) ~= "table" then
+    return nil, nil
+  end
+  return LibStub("LibDataBroker-1.1", true), LibStub("LibDBIcon-1.0", true)
+end
+
+local function minimapDb()
+  return MinimapMath.EnsureDb(Database.Settings())
+end
+
+local function minimapRadius()
+  if Minimap and Minimap.GetWidth then
+    return (Minimap:GetWidth() / 2) + 5
+  end
+  return MinimapMath.DEFAULT_RADIUS
+end
+
+local function updateFallbackPosition()
+  if not fallbackButton or not Minimap then
+    return
+  end
+  local db = minimapDb()
+  local x, y = MinimapMath.ButtonOffset(db.minimapPos, minimapRadius())
+  fallbackButton:ClearAllPoints()
+  fallbackButton:SetPoint("CENTER", Minimap, "CENTER", x, y)
+end
+
+local function saveFallbackDrag()
+  if not fallbackButton or not Minimap or not GetCursorPosition then
+    return
+  end
+  local mx, my = Minimap:GetCenter()
+  local cx, cy = GetCursorPosition()
+  local scale = Minimap:GetEffectiveScale() or 1
+  cx, cy = cx / scale, cy / scale
+  local db = minimapDb()
+  db.minimapPos = MinimapMath.AngleFromDelta(cx - mx, cy - my)
+  Database.Settings().minimapAngle = db.minimapPos
+  updateFallbackPosition()
+end
+
+local function createFallback()
+  if fallbackButton or not Minimap then
+    return fallbackButton
+  end
+
+  fallbackButton = CreateFrame("Button", "KurtOwesMeGoldMinimapButton", Minimap)
+  fallbackButton:SetSize(32, 32)
+  fallbackButton:SetFrameStrata("MEDIUM")
+  fallbackButton:SetFrameLevel(8)
+  fallbackButton:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+  fallbackButton:RegisterForDrag("LeftButton")
+  fallbackButton:SetMovable(true)
+
+  local icon = fallbackButton:CreateTexture(nil, "BACKGROUND")
+  icon:SetSize(20, 20)
+  icon:SetPoint("CENTER", 0, 1)
+  fallbackButton.icon = icon
+
+  local border = fallbackButton:CreateTexture(nil, "OVERLAY")
+  border:SetSize(53, 53)
+  border:SetPoint("TOPLEFT")
+  border:SetTexture("Interface\\Minimap\\MiniMap-TrackingBorder")
+
+  fallbackButton:SetScript("OnClick", function(_, mouseButton)
+    handleClick(mouseButton)
+  end)
+  fallbackButton:SetScript("OnDragStart", function(self)
+    self:SetScript("OnUpdate", saveFallbackDrag)
+  end)
+  fallbackButton:SetScript("OnDragStop", function(self)
+    self:SetScript("OnUpdate", nil)
+    saveFallbackDrag()
+  end)
+  fallbackButton:SetScript("OnEnter", function(self)
+    if not GameTooltip then
+      return
+    end
+    GameTooltip:SetOwner(self, "ANCHOR_LEFT")
+    GameTooltip:ClearLines()
+    fillTooltip(GameTooltip)
+    GameTooltip:Show()
+  end)
+  fallbackButton:SetScript("OnLeave", function()
+    if GameTooltip then
+      GameTooltip:Hide()
+    end
+  end)
+  return fallbackButton
+end
+
+function MinimapButton.UpdateIcon()
+  local icon = MinimapMath.Icon(Database.Settings())
+  if dataObject then
+    dataObject.icon = icon
+  end
+  if fallbackButton and fallbackButton.icon then
+    fallbackButton.icon:SetTexture(icon)
+  end
+end
+
+function MinimapButton.ApplyVisibility()
+  local db = minimapDb()
+  local _, iconLib = libraries()
+  if iconLib and iconLib:IsRegistered(BUTTON_NAME) then
+    if db.hide then
+      iconLib:Hide(BUTTON_NAME)
+    else
+      iconLib:Show(BUTTON_NAME)
+    end
+    iconLib:Refresh(BUTTON_NAME, db)
+  elseif fallbackButton then
+    fallbackButton:SetShown(not db.hide)
+    if not db.hide then
+      updateFallbackPosition()
+    end
+  end
+  MinimapButton.UpdateIcon()
+end
+
+function MinimapButton.Create()
+  local ldb, iconLib = libraries()
+  local db = minimapDb()
+  if ldb and iconLib then
+    if not dataObject then
+      dataObject = ldb:NewDataObject(BUTTON_NAME, {
+        type = "launcher",
+        text = addonTitle(),
+        icon = MinimapMath.Icon(Database.Settings()),
+        OnClick = function(_, mouseButton)
+          handleClick(mouseButton)
+        end,
+        OnTooltipShow = fillTooltip,
+      })
+    end
+    if not iconLib:IsRegistered(BUTTON_NAME) then
+      iconLib:Register(BUTTON_NAME, dataObject, db)
+    end
+    MinimapButton.ApplyVisibility()
+    return dataObject
+  end
+
+  createFallback()
+  MinimapButton.ApplyVisibility()
+  return fallbackButton
+end
+
+function MinimapButton.Toggle()
+  local settings = Database.Settings()
+  settings.showMinimapButton = not (settings.showMinimapButton ~= false)
+  MinimapButton.Create()
+  MinimapButton.ApplyVisibility()
+  if ns.SettingsPanel and ns.SettingsPanel.SyncSetting then
+    ns.SettingsPanel.SyncSetting("showMinimapButton")
+  end
+  return settings.showMinimapButton
+end
+
+function KurtOwesMeGold_OnAddonCompartmentClick(_, mouseButton)
+  handleClick(mouseButton)
+end
+
+function KurtOwesMeGold_OnAddonCompartmentEnter(_, menuButtonFrame)
+  if not GameTooltip then
+    return
+  end
+  GameTooltip:SetOwner(menuButtonFrame, "ANCHOR_LEFT")
+  GameTooltip:ClearLines()
+  fillTooltip(GameTooltip)
+  GameTooltip:Show()
+end
+
+function KurtOwesMeGold_OnAddonCompartmentLeave()
+  if GameTooltip then
+    GameTooltip:Hide()
+  end
+end
+
+return MinimapButton

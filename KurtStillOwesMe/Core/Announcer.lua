@@ -10,7 +10,7 @@ ns.Announcer = Announcer
 
 Announcer.CHAT_LIMIT = 255
 Announcer.PLUG_URL = "curseforge.com/wow/addons/kurt-owes-me-gold"
-Announcer.PLUG_MESSAGE = "[KSOM] Like the table? Kurt Owes Me Gold: curseforge.com/wow/addons/kurt-owes-me-gold"
+Announcer.PLUG_MESSAGE = "[KSOM] Download the addon as a gambler for a better experience! Stats tracking, In game rolling interface and more! curseforge.com/wow/addons/kurt-owes-me-gold"
 
 Announcer.FLAVOR = {
   open = {
@@ -226,7 +226,7 @@ local function casinoName(explicit)
   if Settings and Settings.SanitizeCasinoName then
     return Settings.SanitizeCasinoName(settings and settings.casinoName)
   end
-  return "Kurt Still Owes Me"
+  return "Kurt Owes Me Gold"
 end
 
 function Announcer.BuildOpenMessage(wager, flavorOn, forFun, name, mode)
@@ -524,7 +524,7 @@ end
 
 function Announcer.Help()
   local lines = {
-    "Kurt Still Owes Me commands:",
+    "Kurt Owes Me Gold commands:",
     "/ksom or /kurt — toggle the dealer window",
     "/ksom start <amount> — open entries",
     "/ksom start fun [range] — open a For Fun round",
@@ -542,6 +542,7 @@ function Announcer.Help()
     "/ksom kurtlist autoban <name> — allow auto-ban again",
     "/ksom debts — list recorded debts",
     "/ksom debt paid|partial|unpaid|forgiven <id> — update a debt",
+    "/ksom minimap — show or hide the minimap button",
     "/ksom config — open the settings panel",
     "/ksom help — show this list",
   }

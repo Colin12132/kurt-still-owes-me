@@ -48,6 +48,11 @@ local function applyChange(key, value)
   if UI and UI.Refresh then
     UI.Refresh()
   end
+  if key == "showMinimapButton" or key == "casinoIcon" or key == "pictureSource" then
+    if ns.MinimapButton and ns.MinimapButton.ApplyVisibility then
+      ns.MinimapButton.ApplyVisibility()
+    end
+  end
 end
 
 local function addChoiceOptions(option)
@@ -332,7 +337,7 @@ function Panel.Register()
   local layout
   registering = true
   local ok, err = pcall(function()
-    category, layout = SettingsAPI.RegisterVerticalLayoutCategory("Kurt Still Owes Me")
+    category, layout = SettingsAPI.RegisterVerticalLayoutCategory("Kurt Owes Me Gold")
     SettingsAPI.RegisterAddOnCategory(category)
 
     if layout and layout.AddInitializer and CreateSettingsListSectionHeaderInitializer then

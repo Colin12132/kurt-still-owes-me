@@ -46,8 +46,11 @@ do
   eq("window starts unlocked", Settings.DEFAULTS.lockWindow, false)
   eq("default window scale is 1", Settings.DEFAULTS.windowScale, 1)
   eq("portrait defaults on", Settings.DEFAULTS.showPortrait, true)
+  eq("minimap button defaults on", Settings.DEFAULTS.showMinimapButton, true)
+  eq("minimap button toggle label is clear", Settings.GetOption("showMinimapButton").label, "Show minimap button")
   eq("curseforge plug defaults on", Settings.DEFAULTS.announcePlug, true)
-  eq("default casino name is the current name", Settings.DEFAULTS.casinoName, "Kurt Still Owes Me")
+  eq("curseforge ad toggle label is clear", Settings.GetOption("announcePlug").label, "Post CurseForge ad in chat")
+  eq("default casino name is the current name", Settings.DEFAULTS.casinoName, "Kurt Owes Me Gold")
   eq("default picture source is Kurt", Settings.DEFAULTS.pictureSource, "kurt")
   eq("default casino icon is the coin icon", Settings.DEFAULTS.casinoIcon, 134400)
   eq("kurt list public line defaults on", Settings.DEFAULTS.kurtListAnnounce, true)
@@ -58,7 +61,7 @@ do
   eq("default game mode is high-low", Settings.DEFAULTS.gameMode, "highlow")
   eq("deathroll starting roll defaults to the wager", Settings.DEFAULTS.deathrollStart, 0)
   eq("deathroll first player defaults to a coin flip", Settings.DEFAULTS.deathrollFirst, "coin")
-  eq("settings version is 2", Settings.DEFAULTS.settingsVersion, 2)
+  eq("settings version is 3", Settings.DEFAULTS.settingsVersion, 3)
   ok("schema is a list the options panel can walk", type(Settings.SCHEMA) == "table" and #Settings.SCHEMA >= 8)
 end
 
@@ -71,8 +74,9 @@ do
   eq("empty table gets unlocked window", settings.lockWindow, false)
   eq("empty table gets scale 1", settings.windowScale, 1)
   eq("empty table shows portrait", settings.showPortrait, true)
+  eq("empty table shows the minimap button", settings.showMinimapButton, true)
   eq("empty table turns the curseforge plug on", settings.announcePlug, true)
-  eq("empty table gets the default casino name", settings.casinoName, "Kurt Still Owes Me")
+  eq("empty table gets the default casino name", settings.casinoName, "Kurt Owes Me Gold")
   eq("empty table gets Kurt as the picture source", settings.pictureSource, "kurt")
   eq("empty table gets the default casino icon", settings.casinoIcon, 134400)
   eq("empty table turns the Kurt List public line on", settings.kurtListAnnounce, true)
@@ -83,7 +87,7 @@ do
   eq("empty table gets centered point", settings.point, "CENTER")
   eq("empty table gets default width", settings.width, 480)
   eq("empty table gets default height", settings.height, 560)
-  eq("empty table is stamped with current version", settings.settingsVersion, 2)
+  eq("empty table is stamped with current version", settings.settingsVersion, 3)
 end
 
 do
@@ -111,8 +115,9 @@ do
   eq("missing lock flag is filled for old saves", settings.lockWindow, false)
   eq("missing scale is filled for old saves", settings.windowScale, 1)
   eq("missing portrait flag is filled for old saves", settings.showPortrait, true)
+  eq("missing minimap flag is filled on for old saves", settings.showMinimapButton, true)
   eq("missing curseforge plug is filled on for old saves", settings.announcePlug, true)
-  eq("migrated save is stamped with current version", settings.settingsVersion, 2)
+  eq("migrated save is stamped with current version", settings.settingsVersion, 3)
 end
 
 do
@@ -194,13 +199,31 @@ do
     pictureSource = "photo",
     casinoIcon = "nope",
   })
-  eq("blank casino name falls back to the default", repaired.casinoName, "Kurt Still Owes Me")
+  eq("blank casino name falls back to the default", repaired.casinoName, "Kurt Owes Me Gold")
   eq("unknown picture source falls back to Kurt", repaired.pictureSource, "kurt")
   eq("invalid casino icon falls back to the default", repaired.casinoIcon, 134400)
 
   local longName = Settings.SanitizeCasinoName(string.rep("A", 40))
   eq("casino name is capped at the max length", #longName, Settings.CASINO_NAME_MAX)
-  eq("window title uses the casino name", Settings.WindowTitle("Lucky Shoe"), "Lucky Shoe - Gambling WoW addon")
+  eq("window title uses the casino name", Settings.WindowTitle("Lucky Shoe"), "Lucky Shoe")
+
+  local renamed = Settings.Migrate({
+    casinoName = "Kurt Still Owes Me",
+    settingsVersion = 2,
+  })
+  eq("old default casino name migrates to the new display name", renamed.casinoName, "Kurt Owes Me Gold")
+
+  local custom = Settings.Migrate({
+    casinoName = "Lucky Shoe",
+    settingsVersion = 2,
+  })
+  eq("custom casino name is left alone", custom.casinoName, "Lucky Shoe")
+
+  local keptOldName = Settings.Migrate({
+    casinoName = "Kurt Still Owes Me",
+    settingsVersion = 3,
+  })
+  eq("a later custom use of the old default name is kept", keptOldName.casinoName, "Kurt Still Owes Me")
 end
 
 do

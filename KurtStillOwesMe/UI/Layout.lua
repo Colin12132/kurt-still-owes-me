@@ -14,10 +14,14 @@ Layout.MIN_HEIGHT = 440
 Layout.MAX_WIDTH = 720
 Layout.MAX_HEIGHT = 860
 Layout.SCREEN_MARGIN = 40
-Layout.TAB_HEIGHT = 26
+Layout.TAB_HEIGHT = 32
 -- Character-frame tabs hang below the window, so they do not use interior height.
 Layout.TAB_BOTTOM_INSET = 11
-Layout.TAB_BOTTOM_OVERLAP = 2
+-- 0 keeps the tab tops on the window's bottom edge without overlapping the border.
+Layout.TAB_BOTTOM_OVERLAP = 0
+Layout.TAB_PADDING = 28
+Layout.TAB_GAP = 6
+Layout.TAB_MIN_WIDTH = 78
 Layout.CONTENT_TOP = 32
 
 Layout.ROW_HEIGHT = 20
@@ -206,6 +210,36 @@ function Layout.NextWagerBoxText(opts)
     return defaultText
   end
   return current
+end
+
+function Layout.TabButtonWidth(textWidth, padding, minWidth)
+  textWidth = tonumber(textWidth) or 0
+  padding = tonumber(padding) or Layout.TAB_PADDING
+  minWidth = tonumber(minWidth) or Layout.TAB_MIN_WIDTH
+  local width = math.floor(textWidth + padding + 0.5)
+  if width < minWidth then
+    return minWidth
+  end
+  return width
+end
+
+function Layout.TabsTotalWidth(widths, gap)
+  widths = widths or {}
+  gap = tonumber(gap) or Layout.TAB_GAP
+  local total = 0
+  for i = 1, #widths do
+    total = total + (tonumber(widths[i]) or 0)
+    if i > 1 then
+      total = total + gap
+    end
+  end
+  return total
+end
+
+function Layout.TabsFit(frameWidth, widths, gap, inset)
+  frameWidth = tonumber(frameWidth) or 0
+  inset = tonumber(inset) or Layout.TAB_BOTTOM_INSET
+  return Layout.TabsTotalWidth(widths, gap) <= (frameWidth - inset * 2)
 end
 
 function Layout.NormalizeTab(tab)

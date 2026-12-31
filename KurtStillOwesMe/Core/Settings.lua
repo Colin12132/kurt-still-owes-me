@@ -11,10 +11,11 @@
 
 local Settings = {}
 
-Settings.VERSION = 2
+Settings.VERSION = 3
 Settings.OLD_DEFAULT_WAGER = 10000
+Settings.OLD_DEFAULT_CASINO_NAME = "Kurt Still Owes Me"
 
-Settings.DEFAULT_CASINO_NAME = "Kurt Still Owes Me"
+Settings.DEFAULT_CASINO_NAME = "Kurt Owes Me Gold"
 Settings.CASINO_NAME_MAX = 32
 Settings.DEFAULT_CASINO_ICON = 134400
 Settings.CUSTOM_IMAGE_INTERFACE = "Interface\\KSOMCasino.tga"
@@ -165,6 +166,13 @@ Settings.SCHEMA = {
     tooltip = "Show or hide the casino picture on the Dealer tab.",
   },
   {
+    key = "showMinimapButton",
+    kind = "boolean",
+    default = true,
+    label = "Show minimap button",
+    tooltip = "Show the Kurt Owes Me Gold button on the minimap.",
+  },
+  {
     key = "dealerCollects",
     kind = "boolean",
     default = false,
@@ -210,8 +218,8 @@ Settings.SCHEMA = {
     key = "announcePlug",
     kind = "boolean",
     default = true,
-    label = "CurseForge plug on open",
-    tooltip = "When entries open, also post a short CurseForge download line.",
+    label = "Post CurseForge ad in chat",
+    tooltip = "When entries open, also post the CurseForge download line. Turn this off to hide the ad.",
   },
   {
     key = "casinoName",
@@ -398,7 +406,7 @@ function Settings.ResolvePortrait(settings, existsFn)
 end
 
 function Settings.WindowTitle(casinoName)
-  return Settings.SanitizeCasinoName(casinoName) .. " - Gambling WoW addon"
+  return Settings.SanitizeCasinoName(casinoName)
 end
 
 local function sanitizeWindow(settings)
@@ -441,6 +449,11 @@ function Settings.Migrate(settings)
     if settings.defaultWager == Settings.OLD_DEFAULT_WAGER or settings.defaultWager == 2 then
       settings.defaultWager = Settings.DEFAULTS.defaultWager
     end
+  end
+
+  -- Version 3: rename the old default casino name. Leave custom names alone.
+  if previousVersion < 3 and settings.casinoName == Settings.OLD_DEFAULT_CASINO_NAME then
+    settings.casinoName = Settings.DEFAULT_CASINO_NAME
   end
 
   settings.settingsVersion = Settings.VERSION
