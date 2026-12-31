@@ -15,6 +15,7 @@ local SettingsAPI = _G.Settings
 local category
 local registeredSettings = {}
 local casinoCanvas
+local registering = false
 
 local function variableType(defaultValue)
   local kind = type(defaultValue)
@@ -31,6 +32,11 @@ local function variableType(defaultValue)
 end
 
 local function applyChange(key, value)
+  -- Retail sliders can fire their callback while the panel is registering.
+  -- That write used the slider minimum, which saved default wager as 2.
+  if registering then
+    return
+  end
   local settings = Database.Settings()
   settings[key] = Settings.SanitizeValue(key, value)
   if key == "chatCooldown" and ns.throttle then
@@ -324,60 +330,73 @@ function Panel.Register()
   Database.Init()
   local saved = Database.Settings()
   local layout
-  category, layout = SettingsAPI.RegisterVerticalLayoutCategory("Kurt Still Owes Me")
-  SettingsAPI.RegisterAddOnCategory(category)
+  registering = true
+  local ok, err = pcall(function()
+    category, layout = SettingsAPI.RegisterVerticalLayoutCategory("Kurt Still Owes Me")
+    SettingsAPI.RegisterAddOnCategory(category)
 
-  if layout and layout.AddInitializer and CreateSettingsListSectionHeaderInitializer then
-    layout:AddInitializer(CreateSettingsListSectionHeaderInitializer("Dealer defaults"))
-  end
-
-  for i = 1, #Settings.SCHEMA do
-    local option = Settings.SCHEMA[i]
-    local setting = SettingsAPI.RegisterAddOnSetting(
-      category,
-      "KSOM_" .. option.key,
-      option.key,
-      saved,
-      variableType(option.default),
-      option.label,
-      option.default
-    )
-    setting:SetValueChangedCallback(function(_, value)
-      applyChange(option.key, value)
-    end)
-    registeredSettings[option.key] = setting
-
-    if option.panel == "casino" then
-      -- Your Casino uses a custom canvas so the name box, picture radios,
-      -- icon picker, and help text can sit together.
-    elseif option.kind == "boolean" then
-      SettingsAPI.CreateCheckbox(category, setting, option.tooltip)
-    elseif option.kind == "number" then
-      local sliderOptions = SettingsAPI.CreateSliderOptions(option.min, option.max, option.step)
-      if sliderOptions.SetLabelFormatter and MinimalSliderWithSteppersMixin then
-        sliderOptions:SetLabelFormatter(MinimalSliderWithSteppersMixin.Label.Right)
-      end
-      SettingsAPI.CreateSlider(category, setting, sliderOptions, option.tooltip)
-    elseif option.kind == "choice" then
-      SettingsAPI.CreateDropdown(category, setting, addChoiceOptions(option), option.tooltip)
+    if layout and layout.AddInitializer and CreateSettingsListSectionHeaderInitializer then
+      layout:AddInitializer(CreateSettingsListSectionHeaderInitializer("Dealer defaults"))
     end
-  end
 
-  if layout and layout.AddInitializer and CreateSettingsButtonInitializer then
-    layout:AddInitializer(CreateSettingsButtonInitializer(
-      "Reset window",
-      "Reset window",
-      function()
-        if UI and UI.ResetWindow then
-          UI.ResetWindow()
+    local debtsHeaderAdded = false
+    for i = 1, #Settings.SCHEMA do
+      local option = Settings.SCHEMA[i]
+      local setting = SettingsAPI.RegisterAddOnSetting(
+        category,
+        "KSOM_" .. option.key,
+        option.key,
+        saved,
+        variableType(option.default),
+        option.label,
+        option.default
+      )
+      setting:SetValueChangedCallback(function(_, value)
+        applyChange(option.key, value)
+      end)
+      registeredSettings[option.key] = setting
+
+      if option.panel == "debts" and not debtsHeaderAdded and layout and layout.AddInitializer and CreateSettingsListSectionHeaderInitializer then
+        layout:AddInitializer(CreateSettingsListSectionHeaderInitializer("Kurt List / debts"))
+        debtsHeaderAdded = true
+      end
+
+      if option.panel == "casino" then
+        -- Your Casino uses a custom canvas so the name box, picture radios,
+        -- icon picker, and help text can sit together.
+      elseif option.kind == "boolean" then
+        SettingsAPI.CreateCheckbox(category, setting, option.tooltip)
+      elseif option.kind == "number" then
+        local sliderOptions = SettingsAPI.CreateSliderOptions(option.min, option.max, option.step)
+        if sliderOptions.SetLabelFormatter and MinimalSliderWithSteppersMixin then
+          sliderOptions:SetLabelFormatter(MinimalSliderWithSteppersMixin.Label.Right)
         end
-      end,
-      "Restore the dealer window's default size, scale, and position.",
-      true
-    ))
-  end
+        SettingsAPI.CreateSlider(category, setting, sliderOptions, option.tooltip)
+      elseif option.kind == "choice" then
+        SettingsAPI.CreateDropdown(category, setting, addChoiceOptions(option), option.tooltip)
+      end
+    end
 
-  Panel.BuildCasinoCanvas(category)
+    if layout and layout.AddInitializer and CreateSettingsButtonInitializer then
+      layout:AddInitializer(CreateSettingsButtonInitializer(
+        "Reset window",
+        "Reset window",
+        function()
+          if UI and UI.ResetWindow then
+            UI.ResetWindow()
+          end
+        end,
+        "Restore the dealer window's default size, scale, and position.",
+        true
+      ))
+    end
+
+    Panel.BuildCasinoCanvas(category)
+  end)
+  registering = false
+  if not ok then
+    error(err)
+  end
   return category
 end
 

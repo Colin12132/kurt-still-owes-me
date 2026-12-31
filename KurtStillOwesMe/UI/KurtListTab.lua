@@ -99,7 +99,7 @@ function KurtListTab.ShowEntryMenu(anchor, entryName, currentReason)
   local menu = KurtListTab.entryMenu
   if not menu then
     menu = CreateFrame("Frame", "KSOMKurtListEntryMenu", UIParent, BackdropTemplateMixin and "BackdropTemplate" or nil)
-    menu:SetSize(140, 56)
+    menu:SetSize(140, 82)
     menu:SetFrameStrata("FULLSCREEN_DIALOG")
     if menu.SetBackdrop then
       menu:SetBackdrop({
@@ -128,6 +128,17 @@ function KurtListTab.ShowEntryMenu(anchor, entryName, currentReason)
       end
       menu:Hide()
     end)
+    local neverButton = CreateFrame("Button", nil, menu, "UIPanelButtonTemplate")
+    neverButton:SetSize(128, 22)
+    neverButton:SetPoint("TOP", removeButton, "BOTTOM", 0, -4)
+    neverButton:SetText("Never auto-ban")
+    neverButton:SetScript("OnClick", function()
+      if menu.entryName and ns.Controller and ns.Controller.SetNeverAutoBan then
+        ns.Controller.SetNeverAutoBan(menu.entryName, true)
+      end
+      menu:Hide()
+    end)
+    menu:SetHeight(82)
     menu:Hide()
     KurtListTab.entryMenu = menu
   end
@@ -144,7 +155,7 @@ function KurtListTab.Create(frame)
   end
 
   local panel = CreateFrame("Frame", nil, frame)
-  panel:SetPoint("TOPLEFT", frame, "TOPLEFT", 12, -(32 + Layout.TAB_HEIGHT))
+  panel:SetPoint("TOPLEFT", frame, "TOPLEFT", 12, -Layout.CONTENT_TOP)
   panel:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -12, 12)
   panel:Hide()
   frame.kurtListPanel = panel

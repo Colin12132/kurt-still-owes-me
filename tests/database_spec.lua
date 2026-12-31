@@ -18,6 +18,8 @@ local Stats = dofile(ROOT .. "/KurtStillOwesMe/Core/Stats.lua")
 _G.KSOM_Stats = Stats
 local KurtList = dofile(ROOT .. "/KurtStillOwesMe/Core/KurtList.lua")
 _G.KSOM_KurtList = KurtList
+local Debts = dofile(ROOT .. "/KurtStillOwesMe/Core/Debts.lua")
+_G.KSOM_Debts = Debts
 KurtStillOwesMeDB = {}
 local Database = dofile(ROOT .. "/KurtStillOwesMe/Core/Database.lua")
 
@@ -69,6 +71,10 @@ do
   eq("gold win is stored", KurtStillOwesMeDB.allTime.Alice, 5000)
   eq("gold loss is stored", KurtStillOwesMeDB.allTime.Bob, -5000)
   ok("gold round does not create a fun record", KurtStillOwesMeDB.funAllTime.Alice == nil)
+  eq("gold round creates a debt", #KurtStillOwesMeDB.debts, 1)
+  eq("debt loser is the round loser", KurtStillOwesMeDB.debts[1].loser, "Bob")
+  eq("debt winner is the round winner", KurtStillOwesMeDB.debts[1].winner, "Alice")
+  eq("debt amount is the payout", KurtStillOwesMeDB.debts[1].amount, 5000)
 end
 
 do
@@ -85,6 +91,7 @@ do
   ok("fun result does not change gold losses", KurtStillOwesMeDB.allTime.Bob == nil)
   eq("fun win is stored separately", KurtStillOwesMeDB.funAllTime.Alice.wins, 1)
   eq("fun loss is stored separately", KurtStillOwesMeDB.funAllTime.Bob.losses, 1)
+  eq("fun round does not create a debt", #KurtStillOwesMeDB.debts, 0)
 
   Database.ApplyResult({
     winner = "Cara",
@@ -107,6 +114,7 @@ do
   })
   ok("solo fun practice records no gold", KurtStillOwesMeDB.allTime.Alice == nil)
   ok("solo fun practice records no fun win", KurtStillOwesMeDB.funAllTime.Alice == nil)
+  eq("practice round does not create a debt", #KurtStillOwesMeDB.debts, 0)
 end
 
 do

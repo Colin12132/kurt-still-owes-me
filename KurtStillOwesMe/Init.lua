@@ -6,6 +6,7 @@ local Database = ns.Database
 local Engine = ns.Engine
 local Announcer = ns.Announcer
 local Throttle = ns.Throttle
+local Debts = ns.Debts
 local UI = ns.UI
 local SettingsPanel = ns.SettingsPanel
 
@@ -61,6 +62,7 @@ local function announcePhase()
     if not ns.payoutApplied then
       Database.ApplyResult(engine.result)
       ns.payoutApplied = true
+      Controller.CheckDebtDeadlines()
     end
     Announcer.Result(engine)
   end
@@ -279,9 +281,292 @@ function Controller.KurtListRemove(name)
     Compat.Print(entryOrErr)
     return false
   end
+  if Debts then
+    Debts.RecordDealerUnban(Database.Debts(), entryOrErr.name or name, Controller.DealerRealm())
+  end
+  if ns.pendingKurtListRemoval and Debts and Debts.NamesMatch(ns.pendingKurtListRemoval, entryOrErr.name or name, Controller.DealerRealm()) then
+    ns.pendingKurtListRemoval = nil
+  end
   Compat.Print(entryOrErr.name .. " removed from the Kurt List.")
   refresh()
   return true
+end
+
+function Controller.SetNeverAutoBan(name, enabled)
+  if not Debts then
+    return false
+  end
+  local ok, err = Debts.SetNeverAutoBan(Database.NeverAutoBan(), name, enabled, Controller.DealerRealm())
+  if not ok then
+    Compat.Print(err)
+    return false
+  end
+  if enabled then
+    Compat.Print((name or "That player") .. " will not be auto-added to the Kurt List.")
+  else
+    Compat.Print((name or "That player") .. " can be auto-added to the Kurt List again.")
+  end
+  refresh()
+  return true
+end
+
+local function debtStampNow()
+  if time then
+    return time()
+  end
+  if os and os.time then
+    return os.time()
+  end
+  return 0
+end
+
+local function dealerName()
+  return Compat.PlayerFullName and Compat.PlayerFullName() or nil
+end
+
+function Controller.PaymentOpts()
+  local settings = Database.Settings()
+  return {
+    dealerName = dealerName(),
+    dealerRealm = Controller.DealerRealm(),
+    dealerCollects = settings.dealerCollects and true or false,
+  }
+end
+
+function Controller.NotePayment(payer, gold)
+  gold = tonumber(gold) or 0
+  if gold <= 0 then
+    return
+  end
+  Compat.Print(string.format("Kurt: %s paid up %sg. Miracles happen.", payer or "Someone", Engine.FormatGold(gold)))
+  local settings = Database.Settings()
+  if settings.announcePayments and settings.flavor ~= false and ns.engine and ns.engine.channel then
+    Announcer.Send(ns.engine.channel, string.format("[KSOM] %s paid %sg.", payer or "Someone", Engine.FormatGold(gold)))
+  end
+end
+
+function Controller.ApplyDebtPayment(payer, gold, sourceKey)
+  local db = Database.Get()
+  if sourceKey then
+    db.paymentKeys = db.paymentKeys or {}
+    if db.paymentKeys[sourceKey] then
+      return 0
+    end
+  end
+  local applied = Debts.ApplyPayment(Database.Debts(), payer, gold, Controller.PaymentOpts())
+  if sourceKey and applied > 0 then
+    db.paymentKeys[sourceKey] = true
+  end
+  if applied > 0 then
+    Controller.NotePayment(payer, applied)
+    Controller.OfferKurtListRemoval(payer)
+    Controller.CheckDebtDeadlines()
+    refresh()
+  end
+  return applied
+end
+
+function Controller.OfferKurtListRemoval(payer)
+  local list = Database.KurtList()
+  local banned = ns.KurtList and ns.KurtList.IsBanned(list, payer, Controller.DealerRealm())
+  if not banned then
+    return
+  end
+  local stillOwes = false
+  local debts = Database.Debts()
+  for i = 1, #debts do
+    if Debts.NamesMatch(debts[i].loser, payer, Controller.DealerRealm()) and Debts.Remaining(debts[i]) > 0 then
+      stillOwes = true
+    end
+  end
+  if not stillOwes then
+    ns.pendingKurtListRemoval = payer
+    Compat.Print(payer .. " has paid. Remove them from the Kurt List only if you choose to.")
+  end
+end
+
+function Controller.CheckDebtDeadlines()
+  if not Debts then
+    return
+  end
+  local settings = Database.Settings()
+  local days = Debts.ClampDeadlineDays(settings.debtOverdueDays)
+  local now = debtStampNow()
+  local debts = Database.Debts()
+  local opts = {
+    neverAutoBan = Database.NeverAutoBan(),
+    dealerRealm = Controller.DealerRealm(),
+  }
+  if settings.autoAddNonPayers ~= false then
+    local pending = Debts.PendingAutoAdds(debts, now, days, true, opts)
+    ns.pendingKurtListAdds = {}
+    for i = 1, #pending do
+      local debt = pending[i]
+      local reason = Debts.AutoAddReason(debt)
+      Controller.KurtListAdd(debt.loser, reason)
+      debt.autoListed = true
+      Compat.Print(debt.loser .. " was added to the Kurt List: " .. reason)
+    end
+  else
+    ns.pendingKurtListAdds = Debts.PendingSuggestions(debts, now, days, false, opts)
+    local suggestionKey = ""
+    for i = 1, #ns.pendingKurtListAdds do
+      suggestionKey = suggestionKey .. tostring(ns.pendingKurtListAdds[i].id) .. ","
+    end
+    if suggestionKey ~= "" and ns.suggestedOverdueKey ~= suggestionKey then
+      ns.suggestedOverdueKey = suggestionKey
+      Compat.Print("Overdue debts can be added to the Kurt List from the Stats tab.")
+    elseif suggestionKey == "" then
+      ns.suggestedOverdueKey = nil
+    end
+  end
+  refresh()
+end
+
+function Controller.AcceptKurtListSuggestion(name, reason)
+  if not name then
+    return false
+  end
+  local ok = Controller.KurtListAdd(name, reason or "Didn't pay")
+  if not ok then
+    return false
+  end
+  local debts = Database.Debts()
+  for i = 1, #debts do
+    if Debts.NamesMatch(debts[i].loser, name, Controller.DealerRealm()) and Debts.Remaining(debts[i]) > 0 then
+      debts[i].autoListed = true
+    end
+  end
+  Controller.CheckDebtDeadlines()
+  return true
+end
+
+function Controller.SetDebtStatus(id, status, paid)
+  local ok, debtOrErr = Debts.SetStatus(Database.Debts(), id, status, paid)
+  if not ok then
+    Compat.Print(debtOrErr)
+    return false
+  end
+  Compat.Print(debtOrErr.loser .. " debt " .. debtOrErr.id .. " is now " .. debtOrErr.status .. ".")
+  if debtOrErr.status == Debts.STATUS.PAID then
+    Controller.OfferKurtListRemoval(debtOrErr.loser)
+  end
+  Controller.CheckDebtDeadlines()
+  refresh()
+  return true
+end
+
+function Controller.HandleTradeEvent(event, ...)
+  ns.trade = ns.trade or Debts.NewTrade()
+  if event == "TRADE_SHOW" then
+    local partner = UnitName and UnitName("NPC") or nil
+    local money = GetMoney and GetMoney() or 0
+    Debts.TradeShow(ns.trade, partner, money)
+    return
+  end
+  if event == "TRADE_MONEY_CHANGED" then
+    local copper = GetTargetTradeMoney and GetTargetTradeMoney() or 0
+    Debts.TradeMoney(ns.trade, math.floor((tonumber(copper) or 0) / 10000))
+    return
+  end
+  if event == "TRADE_ACCEPT_UPDATE" then
+    local playerAccept, targetAccept = ...
+    Debts.TradeAccept(ns.trade, playerAccept == 1, targetAccept == 1)
+    return
+  end
+  if event == "UI_INFO_MESSAGE" then
+    local _, message = ...
+    Debts.TradeInfoMessage(ns.trade, message)
+    return
+  end
+  if event == "PLAYER_MONEY" then
+    ns.lastMoney = GetMoney and GetMoney() or ns.lastMoney
+    return
+  end
+  if event == "TRADE_CLOSED" then
+    local moneyNow = GetMoney and GetMoney() or nil
+    local _, received = Debts.TradeClosed(ns.trade, moneyNow)
+    if received > 0 and ns.trade.partner then
+      Controller.ApplyDebtPayment(ns.trade.partner, received, "trade:" .. tostring(ns.trade.partner) .. ":" .. tostring(received) .. ":" .. tostring(debtStampNow()))
+    end
+  end
+end
+
+function Controller.ScanMailbox()
+  if not GetInboxNumItems or not GetInboxHeaderInfo then
+    return
+  end
+  local db = Database.Get()
+  db.mailTaken = db.mailTaken or {}
+  local count = GetInboxNumItems() or 0
+  local headers = {}
+  for index = 1, count do
+    local _, _, sender, _, money = GetInboxHeaderInfo(index)
+    headers[#headers + 1] = { index = index, sender = sender, money = money }
+  end
+  local pending = Debts.ScanMail(headers, db.mailTaken)
+  for i = 1, #pending do
+    local mail = pending[i]
+    if mail.taken then
+      -- Already counted when the gold was taken.
+    elseif mail.money > 0 then
+      local debts = Database.Debts()
+      for d = 1, #debts do
+        if Debts.NamesMatch(debts[d].loser, mail.sender, Controller.DealerRealm()) and Debts.Remaining(debts[d]) > 0 then
+          debts[d].pendingMail = true
+        end
+      end
+    end
+  end
+  -- If a previously seen mail key is gone and money rose, the gold was taken.
+  ns.mailSeen = ns.mailSeen or {}
+  local current = {}
+  for i = 1, #pending do
+    current[pending[i].key] = pending[i]
+    ns.mailSeen[pending[i].key] = pending[i]
+  end
+  for key, mail in pairs(ns.mailSeen) do
+    if not current[key] and not db.mailTaken[key] then
+      db.mailTaken[key] = true
+      Controller.ApplyDebtPayment(mail.sender, math.floor((tonumber(mail.money) or 0) / 10000), "mail:" .. key)
+    end
+  end
+  refresh()
+end
+
+function Controller.HandleAddonMessage(prefix, message, _, sender)
+  if not Debts or prefix ~= Debts.ADDON_PREFIX then
+    return
+  end
+  -- Remote addon messages can mark a debt paid. They cannot add or remove Kurt List entries.
+  local result = Debts.ApplyRemoteMessage(Database.Debts(), message, sender, Controller.DealerRealm())
+  if not result.ok then
+    return
+  end
+  Compat.Print((sender or "The winner") .. " confirmed payment for " .. result.debt.loser .. ".")
+  Controller.OfferKurtListRemoval(result.debt.loser)
+  Controller.CheckDebtDeadlines()
+  refresh()
+end
+
+function Controller.ConfirmPaid(id)
+  local debt = Debts.FindById(Database.Debts(), id)
+  if not debt then
+    Compat.Print("No debt with that id.")
+    return
+  end
+  local me = dealerName()
+  if Debts.NamesMatch(debt.winner, me, Controller.DealerRealm()) then
+    Controller.HandleAddonMessage(Debts.ADDON_PREFIX, Debts.WinnerMessage(id), "WHISPER", me)
+    return
+  end
+  if C_ChatInfo and C_ChatInfo.SendAddonMessage then
+    local channel = (ns.engine and ns.engine.channel) or Database.Settings().lastChannel or "RAID"
+    if channel == "SAY" then
+      channel = "PARTY"
+    end
+    C_ChatInfo.SendAddonMessage(Debts.ADDON_PREFIX, Debts.WinnerMessage(id), channel)
+  end
 end
 
 function Controller.KurtListShow()
@@ -431,6 +716,33 @@ local function handleSlash(msg)
     Controller.ResetStats()
     return
   end
+  if command == "debt" or command == "debts" then
+    local action, restDebt = rest:match("^(%S+)%s*(.-)$")
+    action = action and string.lower(action) or "list"
+    if command == "debts" or action == "list" or action == "" then
+      local debts = Database.Debts()
+      if #debts == 0 then
+        Compat.Print("No debts recorded.")
+        return
+      end
+      for i = 1, #debts do
+        local debt = debts[i]
+        Compat.Print(string.format("%s: %s owes %s %sg (%s)", debt.id, debt.loser, debt.winner, Engine.FormatGold(Debts.Remaining(debt)), debt.status))
+      end
+      return
+    end
+    local id, amount = (restDebt or ""):match("^(%S+)%s*(.-)$")
+    if action == "paid" or action == "unpaid" or action == "forgiven" then
+      Controller.SetDebtStatus(id, action == "paid" and Debts.STATUS.PAID or action == "unpaid" and Debts.STATUS.UNPAID or Debts.STATUS.FORGIVEN)
+      return
+    end
+    if action == "partial" then
+      Controller.SetDebtStatus(id, Debts.STATUS.PARTIAL, tonumber(amount))
+      return
+    end
+    Compat.Print("Use /ksom debt paid, partial, unpaid, or forgiven.")
+    return
+  end
   if command == "kurtlist" then
     local action, remainder = rest:match("^(%S+)%s*(.-)$")
     action = action and string.lower(action) or ""
@@ -449,11 +761,19 @@ local function handleSlash(msg)
       Controller.KurtListSetReason(name, reason)
       return
     end
+    if action == "never" then
+      Controller.SetNeverAutoBan(remainder, true)
+      return
+    end
+    if action == "autoban" then
+      Controller.SetNeverAutoBan(remainder, false)
+      return
+    end
     if action == "" or action == "list" then
       Controller.KurtListShow()
       return
     end
-    Compat.Print("Use /ksom kurtlist add, remove, reason, or list.")
+    Compat.Print("Use /ksom kurtlist add, remove, reason, never, autoban, or list.")
     return
   end
   if command == "config" or command == "settings" or command == "options" then
@@ -503,6 +823,24 @@ eventFrame:SetScript("OnEvent", function(_, event, ...)
     eventFrame:RegisterEvent("CHAT_MSG_SYSTEM")
     eventFrame:RegisterEvent("UNIT_PORTRAIT_UPDATE")
     eventFrame:RegisterEvent("PLAYER_ENTERING_WORLD")
+    eventFrame:RegisterEvent("TRADE_SHOW")
+    eventFrame:RegisterEvent("TRADE_MONEY_CHANGED")
+    eventFrame:RegisterEvent("TRADE_ACCEPT_UPDATE")
+    eventFrame:RegisterEvent("TRADE_CLOSED")
+    eventFrame:RegisterEvent("UI_INFO_MESSAGE")
+    eventFrame:RegisterEvent("PLAYER_MONEY")
+    eventFrame:RegisterEvent("MAIL_SHOW")
+    eventFrame:RegisterEvent("MAIL_INBOX_UPDATE")
+    eventFrame:RegisterEvent("CHAT_MSG_ADDON")
+    if C_ChatInfo and C_ChatInfo.RegisterAddonMessagePrefix and Debts then
+      C_ChatInfo.RegisterAddonMessagePrefix(Debts.ADDON_PREFIX)
+    end
+    Controller.CheckDebtDeadlines()
+    if C_Timer and C_Timer.NewTicker then
+      C_Timer.NewTicker(60, function()
+        Controller.CheckDebtDeadlines()
+      end)
+    end
     Compat.Print("Loaded. Type /ksom to open Kurt's table.")
     return
   end
@@ -520,6 +858,19 @@ eventFrame:SetScript("OnEvent", function(_, event, ...)
 
   if event == "CHAT_MSG_SYSTEM" then
     Controller.HandleSystemMessage(...)
+    return
+  end
+
+  if event == "TRADE_SHOW" or event == "TRADE_MONEY_CHANGED" or event == "TRADE_ACCEPT_UPDATE" or event == "TRADE_CLOSED" or event == "UI_INFO_MESSAGE" or event == "PLAYER_MONEY" then
+    Controller.HandleTradeEvent(event, ...)
+    return
+  end
+  if event == "MAIL_SHOW" or event == "MAIL_INBOX_UPDATE" then
+    Controller.ScanMailbox()
+    return
+  end
+  if event == "CHAT_MSG_ADDON" then
+    Controller.HandleAddonMessage(...)
     return
   end
 

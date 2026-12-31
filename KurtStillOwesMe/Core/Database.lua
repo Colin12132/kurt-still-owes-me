@@ -5,6 +5,7 @@ local Engine = ns.Engine or _G.KSOM_Engine
 local Settings = ns.Settings or _G.KSOM_Settings
 local Stats = ns.Stats or _G.KSOM_Stats
 local KurtList = ns.KurtList or _G.KSOM_KurtList
+local Debts = ns.Debts or _G.KSOM_Debts
 local Database = {}
 ns.Database = Database
 
@@ -71,6 +72,15 @@ function Database.Init()
   else
     db.kurtList = ensureTable(db.kurtList)
   end
+  if Debts and Debts.Migrate then
+    db.debts = Debts.Migrate(db.debts)
+  else
+    db.debts = ensureTable(db.debts)
+  end
+  db.mailTaken = ensureTable(db.mailTaken)
+  db.paymentKeys = ensureTable(db.paymentKeys)
+  db.neverAutoBan = ensureTable(db.neverAutoBan)
+  db.nextDebtId = tonumber(db.nextDebtId) or 1
   if db.settings.forFun == nil then
     db.settings.forFun = false
   else
@@ -154,6 +164,20 @@ function Database.ApplyResult(result)
   if result.practice or result.push or not result.winner or not result.loser then
     return
   end
+  if Debts and not result.forFun then
+    db.nextDebtId = tonumber(db.nextDebtId) or 1
+    local debt = Debts.CreateFromResult(result, {
+      time = stamp.time,
+      date = stamp.date,
+      roundId = "round-" .. tostring(db.nextDebtId),
+    }, "debt-" .. tostring(db.nextDebtId))
+    if debt then
+      db.debts = db.debts or {}
+      db.debts[#db.debts + 1] = debt
+      db.nextDebtId = db.nextDebtId + 1
+    end
+  end
+
   if result.forFun then
     ns.funSession = ns.funSession or {}
     db.funAllTime = ensureTable(db.funAllTime)
@@ -176,10 +200,22 @@ function Database.ApplyResult(result)
   end
 end
 
+function Database.Debts()
+  local db = Database.Get()
+  db.debts = db.debts or {}
+  return db.debts
+end
+
 function Database.KurtList()
   local db = Database.Get()
   db.kurtList = db.kurtList or {}
   return db.kurtList
+end
+
+function Database.NeverAutoBan()
+  local db = Database.Get()
+  db.neverAutoBan = db.neverAutoBan or {}
+  return db.neverAutoBan
 end
 
 function Database.ResetStats()

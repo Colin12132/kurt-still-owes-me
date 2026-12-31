@@ -11,7 +11,8 @@
 
 local Settings = {}
 
-Settings.VERSION = 1
+Settings.VERSION = 2
+Settings.OLD_DEFAULT_WAGER = 10000
 
 Settings.DEFAULT_CASINO_NAME = "Kurt Still Owes Me"
 Settings.CASINO_NAME_MAX = 32
@@ -126,6 +127,41 @@ Settings.SCHEMA = {
     default = true,
     label = "Show casino portrait",
     tooltip = "Show or hide the casino picture on the Dealer tab.",
+  },
+  {
+    key = "dealerCollects",
+    kind = "boolean",
+    default = false,
+    panel = "debts",
+    label = "Dealer collects payments",
+    tooltip = "Match incoming gold to open debts even when the dealer was not the winner.",
+  },
+  {
+    key = "debtOverdueDays",
+    kind = "number",
+    default = 7,
+    min = 1,
+    max = 30,
+    step = 1,
+    panel = "debts",
+    label = "Unpaid deadline (days)",
+    tooltip = "A gold debt that stays unpaid or partial past this many days can be added to the Kurt List.",
+  },
+  {
+    key = "autoAddNonPayers",
+    kind = "boolean",
+    default = true,
+    panel = "debts",
+    label = "Auto-add non-payers to Kurt List",
+    tooltip = "When a debt stays unpaid past the deadline, add the loser to the Kurt List. Turn this off to use the one-click suggestion instead.",
+  },
+  {
+    key = "announcePayments",
+    kind = "boolean",
+    default = false,
+    panel = "debts",
+    label = "Announce payments publicly",
+    tooltip = "Post a public payment line when flavor lines are on. Off by default.",
   },
   {
     key = "kurtListAnnounce",
@@ -348,6 +384,8 @@ function Settings.Migrate(settings)
     settings = {}
   end
 
+  local previousVersion = tonumber(settings.settingsVersion) or 0
+
   for key, defaultValue in pairs(Settings.DEFAULTS) do
     if settings[key] == nil then
       settings[key] = defaultValue
@@ -359,6 +397,16 @@ function Settings.Migrate(settings)
     settings[key] = Settings.SanitizeValue(key, settings[key])
   end
   sanitizeWindow(settings)
+
+  -- Version 2: the old default was 10000. A later slider-min bug could also
+  -- save 2, the minimum wager. Bump those leftovers to the /roll maximum.
+  -- Leave any other custom wager alone, including a later deliberate 2.
+  if previousVersion < 2 then
+    if settings.defaultWager == Settings.OLD_DEFAULT_WAGER or settings.defaultWager == 2 then
+      settings.defaultWager = Settings.DEFAULTS.defaultWager
+    end
+  end
+
   settings.settingsVersion = Settings.VERSION
   return settings
 end

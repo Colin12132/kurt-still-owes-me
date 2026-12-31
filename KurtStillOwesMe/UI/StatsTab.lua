@@ -5,19 +5,31 @@ local Database = ns.Database
 local Engine = ns.Engine
 local Layout = ns.Layout
 local Stats = ns.Stats
+local Debts = ns.Debts
 local Compat = ns.Compat
 
 local StatsTab = {}
 ns.StatsTab = StatsTab
 
 local PLAYER_COLUMNS = {
-  { key = "name", label = "Player", width = 108 },
-  { key = "wins", label = "W", width = 28 },
-  { key = "losses", label = "L", width = 28 },
-  { key = "games", label = "G", width = 28 },
-  { key = "net", label = "Net", width = 64 },
-  { key = "biggestWin", label = "Best", width = 58 },
-  { key = "funWins", label = "Fun", width = 52 },
+  { key = "name", label = "Player", width = 92 },
+  { key = "wins", label = "W", width = 24 },
+  { key = "losses", label = "L", width = 24 },
+  { key = "games", label = "G", width = 24 },
+  { key = "net", label = "Net", width = 52 },
+  { key = "owed", label = "Owed", width = 48 },
+  { key = "paid", label = "Paid", width = 48 },
+  { key = "biggestWin", label = "Best", width = 48 },
+  { key = "funWins", label = "Fun", width = 44 },
+}
+
+local DEBT_COLUMNS = {
+  { key = "id", label = "Id", width = 58 },
+  { key = "loser", label = "Loser", width = 88 },
+  { key = "winner", label = "Winner", width = 88 },
+  { key = "owed", label = "Owed", width = 52 },
+  { key = "paid", label = "Paid", width = 48 },
+  { key = "status", label = "Status", width = 78 },
 }
 
 local HISTORY_COLUMNS = {
@@ -64,6 +76,9 @@ local function playerCell(row, key)
   if key == "funWins" then
     return tostring(row.funWins or 0) .. "/" .. tostring(row.funLosses or 0)
   end
+  if key == "owed" or key == "paid" then
+    return Engine.FormatGold(row[key] or 0)
+  end
   if row.legacy and (key == "wins" or key == "losses" or key == "games") then
     return "—"
   end
@@ -102,7 +117,39 @@ local function columnsForView()
   if sortState.view == "history" then
     return HISTORY_COLUMNS
   end
+  if sortState.view == "debts" then
+    return DEBT_COLUMNS
+  end
   return PLAYER_COLUMNS
+end
+
+local function debtCell(debt, key)
+  if key == "id" then
+    return debt.id or ""
+  end
+  if key == "loser" then
+    return debt.loser or ""
+  end
+  if key == "winner" then
+    return debt.winner or ""
+  end
+  if key == "owed" then
+    return Engine.FormatGold(Debts and Debts.Remaining(debt) or 0)
+  end
+  if key == "paid" then
+    return Engine.FormatGold(debt.paid or 0)
+  end
+  if key == "status" then
+    local status = debt.status or ""
+    if debt.dealerOverride then
+      status = status .. " *"
+    end
+    if debt.pendingMail then
+      status = status .. " mail"
+    end
+    return status
+  end
+  return ""
 end
 
 local function initStatsRow(row, data)
@@ -110,7 +157,7 @@ local function initStatsRow(row, data)
   if not row.cells then
     row.cells = {}
     local previous
-    for i = 1, 7 do
+    for i = 1, 9 do
       local cell = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
       cell:SetJustifyH(i == 1 and "LEFT" or "RIGHT")
       if i == 1 then
@@ -137,9 +184,18 @@ local function initStatsRow(row, data)
   end
   row.playerName = data.playerName
   row.net = data.net
+  row.debtId = data.debtId
+  row.debtLoser = data.debtLoser
   row:EnableMouse(true)
   row:SetScript("OnMouseUp", function(self, button)
-    if button == "RightButton" and self.playerName and (tonumber(self.net) or 0) < 0 and ns.Controller then
+    if button ~= "RightButton" or not ns.Controller then
+      return
+    end
+    if self.debtId then
+      StatsTab.ShowDebtMenu(self, self.debtId, self.debtLoser)
+      return
+    end
+    if self.playerName and (tonumber(self.net) or 0) < 0 then
       ns.Controller.KurtListAdd(self.playerName, "Didn't pay")
     end
   end)
@@ -180,11 +236,74 @@ local function makeHeaderButton(parent, column, onClick)
   button:SetScript("OnClick", onClick)
   local label = button:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
   label:SetAllPoints()
-  local leftAligned = column.key == "name" or column.key == "date" or column.key == "kind" or column.key == "winner" or column.key == "loser"
+  local leftAligned = column.key == "name" or column.key == "date" or column.key == "kind" or column.key == "winner" or column.key == "loser" or column.key == "id" or column.key == "status"
   label:SetJustifyH(leftAligned and "LEFT" or "RIGHT")
   button.label = label
   button.columnKey = column.key
   return button
+end
+
+function StatsTab.ShowDebtMenu(anchor, debtId, loser)
+  local menu = StatsTab.debtMenu
+  if not menu then
+    menu = CreateFrame("Frame", "KSOMDebtMenu", UIParent, BackdropTemplateMixin and "BackdropTemplate" or nil)
+    menu:SetSize(160, 168)
+    menu:SetFrameStrata("FULLSCREEN_DIALOG")
+    if menu.SetBackdrop then
+      menu:SetBackdrop({
+        bgFile = "Interface\\Buttons\\WHITE8X8",
+        edgeFile = "Interface\\Buttons\\WHITE8X8",
+        edgeSize = 1,
+      })
+      menu:SetBackdropColor(0.05, 0.07, 0.06, 0.96)
+      menu:SetBackdropBorderColor(0.18, 0.55, 0.32, 1)
+    end
+    local labels = {
+      { text = "Mark paid", action = "paid" },
+      { text = "Mark unpaid", action = "unpaid" },
+      { text = "Forgive", action = "forgiven" },
+      { text = "They paid me", action = "confirm" },
+      { text = "Never auto-ban", action = "never" },
+      { text = "Add to Kurt List", action = "ban" },
+    }
+    menu.buttons = {}
+    for i = 1, #labels do
+      local button = CreateFrame("Button", nil, menu, "UIPanelButtonTemplate")
+      button:SetSize(148, 22)
+      button:SetPoint("TOP", 0, -6 - (i - 1) * 26)
+      button:SetText(labels[i].text)
+      button.action = labels[i].action
+      button:SetScript("OnClick", function(self)
+        local controller = ns.Controller
+        if not controller then
+          menu:Hide()
+          return
+        end
+        if self.action == "paid" then
+          controller.SetDebtStatus(menu.debtId, Debts.STATUS.PAID)
+        elseif self.action == "unpaid" then
+          controller.SetDebtStatus(menu.debtId, Debts.STATUS.UNPAID)
+        elseif self.action == "forgiven" then
+          controller.SetDebtStatus(menu.debtId, Debts.STATUS.FORGIVEN)
+        elseif self.action == "confirm" then
+          controller.ConfirmPaid(menu.debtId)
+        elseif self.action == "never" then
+          controller.SetNeverAutoBan(menu.loser, true)
+        elseif self.action == "ban" then
+          controller.KurtListAdd(menu.loser, "Didn't pay")
+        end
+        menu:Hide()
+      end)
+      menu.buttons[i] = button
+    end
+    menu:Hide()
+    StatsTab.debtMenu = menu
+  end
+  menu.debtId = debtId
+  menu.loser = loser
+  menu:ClearAllPoints()
+  menu:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", 0, 0)
+  menu:Show()
 end
 
 function StatsTab.Create(frame)
@@ -193,7 +312,7 @@ function StatsTab.Create(frame)
   end
 
   local panel = CreateFrame("Frame", nil, frame)
-  panel:SetPoint("TOPLEFT", frame, "TOPLEFT", 12, -(32 + Layout.TAB_HEIGHT))
+  panel:SetPoint("TOPLEFT", frame, "TOPLEFT", 12, -Layout.CONTENT_TOP)
   panel:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -12, 12)
   panel:Hide()
   frame.statsPanel = panel
@@ -226,6 +345,32 @@ function StatsTab.Create(frame)
     StatsTab.Refresh(frame)
   end)
   panel.historyButton = historyButton
+
+  local debtsButton = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
+  debtsButton:SetSize(80, 20)
+  debtsButton:SetPoint("LEFT", historyButton, "RIGHT", 6, 0)
+  debtsButton:SetText("Debts")
+  debtsButton:SetScript("OnClick", function()
+    sortState.view = "debts"
+    StatsTab.Refresh(frame)
+  end)
+  panel.debtsButton = debtsButton
+
+  local promptButton = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
+  promptButton:SetSize(220, 20)
+  promptButton:SetPoint("LEFT", debtsButton, "RIGHT", 8, 0)
+  promptButton:SetText("Remove from Kurt List")
+  promptButton:Hide()
+  promptButton:SetScript("OnClick", function()
+    if ns.pendingKurtListRemoval and ns.Controller then
+      ns.Controller.KurtListRemove(ns.pendingKurtListRemoval)
+    elseif ns.pendingKurtListAdds and ns.pendingKurtListAdds[1] and ns.Controller then
+      local debt = ns.pendingKurtListAdds[1]
+      ns.Controller.AcceptKurtListSuggestion(debt.loser, Debts and Debts.AutoAddReason(debt) or "Didn't pay")
+    end
+    StatsTab.Refresh(frame)
+  end)
+  panel.promptButton = promptButton
 
   local header = CreateFrame("Frame", nil, panel)
   header:SetPoint("TOPLEFT", playersButton, "BOTTOMLEFT", 0, -6)
@@ -321,7 +466,7 @@ local function rebuildHeaders(panel, frame)
             sortState.historyKey = self.columnKey
             sortState.historyDesc = self.columnKey ~= "date" and self.columnKey ~= "kind"
           end
-        else
+        elseif sortState.view == "players" then
           if sortState.playerKey == self.columnKey then
             sortState.playerDesc = not sortState.playerDesc
           else
@@ -343,7 +488,7 @@ local function rebuildHeaders(panel, frame)
     local marker = ""
     if sortState.view == "history" and sortState.historyKey == column.key then
       marker = sortState.historyDesc and " v" or " ^"
-    elseif sortState.view ~= "history" and sortState.playerKey == column.key then
+    elseif sortState.view == "players" and sortState.playerKey == column.key then
       marker = sortState.playerDesc and " v" or " ^"
     end
     button.label:SetText(column.label .. marker)
@@ -366,9 +511,37 @@ function StatsTab.Refresh(frame)
 
   rebuildHeaders(panel, frame)
 
+  if panel.promptButton then
+    if ns.pendingKurtListRemoval then
+      panel.promptButton:SetText("Remove " .. ns.pendingKurtListRemoval)
+      panel.promptButton:Show()
+    elseif ns.pendingKurtListAdds and ns.pendingKurtListAdds[1] then
+      panel.promptButton:SetText("Add " .. ns.pendingKurtListAdds[1].loser)
+      panel.promptButton:Show()
+    else
+      panel.promptButton:Hide()
+    end
+  end
+
   local rows = {}
   local columns = columnsForView()
-  if sortState.view == "history" then
+  local debtTotals = Debts and Debts.PlayerTotals(Database.Debts(), ns.Controller and ns.Controller.DealerRealm and ns.Controller.DealerRealm()) or {}
+  if sortState.view == "debts" then
+    local debts = Database.Debts()
+    for i = 1, #debts do
+      local debt = debts[i]
+      local cells = {}
+      for c = 1, #columns do
+        cells[c] = debtCell(debt, columns[c].key)
+      end
+      rows[i] = {
+        cells = cells,
+        columns = columns,
+        debtId = debt.id,
+        debtLoser = debt.loser,
+      }
+    end
+  elseif sortState.view == "history" then
     local history = Stats.SortHistory(view.history, sortState.historyKey, sortState.historyDesc)
     for i = 1, #history do
       local entry = history[i]
@@ -387,6 +560,10 @@ function StatsTab.Refresh(frame)
     local players = Stats.SortRows(view.rows, sortState.playerKey, sortState.playerDesc)
     for i = 1, #players do
       local player = players[i]
+      local key = Debts and Debts.NameKey(player.name, ns.Controller and ns.Controller.DealerRealm and ns.Controller.DealerRealm()) or player.name
+      local totals = debtTotals[key] or {}
+      player.owed = totals.owed or 0
+      player.paid = totals.paid or 0
       local cells = {}
       for c = 1, #columns do
         cells[c] = playerCell(player, columns[c].key)

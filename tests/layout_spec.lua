@@ -46,7 +46,10 @@ do
   ok("minimum height leaves room for status and buttons", Layout.HasRoomForStatusAndButtons(Layout.MIN_HEIGHT))
   ok("default list is taller than the minimum list", Layout.EstimatedListHeight(Layout.DEFAULT_HEIGHT) > Layout.MinListHeight())
   ok("default window is taller than the old overlapping 520px layout", Layout.DEFAULT_HEIGHT > 520)
-  ok("minimum height leaves room for the tab bar", Layout.MIN_HEIGHT >= 470)
+  ok("minimum height no longer reserves interior space for the tabs", Layout.MIN_HEIGHT == 440)
+  ok("tabs hang below the frame", Layout.TAB_BOTTOM_OVERLAP >= 0)
+  ok("content starts under the title bar", Layout.CONTENT_TOP == 32)
+  eq("header no longer includes the old top tab row", Layout.HEADER_BOTTOM, 200)
   eq("unknown tab normalizes to dealer", Layout.NormalizeTab("bags"), "dealer")
   eq("stats tab stays selected", Layout.NormalizeTab("stats"), "stats")
   eq("kurt list tab stays selected", Layout.NormalizeTab("kurtlist"), "kurtlist")
@@ -90,11 +93,11 @@ do
 
   maxWidth, maxHeight = Layout.MaxSizeForScreen(600, 500)
   eq("medium UIParent caps width with margin", maxWidth, 560)
-  eq("medium UIParent caps height with margin", maxHeight, Layout.MIN_HEIGHT)
+  eq("medium UIParent caps height with margin", maxHeight, 460)
 
   local width, height = Layout.ClampSize(Layout.DEFAULT_WIDTH, Layout.DEFAULT_HEIGHT, Layout.MaxSizeForScreen(600, 500))
   eq("default width shrinks on a small UIParent", width, 480)
-  eq("default height shrinks on a small UIParent", height, Layout.MIN_HEIGHT)
+  eq("default height shrinks on a small UIParent", height, 460)
 end
 
 -- Visible rows and scrollbar need
