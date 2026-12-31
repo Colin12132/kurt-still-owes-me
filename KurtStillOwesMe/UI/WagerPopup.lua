@@ -251,6 +251,9 @@ function WagerPopup.Create()
   end
   frame:SetScript("OnHide", function()
     closedForRound = true
+    if ns.SimulateUI and ns.SimulateUI.IsActive and ns.SimulateUI.IsActive() and ns.SimulateUI.EndSimulation then
+      ns.SimulateUI.EndSimulation("quiet")
+    end
   end)
   restorePosition()
 

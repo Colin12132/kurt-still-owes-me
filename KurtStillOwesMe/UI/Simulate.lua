@@ -35,10 +35,10 @@ end
 
 local function refresh()
   syncGambler()
-  if view == "dealer" and ns.UI and ns.UI.Refresh then
+  if ns.UI and ns.UI.Refresh then
     ns.UI.Refresh()
   end
-  if view == "gambler" and ns.GamblerUI and ns.GamblerUI.Refresh then
+  if ns.GamblerUI and ns.GamblerUI.Refresh then
     ns.GamblerUI.Refresh()
   end
   if ns.WagerPopup and ns.WagerPopup.Refresh then
@@ -46,8 +46,43 @@ local function refresh()
   end
 end
 
+local ending = false
+Runner.holdTabEnd = false
+
+function Runner.EndSimulation(reason)
+  if ending then
+    return
+  end
+  if not sim and not (ns.gamblerSession and ns.gamblerSession.simulation) then
+    return
+  end
+  ending = true
+  generation = generation + 1
+  if sim and sim.engine then
+    sim.engine:Reset()
+  end
+  sim = nil
+  if ns.gamblerSession and ns.gamblerSession.simulation then
+    ns.gamblerSession = ns.Gambler and ns.Gambler.NewSession and ns.Gambler.NewSession() or { active = false, state = "idle" }
+  end
+  if ns.WagerPopup and ns.WagerPopup.GetFrame and ns.WagerPopup.GetFrame() then
+    ns.WagerPopup.GetFrame():Hide()
+  end
+  if reason ~= "finished" and _G.KSOMWinnerPopup then
+    _G.KSOMWinnerPopup:Hide()
+  end
+  if reason ~= "quiet" then
+    printSim(reason == "finished" and "Finished. Dealer controls restored." or "Stopped.")
+  end
+  refresh()
+  if ns.UI and ns.UI.RefreshDealerControls then
+    ns.UI.RefreshDealerControls()
+  end
+  ending = false
+end
+
 function Runner.IsActive()
-  return sim ~= nil and sim.engine ~= nil and sim.engine:GetState() ~= "IDLE"
+  return sim ~= nil and sim.engine ~= nil
 end
 
 function Runner.Engine()
@@ -124,7 +159,7 @@ local function finishIfDone()
   if ns.WinnerPopup and ns.WinnerPopup.ShowResult and result then
     ns.WinnerPopup.ShowResult(result)
   end
-  refresh()
+  Runner.EndSimulation("finished")
 end
 
 local function nextBotName(engine)
@@ -202,22 +237,7 @@ function Runner.DealerRoll()
 end
 
 function Runner.Stop()
-  generation = generation + 1
-  if sim and sim.engine then
-    sim.engine:Reset()
-  end
-  sim = nil
-  if ns.gamblerSession and ns.gamblerSession.simulation then
-    ns.gamblerSession = ns.Gambler and ns.Gambler.NewSession and ns.Gambler.NewSession() or ns.gamblerSession
-  end
-  if ns.WagerPopup and ns.WagerPopup.GetFrame and ns.WagerPopup.GetFrame() then
-    ns.WagerPopup.GetFrame():Hide()
-  end
-  if _G.KSOMWinnerPopup then
-    _G.KSOMWinnerPopup:Hide()
-  end
-  printSim("Stopped.")
-  refresh()
+  Runner.EndSimulation("stopped")
 end
 
 function Runner.Start()
@@ -227,7 +247,7 @@ function Runner.Start()
     return false
   end
   if Runner.IsActive() then
-    Runner.Stop()
+    Runner.EndSimulation("quiet")
   end
   generation = generation + 1
   local token = generation
@@ -251,7 +271,9 @@ function Runner.Start()
   sim = { engine = engine, bots = botCount }
   printSim("Local round started as " .. (view == "dealer" and "Dealer" or "Gambler") .. ". No chat, stats, or debts will be saved.")
   if view == "gambler" and ns.UI and ns.UI.SelectTab then
+    Runner.holdTabEnd = true
     ns.UI.SelectTab("gambler")
+    Runner.holdTabEnd = false
   end
   if ns.WagerPopup and ns.WagerPopup.RoundOpened then
     ns.WagerPopup.RoundOpened()
@@ -282,6 +304,7 @@ function Runner.Start()
     local started, startErr = engine:StartRolls()
     if not started then
       printSim(startErr or "Could not start rolls.")
+      Runner.EndSimulation("error")
       return
     end
     printSim("Entries closed. Click the dice to roll.")

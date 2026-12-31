@@ -98,6 +98,9 @@ end
 
 local function applyDraft()
   local settings = Database.Settings()
+  if draft.showMinimapButton == nil then
+    draft.showMinimapButton = true
+  end
   for key, value in pairs(draft) do
     settings[key] = value
   end
@@ -241,7 +244,7 @@ local function render()
     label("Gambler nickname", -48)
     frame.nickBox = edit(draft.gamblerNickname, -68, CharStore.NICKNAME_MAX)
     frame.popupCheck = check("Wager pop-up", draft.showWagerPopup, -100)
-    frame.minimapCheck = check("Minimap button", draft.showMinimapButton, -128)
+    frame.minimapCheck = check("Show minimap button", draft.showMinimapButton ~= false, -128)
     return
   end
   if step == 4 then

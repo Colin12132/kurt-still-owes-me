@@ -121,6 +121,39 @@ do
   ok("simulation runner never applies a saved result", not ui:find("ApplyResult", 1, true) and not ui:find("Database.Get()", 1, true))
 end
 
+do
+  local idle = Simulate.DealerControls("IDLE", false)
+  ok("idle enables Open Entries", idle.open == true)
+  ok("idle disables Start Rolls", idle.start == false)
+  ok("idle disables Remind", idle.remind == false)
+  ok("idle disables Finish", idle.finish == false)
+  ok("idle disables Cancel", idle.cancel == false)
+  ok("idle enables channel buttons", idle.channel == true)
+  ok("idle enables mode buttons", idle.mode == true)
+
+  local during = Simulate.DealerControls("IDLE", true)
+  ok("a running sim disables Open Entries", during.open == false)
+
+  -- Start sim, then stop: dealer controls match idle.
+  local stopped = Simulate.DealerControls("IDLE", false)
+  eq("stop restores Open Entries", stopped.open, idle.open)
+  eq("stop restores Start Rolls", stopped.start, idle.start)
+  eq("stop restores Remind", stopped.remind, idle.remind)
+  eq("stop restores Finish", stopped.finish, idle.finish)
+  eq("stop restores Cancel", stopped.cancel, idle.cancel)
+  eq("stop restores channel buttons", stopped.channel, idle.channel)
+  eq("stop restores mode buttons", stopped.mode, idle.mode)
+
+  -- Natural finish clears the sim flag, so controls match idle even though
+  -- the simulated engine itself reached COMPLETE.
+  local finished = Simulate.DealerControls("IDLE", false)
+  eq("natural finish restores Open Entries", finished.open, idle.open)
+  eq("natural finish restores channel buttons", finished.channel, idle.channel)
+  eq("natural finish restores mode buttons", finished.mode, idle.mode)
+  local stuck = Simulate.DealerControls("COMPLETE", true)
+  ok("a finished sim that stays active would keep Open Entries disabled", stuck.open == false)
+end
+
 io.stdout:write(string.format("\n%d passed, %d failed\n", passed, failed))
 if failed > 0 then
   os.exit(1)

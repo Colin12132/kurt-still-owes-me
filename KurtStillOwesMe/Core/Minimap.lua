@@ -74,6 +74,46 @@ function Minimap.EnsureDb(settings)
   return db
 end
 
+-- One-time restore for saves whose minimap button was hidden by the
+-- per-character settings split. Later deliberate hides stay hidden.
+function Minimap.MigrateShow(accountSettings, charDb)
+  accountSettings = accountSettings or {}
+  if accountSettings.minimapShowMigrated then
+    return false
+  end
+  accountSettings.showMinimapButton = true
+  if type(charDb) == "table" then
+    charDb.showMinimapButton = true
+  end
+  accountSettings.minimapShowMigrated = true
+  Minimap.EnsureDb(accountSettings)
+  return true
+end
+
+function Minimap.Shown(settings)
+  settings = settings or {}
+  return settings.showMinimapButton ~= false
+end
+
+-- Keep a scaled button on the minimap edge. Scale grows the button, so the
+-- orbit radius shrinks by the extra half-size instead of letting it drift off.
+function Minimap.ScaledRadius(minimapRadius, uiScale)
+  minimapRadius = tonumber(minimapRadius) or Minimap.DEFAULT_RADIUS
+  uiScale = tonumber(uiScale) or 1
+  if uiScale < 0.75 then
+    uiScale = 0.75
+  end
+  if uiScale > 2 then
+    uiScale = 2
+  end
+  local extra = 16 * (uiScale - 1)
+  local radius = minimapRadius - extra
+  if radius < 40 then
+    radius = 40
+  end
+  return radius
+end
+
 local addonName, ns = ...
 if type(ns) == "table" then
   ns.Minimap = Minimap

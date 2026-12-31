@@ -296,6 +296,55 @@ function UI.RefreshSubtitle()
   frame.subtitle:SetShown(dealerTab)
 end
 
+local function refreshDealerButtons()
+  if not frame or not ns.engine then
+    return
+  end
+  local simActive = ns.SimulateUI and ns.SimulateUI.IsActive and ns.SimulateUI.IsActive()
+  local state = ns.engine:GetState()
+  local controls = ns.Simulate and ns.Simulate.DealerControls and ns.Simulate.DealerControls(state, simActive)
+  if not controls then
+    return
+  end
+  if simActive then
+    setButtonEnabled(frame.openButton, false)
+    setButtonEnabled(frame.startButton, false)
+    setButtonEnabled(frame.remindButton, false)
+    setButtonEnabled(frame.finishButton, false)
+    setButtonEnabled(frame.cancelButton, false)
+  else
+    setButtonEnabled(frame.openButton, actionEnabled(controls.open, "open"))
+    setButtonEnabled(frame.startButton, actionEnabled(controls.start, "start"))
+    setButtonEnabled(frame.remindButton, actionEnabled(controls.remind, "remind"))
+    setButtonEnabled(frame.finishButton, actionEnabled(controls.finish, "finish"))
+    setButtonEnabled(frame.cancelButton, actionEnabled(controls.cancel, "cancel"))
+  end
+  if frame.highLowButton then
+    setButtonEnabled(frame.highLowButton, controls.mode and not simActive)
+  end
+  if frame.deathrollButton then
+    setButtonEnabled(frame.deathrollButton, controls.mode and not simActive)
+  end
+  if frame.channelButtons then
+    for i = 1, #frame.channelButtons do
+      setButtonEnabled(frame.channelButtons[i], controls.channel and not simActive)
+    end
+  end
+  if frame.simulateButton then
+    setButtonEnabled(frame.simulateButton, controls.simulate)
+    setButtonEnabled(frame.simViewButton, not simActive)
+    setButtonEnabled(frame.botMinus, not simActive)
+    setButtonEnabled(frame.botPlus, not simActive)
+    if frame.stopSimButton then
+      frame.stopSimButton:SetShown(simActive and true or false)
+    end
+  end
+end
+
+function UI.RefreshDealerControls()
+  refreshDealerButtons()
+end
+
 function UI.Refresh()
   if not frame or not ns.engine then
     return
@@ -303,6 +352,7 @@ function UI.Refresh()
 
   UI.RefreshSubtitle()
   UI.RefreshPersona()
+  refreshDealerButtons()
   local selectedTab = Layout.NormalizeTab(Database.Settings().lastTab)
   if selectedTab == "stats" then
     if StatsTab and StatsTab.Refresh then
@@ -405,23 +455,28 @@ function UI.Refresh()
   refreshEntrants(entrants)
   frame.footer:SetText(footerText(snapshot, entrants))
 
-  local idleOrDone = snapshot.state == "IDLE" or snapshot.state == "COMPLETE"
-  setButtonEnabled(frame.openButton, actionEnabled(idleOrDone, "open"))
-  setButtonEnabled(frame.startButton, actionEnabled(snapshot.state == "ACCEPTING_ENTRIES" and #entrants >= 1, "start"))
-  setButtonEnabled(frame.remindButton, actionEnabled(snapshot.state == "ROLLING" or snapshot.state == "TIEBREAKER", "remind"))
-  setButtonEnabled(frame.finishButton, actionEnabled(snapshot.state == "ROLLING" or snapshot.state == "TIEBREAKER", "finish"))
-  setButtonEnabled(frame.cancelButton, actionEnabled(not idleOrDone, "cancel"))
   local simActive = ns.SimulateUI and ns.SimulateUI.IsActive and ns.SimulateUI.IsActive()
-  local realActive = ns.Simulate and ns.Simulate.RealRoundActive and ns.Simulate.RealRoundActive(ns.engine:GetState())
+  local controls = ns.Simulate and ns.Simulate.DealerControls and ns.Simulate.DealerControls(ns.engine:GetState(), simActive)
+  local idleOrDone = snapshot.state == "IDLE" or snapshot.state == "COMPLETE"
+  if simActive then
+    setButtonEnabled(frame.openButton, false)
+    setButtonEnabled(frame.startButton, false)
+    setButtonEnabled(frame.remindButton, false)
+    setButtonEnabled(frame.finishButton, false)
+    setButtonEnabled(frame.cancelButton, false)
+  else
+    setButtonEnabled(frame.openButton, actionEnabled(controls and controls.open or idleOrDone, "open"))
+    setButtonEnabled(frame.startButton, actionEnabled(snapshot.state == "ACCEPTING_ENTRIES" and #entrants >= 1, "start"))
+    setButtonEnabled(frame.remindButton, actionEnabled(snapshot.state == "ROLLING" or snapshot.state == "TIEBREAKER", "remind"))
+    setButtonEnabled(frame.finishButton, actionEnabled(snapshot.state == "ROLLING" or snapshot.state == "TIEBREAKER", "finish"))
+    setButtonEnabled(frame.cancelButton, actionEnabled(not idleOrDone, "cancel"))
+  end
   if frame.simulateButton then
-    setButtonEnabled(frame.simulateButton, not realActive and not simActive)
+    setButtonEnabled(frame.simulateButton, controls and controls.simulate)
     setButtonEnabled(frame.simViewButton, not simActive)
     setButtonEnabled(frame.botMinus, not simActive)
     setButtonEnabled(frame.botPlus, not simActive)
     frame.stopSimButton:SetShown(simActive and true or false)
-    if simActive then
-      setButtonEnabled(frame.openButton, false)
-    end
   end
   if frame.tabButton then
     local settings = Database.Settings()
@@ -578,6 +633,9 @@ function UI.Create()
   frame:HookScript("OnHide", function()
     if Menus and Menus.CloseAll then
       Menus.CloseAll()
+    end
+    if ns.SimulateUI and ns.SimulateUI.EndSimulation then
+      ns.SimulateUI.EndSimulation("quiet")
     end
   end)
   frame:Hide()
@@ -1108,6 +1166,9 @@ function UI.SelectTab(tab)
     Menus.CloseAll()
   end
   tab = Layout.NormalizeTab(tab)
+  if ns.SimulateUI and ns.SimulateUI.IsActive and ns.SimulateUI.IsActive() and not ns.SimulateUI.holdTabEnd and ns.SimulateUI.EndSimulation then
+    ns.SimulateUI.EndSimulation("quiet")
+  end
   Database.Settings().lastTab = tab
   local dealer = tab == "dealer"
   setDealerShown(dealer)

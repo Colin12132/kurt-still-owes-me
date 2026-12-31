@@ -39,6 +39,24 @@ function Simulate.RealRoundActive(state)
   return state == "ACCEPTING_ENTRIES" or state == "ROLLING" or state == "TIEBREAKER"
 end
 
+-- Dealer button enablement for a real engine state. A live simulation forces
+-- Open Entries off; after the sim ends, simActive is false and idle rules apply.
+function Simulate.DealerControls(state, simActive)
+  state = state or "IDLE"
+  local idleOrDone = state == "IDLE" or state == "COMPLETE"
+  local locked = state ~= "IDLE" and state ~= "COMPLETE"
+  return {
+    open = idleOrDone and not simActive,
+    start = state == "ACCEPTING_ENTRIES",
+    remind = state == "ROLLING" or state == "TIEBREAKER",
+    finish = state == "ROLLING" or state == "TIEBREAKER",
+    cancel = not idleOrDone,
+    channel = not locked,
+    mode = not locked,
+    simulate = not simActive and not Simulate.RealRoundActive(state),
+  }
+end
+
 -- The dealer's simulated roll is always 67.
 -- If 67 is above the current range max, clamp to that max so the roll stays legal.
 -- Deathroll example: once the current max is below 67, the dealer roll becomes that max.

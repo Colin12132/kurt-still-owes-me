@@ -202,7 +202,14 @@ In-game checks for Simulate and the dice button:
 - Simulate as Gambler opens the Gambler tab and wager pop-up. Entries open, you join, entries close, and the dice lights up. Clicking it records a local 67 with no `/roll` and no chat. Bots then fill in about 0.7 seconds apart. The winner pop-up shows **SIMULATION**.
 - With 0 bots, you are the only entrant and you win. Stats, history, tabs, and the ban list do not change.
 - Simulate as Dealer runs the same flow on the dealer windows. **Stop sim** closes the pop-ups.
+- After Stop, natural finish, closing a sim pop-up, switching tabs, or closing the main window, dealer buttons return to idle: **Open Entries** enabled, **Start Rolls**, **Remind**, **Finish**, and **Cancel** disabled, channel and mode buttons enabled. The Gambler dice button is no longer highlighted.
 - In a real round, the dice button uses the group-loot dice art, shows **Roll** under it, and the tooltip says `Roll 1-<max>`.
+
+In-game checks for the minimap button:
+- After login, the gold coin button is on the minimap for both Dealer and Gambler.
+- Settings **Show minimap button** hides and shows it immediately. `/ksom minimap` toggles the same setting.
+- The setup wizard checkbox writes that same setting.
+- Drag the button around the minimap edge. `/reload` keeps that position. Changing UI scale keeps the button on the edge.
 
 In-game checks for the Stats ticker chart:
 - Open **Stats**. The cumulative net chart is a line with a shaded fill, green when the selected range is up and red when it is down.
