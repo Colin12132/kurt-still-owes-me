@@ -27,12 +27,20 @@ Announcer.FLAVOR = {
     "Kurt: Somebody still owes the table a roll.",
     "Kurt: Bro that wasn't my starsplinter",
     "Kurt: Dude I never get hit by those",
+    "Kurt: I swear that guy is trolling",
+    "Kurt: I cant make it to raid new WOOF patch just dropped",
+    "Kurt: Im telling you man that guy T-Boned me. I'm in the hospital rn",
+    "Kurt: THIS GUYS TROLLING",
     "Kurt: Roll already. Kurt is not waiting forever.",
   },
   payout = {
     "Kurt: Pay up. Funny how that works.",
     "Kurt: Bro that wasn't my starsplinter",
     "Kurt: Dude I never get hit by those",
+    "Kurt: I swear that guy is trolling",
+    "Kurt: I cant make it to raid new WOOF patch just dropped",
+    "Kurt: Im telling you man that guy T-Boned me. I'm in the hospital rn",
+    "Kurt: THIS GUYS TROLLING",
     "Kurt: Loser pays. Kurt collects. Eventually.",
   },
   push = {
@@ -69,12 +77,20 @@ Announcer.FLAVOR = {
     "Kurt: Somebody still owes the table a roll.",
     "Kurt: Bro that wasn't my starsplinter",
     "Kurt: Dude I never get hit by those",
+    "Kurt: I swear that guy is trolling",
+    "Kurt: I cant make it to raid new WOOF patch just dropped",
+    "Kurt: Im telling you man that guy T-Boned me. I'm in the hospital rn",
+    "Kurt: THIS GUYS TROLLING",
     "Kurt: Roll already. Kurt is not waiting forever.",
   },
   fun_payout = {
     "Kurt: Winner takes the brag. Nobody pays.",
     "Kurt: Bro that wasn't my starsplinter",
     "Kurt: Dude I never get hit by those",
+    "Kurt: I swear that guy is trolling",
+    "Kurt: I cant make it to raid new WOOF patch just dropped",
+    "Kurt: Im telling you man that guy T-Boned me. I'm in the hospital rn",
+    "Kurt: THIS GUYS TROLLING",
     "Kurt: Glory is free. Kurt likes free.",
   },
   fun_push = {
@@ -126,9 +142,34 @@ Announcer.FLAVOR = {
 }
 
 local lastFlavor = {}
+local flavorBags = {}
 
 function Announcer.ResetFlavorMemory()
   lastFlavor = {}
+  flavorBags = {}
+end
+
+local function randomIndex(randomFn, limit)
+  local index = randomFn(limit)
+  if type(index) ~= "number" or index < 1 or index > limit then
+    return 1
+  end
+  return math.floor(index)
+end
+
+local function refillFlavorBag(key, pool, randomFn)
+  local bag = {}
+  for i = 1, #pool do
+    bag[i] = pool[i]
+  end
+  for i = #bag, 2, -1 do
+    local j = randomIndex(randomFn, i)
+    bag[i], bag[j] = bag[j], bag[i]
+  end
+  if #bag > 1 and bag[#bag] == lastFlavor[key] then
+    bag[#bag], bag[1] = bag[1], bag[#bag]
+  end
+  flavorBags[key] = bag
 end
 
 function Announcer.PickFlavor(key, randomFn)
@@ -136,27 +177,23 @@ function Announcer.PickFlavor(key, randomFn)
   if type(pool) ~= "table" or #pool == 0 then
     return nil
   end
+  -- WoW seeds math.random for the session. Do not reseed it here.
+  randomFn = randomFn or math.random
   if #pool == 1 then
     lastFlavor[key] = pool[1]
     return pool[1]
   end
 
-  local choices = {}
-  for i = 1, #pool do
-    if pool[i] ~= lastFlavor[key] then
-      choices[#choices + 1] = pool[i]
-    end
+  local bag = flavorBags[key]
+  if not bag or #bag == 0 then
+    refillFlavorBag(key, pool, randomFn)
+    bag = flavorBags[key]
   end
-  if #choices == 0 then
-    choices = pool
+  local pick = table.remove(bag)
+  if pick == lastFlavor[key] and #bag > 0 then
+    bag[#bag + 1] = pick
+    pick = table.remove(bag, 1)
   end
-
-  randomFn = randomFn or math.random
-  local index = randomFn(#choices)
-  if type(index) ~= "number" or index < 1 or index > #choices then
-    index = 1
-  end
-  local pick = choices[index]
   lastFlavor[key] = pick
   return pick
 end
@@ -526,6 +563,7 @@ function Announcer.Help()
   local lines = {
     "Kurt Owes Me Gold commands:",
     "/ksom or /kurt — toggle the dealer window",
+    "/ksom gambler — open the Gambler window",
     "/ksom start <amount> — open entries",
     "/ksom start fun [range] — open a For Fun round",
     "/ksom roll — close entries and start rolls",

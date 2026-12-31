@@ -173,6 +173,20 @@ Settings.SCHEMA = {
     tooltip = "Show the Kurt Owes Me Gold button on the minimap.",
   },
   {
+    key = "gamblerMode",
+    kind = "boolean",
+    default = true,
+    label = "Gambler mode",
+    tooltip = "Show the Gambler window so you can follow and play a round without typing every command.",
+  },
+  {
+    key = "autoOpenGambler",
+    kind = "boolean",
+    default = true,
+    label = "Auto-open when a game starts",
+    tooltip = "Open the Gambler window when another player's addon opens a game in your group or guild.",
+  },
+  {
     key = "dealerCollects",
     kind = "boolean",
     default = false,

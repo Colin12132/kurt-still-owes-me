@@ -112,12 +112,25 @@ do
   }
   for key, line in pairs(required) do
     ok("keeps original " .. key .. " flavor", poolContains(Announcer.FLAVOR[key], line))
-    ok(key .. " pool has 2 to 4 lines", #Announcer.FLAVOR[key] >= 2 and #Announcer.FLAVOR[key] <= 4)
+    local maxLines = (key == "remind" or key == "payout") and 8 or 4
+    ok(key .. " pool stays within its line budget", #Announcer.FLAVOR[key] >= 2 and #Announcer.FLAVOR[key] <= maxLines)
   end
   ok("owner starsplinter line is in the payout pool", poolContains(Announcer.FLAVOR.payout, "Kurt: Bro that wasn't my starsplinter"))
   ok("owner starsplinter line is in the remind pool", poolContains(Announcer.FLAVOR.remind, "Kurt: Bro that wasn't my starsplinter"))
   ok("owner hit line is in the payout pool", poolContains(Announcer.FLAVOR.payout, "Kurt: Dude I never get hit by those"))
   ok("owner hit line is in the remind pool", poolContains(Announcer.FLAVOR.remind, "Kurt: Dude I never get hit by those"))
+  local ownerLines = {
+    "Kurt: I swear that guy is trolling",
+    "Kurt: I cant make it to raid new WOOF patch just dropped",
+    "Kurt: Im telling you man that guy T-Boned me. I'm in the hospital rn",
+    "Kurt: THIS GUYS TROLLING",
+  }
+  for i = 1, #ownerLines do
+    ok("owner line is in the payout pool: " .. ownerLines[i], poolContains(Announcer.FLAVOR.payout, ownerLines[i]))
+    ok("owner line is in the remind pool: " .. ownerLines[i], poolContains(Announcer.FLAVOR.remind, ownerLines[i]))
+    ok("owner line is in the fun payout pool: " .. ownerLines[i], poolContains(Announcer.FLAVOR.fun_payout, ownerLines[i]))
+    ok("owner line is in the fun remind pool: " .. ownerLines[i], poolContains(Announcer.FLAVOR.fun_remind, ownerLines[i]))
+  end
 end
 
 do
@@ -216,7 +229,8 @@ do
   local funKeys = { "fun_open", "fun_rolls", "fun_remind", "fun_payout", "fun_push", "fun_tie", "fun_cancel", "fun_practice" }
   for i = 1, #funKeys do
     local key = funKeys[i]
-    ok(key .. " pool has 2 to 4 lines", Announcer.FLAVOR[key] and #Announcer.FLAVOR[key] >= 2 and #Announcer.FLAVOR[key] <= 4)
+    local maxLines = (key == "fun_remind" or key == "fun_payout") and 8 or 4
+    ok(key .. " pool stays within its line budget", Announcer.FLAVOR[key] and #Announcer.FLAVOR[key] >= 2 and #Announcer.FLAVOR[key] <= maxLines)
   end
   ok("fun payout pool avoids pay-up gold lines", not poolContains(Announcer.FLAVOR.fun_payout, "Kurt: Pay up. Funny how that works."))
   ok("fun open pool avoids gold-on-the-table lines", not poolContains(Announcer.FLAVOR.fun_open, "Kurt: Gold on the table. Excuses stay outside."))
@@ -243,6 +257,61 @@ do
   local longOpen = Announcer.BuildOpenMessage(1000000, true, false, longName)
   underLimit("longest casino name still fits the open announcement", longOpen)
   ok("long casino name is present in the open announcement", longOpen:find(longName, 1, true) ~= nil)
+end
+
+do
+  local startKeys = {
+    "open",
+    "rolls",
+    "fun_open",
+    "fun_rolls",
+    "death_open",
+    "death_rolls",
+    "practice",
+    "fun_practice",
+    "remind",
+    "payout",
+    "fun_remind",
+    "fun_payout",
+  }
+  for i = 1, #startKeys do
+    local key = startKeys[i]
+    local pool = Announcer.FLAVOR[key]
+    Announcer.ResetFlavorMemory()
+    local seen = {}
+    local previous = nil
+    local repeats = false
+    for _ = 1, #pool do
+      local line = Announcer.PickFlavor(key)
+      if previous and line == previous then
+        repeats = true
+      end
+      seen[line] = true
+      previous = line
+    end
+    local missing = false
+    for j = 1, #pool do
+      if not seen[pool[j]] then
+        missing = true
+      end
+    end
+    ok(key .. " consecutive picks do not repeat", not repeats)
+    ok(key .. " shuffle bag shows every line", not missing)
+    local nextLine = Announcer.PickFlavor(key)
+    ok(key .. " next cycle still avoids the last line", nextLine ~= previous)
+  end
+
+  Announcer.ResetFlavorMemory()
+  local highLowOpen = Announcer.BuildOpenMessage(10000, true, false, "Kurt Owes Me Gold", "highlow")
+  local funOpen = Announcer.BuildOpenMessage(100, true, true, "Kurt Owes Me Gold", "highlow")
+  local deathOpen = Announcer.BuildOpenMessage(10000, true, false, "Kurt Owes Me Gold", "deathroll")
+  ok("high-low open uses a line from the open pool", highLowOpen:find("Kurt:", 1, true) ~= nil)
+  ok("for fun open uses a line from the fun open pool", funOpen:find("Kurt:", 1, true) ~= nil)
+  ok("deathroll open uses a line from the deathroll open pool", deathOpen:find("Kurt:", 1, true) ~= nil)
+  local highLowStart = Announcer.BuildStartMessage(2, 10000, true, false)
+  local funStart = Announcer.BuildStartMessage(2, 100, true, true)
+  ok("high-low roll start uses a Kurt line", highLowStart:find("Kurt:", 1, true) ~= nil)
+  ok("for fun roll start uses a Kurt line", funStart:find("Kurt:", 1, true) ~= nil)
 end
 
 io.stdout:write(string.format("\n%d passed, %d failed\n", passed, failed))

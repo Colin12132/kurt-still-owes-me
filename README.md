@@ -14,8 +14,9 @@ What it does right now:
 - Kurt List for people who don't pay
 - Tracks debts and payments, including trades and mail
 - Minimap button and Addon Compartment entry
+- Gambler window for players who are not dealing
 
-Type `/ksom` to open the dealer window. Left-click the minimap button to toggle it, and right-click to open settings. Drag the button around the minimap edge to move it.
+Type `/ksom` to open the dealer window. Type `/ksom gambler` to open the Gambler window. Left-click the minimap button to open the dealer window while you are dealing, or the Gambler window otherwise. Right-click opens settings. Drag the button around the minimap edge to move it.
 
 I'm a comp sci student, I work full time, and I raid, so updates come when they come. If you have ideas or find a bug, drop a comment. I read all of them.
 
@@ -71,6 +72,7 @@ To enable CurseForge uploads, create the project, put its ID in the TOC as `## X
 | Command | Action |
 | --- | --- |
 | `/ksom` or `/kurt` | Toggle the dealer window |
+| `/ksom gambler` | Open the Gambler window |
 | `/ksom start <amount>` | Open entries for a wager |
 | `/ksom start fun [range]` | Open a For Fun round. The default range is `100`. |
 | `/ksom roll` | Close entries and start rolls |
@@ -92,6 +94,14 @@ To enable CurseForge uploads, create the project, put its ID in the TOC as `## X
 | `/ksom help` | Show command help |
 
 `/kurt` accepts the same subcommands as `/ksom`. `Say` is useful for solo testing. Raid, Party, and Guild are the usual live channels.
+
+## Gambler mode
+
+**Gambler mode** is on by default. When another player's addon opens a game in raid, party, guild, or say, the Gambler window can pop up automatically. **Auto-open when a game starts** controls that popup.
+
+The Gambler window follows the dealer's `[KSOM]` chat lines and the system `/roll` results, so it still works if the dealer is on an older version. It shows the game type, wager or roll range, who is in, each roll as it lands, who still needs to roll, and the winner, loser, and payout. Deathroll shows the turn-by-turn rolls and whose turn it is.
+
+**Join** types `1`, **Opt out** types `-1`, and **Roll** uses `/roll` with the current range, including a deathroll's current max. Those buttons use the same 3-second chat cooldown as the dealer window. The window has no dealer controls. **My Stats** keeps your own wins, losses, gold won, gold lost, and net by game type.
 
 ## Kurt portrait
 
@@ -134,10 +144,11 @@ lua5.1 tests/kurtlist_spec.lua
 lua5.1 tests/debts_spec.lua
 lua5.1 tests/deathroll_spec.lua
 lua5.1 tests/minimap_spec.lua
+lua5.1 tests/gambler_spec.lua
 find KurtStillOwesMe -name '*.lua' -exec luac5.1 -p {} \;
 ```
 
-`Core/Engine.lua`, `Core/Stats.lua`, `Core/KurtList.lua`, `Core/Debts.lua`, `Core/Settings.lua`, `Core/Throttle.lua`, `Core/Minimap.lua`, and `UI/Layout.lua` have no WoW API calls. `Core/Compat.lua` wraps chat, name, and backdrop APIs so other game flavors can be added later.
+`Core/Engine.lua`, `Core/Stats.lua`, `Core/KurtList.lua`, `Core/Debts.lua`, `Core/Settings.lua`, `Core/Throttle.lua`, `Core/Minimap.lua`, `Core/Gambler.lua`, and `UI/Layout.lua` have no WoW API calls. `Core/Compat.lua` wraps chat, name, and backdrop APIs so other game flavors can be added later.
 
 ## Settings
 

@@ -7,6 +7,8 @@ local MinimapMath = ns.Minimap
 local SettingsPanel = ns.SettingsPanel
 local UI = ns.UI
 local Compat = ns.Compat
+local Gambler = ns.Gambler
+local GamblerUI = ns.GamblerUI
 
 local MinimapButton = {}
 ns.MinimapButton = MinimapButton
@@ -24,7 +26,7 @@ local function fillTooltip(tooltip)
     return
   end
   tooltip:AddLine(addonTitle())
-  tooltip:AddLine("Left-click to toggle the dealer window.", 1, 1, 1)
+  tooltip:AddLine("Left-click to open the dealer or Gambler window.", 1, 1, 1)
   tooltip:AddLine("Right-click to open settings.", 1, 1, 1)
 end
 
@@ -33,6 +35,12 @@ local function handleClick(mouseButton)
     if SettingsPanel and SettingsPanel.Open then
       SettingsPanel.Open()
     end
+    return
+  end
+  local dealing = Gambler and Gambler.IsDealing and Gambler.IsDealing(ns.engine)
+  local gamblerOn = Database.Settings().gamblerMode ~= false
+  if not dealing and gamblerOn and GamblerUI and GamblerUI.Toggle then
+    GamblerUI.Toggle()
     return
   end
   if UI and UI.Toggle then

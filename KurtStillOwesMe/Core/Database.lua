@@ -7,6 +7,7 @@ local Stats = ns.Stats or _G.KSOM_Stats
 local KurtList = ns.KurtList or _G.KSOM_KurtList
 local Debts = ns.Debts or _G.KSOM_Debts
 local MinimapMath = ns.Minimap or _G.KSOM_Minimap
+local Gambler = ns.Gambler or _G.KSOM_Gambler
 local Database = {}
 ns.Database = Database
 
@@ -103,6 +104,14 @@ function Database.Init()
     MinimapMath.EnsureDb(db.settings)
   elseif db.settings.minimapAngle == nil then
     db.settings.minimapAngle = 220
+  end
+  if Gambler and Gambler.MigrateStats then
+    db.gamblerStats = Gambler.MigrateStats(db.gamblerStats)
+  else
+    db.gamblerStats = db.gamblerStats or {}
+  end
+  if db.settings.gamblerLastTab ~= "stats" then
+    db.settings.gamblerLastTab = "table"
   end
   -- Session gold is kept in memory for this login / reload cycle.
   ns.session = ns.session or {}
