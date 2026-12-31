@@ -81,6 +81,13 @@ Settings.SCHEMA = {
     label = "Show Kurt portrait",
     tooltip = "Show or hide Kurt's photo in the dealer window.",
   },
+  {
+    key = "announcePlug",
+    kind = "boolean",
+    default = true,
+    label = "CurseForge plug on open",
+    tooltip = "When entries open, also post a short CurseForge download line.",
+  },
 }
 
 -- Saved window placement. These are migrated, but they are not Options controls.

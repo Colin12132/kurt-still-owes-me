@@ -46,8 +46,9 @@ do
   eq("window starts unlocked", Settings.DEFAULTS.lockWindow, false)
   eq("default window scale is 1", Settings.DEFAULTS.windowScale, 1)
   eq("portrait defaults on", Settings.DEFAULTS.showPortrait, true)
+  eq("curseforge plug defaults on", Settings.DEFAULTS.announcePlug, true)
   eq("settings version is 1", Settings.DEFAULTS.settingsVersion, 1)
-  ok("schema is a list the options panel can walk", type(Settings.SCHEMA) == "table" and #Settings.SCHEMA >= 7)
+  ok("schema is a list the options panel can walk", type(Settings.SCHEMA) == "table" and #Settings.SCHEMA >= 8)
 end
 
 do
@@ -59,6 +60,7 @@ do
   eq("empty table gets unlocked window", settings.lockWindow, false)
   eq("empty table gets scale 1", settings.windowScale, 1)
   eq("empty table shows portrait", settings.showPortrait, true)
+  eq("empty table turns the curseforge plug on", settings.announcePlug, true)
   eq("empty table gets centered point", settings.point, "CENTER")
   eq("empty table gets default width", settings.width, 480)
   eq("empty table gets default height", settings.height, 560)
@@ -78,6 +80,9 @@ do
     height = 600,
   })
   eq("existing flavor off is kept", settings.flavor, false)
+
+  local optedOut = Settings.Migrate({ announcePlug = false })
+  eq("existing curseforge plug off is kept", optedOut.announcePlug, false)
   eq("existing guild channel is kept", settings.lastChannel, "GUILD")
   eq("existing wager is kept", settings.defaultWager, 2500)
   eq("existing window point is kept", settings.point, "TOPLEFT")
@@ -87,6 +92,7 @@ do
   eq("missing lock flag is filled for old saves", settings.lockWindow, false)
   eq("missing scale is filled for old saves", settings.windowScale, 1)
   eq("missing portrait flag is filled for old saves", settings.showPortrait, true)
+  eq("missing curseforge plug is filled on for old saves", settings.announcePlug, true)
   eq("migrated save is stamped with current version", settings.settingsVersion, 1)
 end
 

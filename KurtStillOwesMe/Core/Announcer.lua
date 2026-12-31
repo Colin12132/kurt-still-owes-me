@@ -3,10 +3,14 @@ ns = ns or {}
 
 local Compat = ns.Compat
 local Database = ns.Database
-local Engine = ns.Engine
+local Engine = ns.Engine or _G.KSOM_Engine
 
 local Announcer = {}
 ns.Announcer = Announcer
+
+Announcer.CHAT_LIMIT = 255
+Announcer.PLUG_URL = "curseforge.com/wow/addons/kurt-owes-me-gold"
+Announcer.PLUG_MESSAGE = "[KSOM] Like the table? Kurt Owes Me Gold: curseforge.com/wow/addons/kurt-owes-me-gold"
 
 local FLAVOR = {
   open = "Kurt: Step right up, the house is open!",
@@ -45,13 +49,39 @@ function Announcer.Local(message)
   Compat.Print(message)
 end
 
-function Announcer.Open(engine)
-  local gold = Engine.FormatGold(engine.wager)
+function Announcer.BuildOpenMessage(wager, flavorOn)
+  local gold = Engine.FormatGold(wager)
   local message = string.format(
     "[KSOM] Kurt Still Owes Me is open for %sg — type 1 to enter or -1 to opt out.",
     gold
   )
-  Announcer.Send(engine.channel, withFlavor(message, "open"))
+  if flavorOn ~= false then
+    message = message .. " " .. FLAVOR.open
+  end
+  return message
+end
+
+function Announcer.BuildOpenMessages(wager, flavorOn, plugOn)
+  local messages = { Announcer.BuildOpenMessage(wager, flavorOn) }
+  if plugOn ~= false then
+    messages[#messages + 1] = Announcer.PLUG_MESSAGE
+  end
+  return messages
+end
+
+local function plugEnabled()
+  local settings = Database and Database.Settings and Database.Settings()
+  if not settings then
+    return true
+  end
+  return settings.announcePlug ~= false
+end
+
+function Announcer.Open(engine)
+  local messages = Announcer.BuildOpenMessages(engine.wager, flavorEnabled(), plugEnabled())
+  for i = 1, #messages do
+    Announcer.Send(engine.channel, messages[i])
+  end
 end
 
 function Announcer.StartRolls(engine)

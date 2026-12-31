@@ -91,6 +91,7 @@ lua5.1 tests/engine_spec.lua
 lua5.1 tests/layout_spec.lua
 lua5.1 tests/throttle_spec.lua
 lua5.1 tests/settings_spec.lua
+lua5.1 tests/announcer_spec.lua
 find KurtStillOwesMe -name '*.lua' -exec luac5.1 -p {} \;
 ```
 
