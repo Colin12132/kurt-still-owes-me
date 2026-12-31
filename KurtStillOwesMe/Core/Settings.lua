@@ -399,7 +399,7 @@ function Settings.ResolvePortrait(settings, existsFn)
 end
 
 function Settings.WindowTitle(casinoName)
-  return Settings.SanitizeCasinoName(casinoName) .. " - Gambling WoW addon"
+  return Settings.SanitizeCasinoName(casinoName)
 end
 
 local function sanitizeWindow(settings)

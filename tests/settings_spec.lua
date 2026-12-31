@@ -200,7 +200,7 @@ do
 
   local longName = Settings.SanitizeCasinoName(string.rep("A", 40))
   eq("casino name is capped at the max length", #longName, Settings.CASINO_NAME_MAX)
-  eq("window title uses the casino name", Settings.WindowTitle("Lucky Shoe"), "Lucky Shoe - Gambling WoW addon")
+  eq("window title uses the casino name", Settings.WindowTitle("Lucky Shoe"), "Lucky Shoe")
 
   local renamed = Settings.Migrate({
     casinoName = "Kurt Still Owes Me",

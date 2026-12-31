@@ -845,7 +845,7 @@ function UI.ApplyWindowTitle()
     return
   end
   local Settings = ns.Settings
-  local title = "Kurt Owes Me Gold - Gambling WoW addon"
+  local title = "Kurt Owes Me Gold"
   if Settings and Settings.WindowTitle then
     title = Settings.WindowTitle(Database.Settings().casinoName)
   end

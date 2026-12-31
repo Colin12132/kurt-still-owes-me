@@ -1,4 +1,4 @@
-# Kurt Owes Me Gold - Gambling WoW addon
+# Kurt Owes Me Gold
 
 Kurt Owes Me Gold is a gold gambling addon for retail WoW. One person deals, everyone types 1 to get in, and then everybody rolls. The highest roll wins, the lowest roll pays up, and the payout is the difference between the two rolls.
 
@@ -61,7 +61,7 @@ The Kurt List lives on the dealer's machine. Other players cannot add or remove 
 
 ### CurseForge
 
-Once the project is published, install **Kurt Owes Me Gold - Gambling WoW addon** from the CurseForge app. Tagged GitHub releases are packaged with [BigWigsMods/packager](https://github.com/BigWigsMods/packager).
+Once the project is published, install **Kurt Owes Me Gold - Gambling & Deathroll** from the CurseForge app. Tagged GitHub releases are packaged with [BigWigsMods/packager](https://github.com/BigWigsMods/packager).
 
 To enable CurseForge uploads, create the project, put its ID in the TOC as `## X-Curse-Project-ID: <id>`, and add a `CF_API_KEY` repository secret.
 
