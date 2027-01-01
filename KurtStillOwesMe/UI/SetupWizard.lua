@@ -296,7 +296,11 @@ local function capture()
   if frame.nickBox and frame.nickBox:IsShown() then
     draft.gamblerNickname = CharStore.SanitizeNickname(frame.nickBox:GetText())
     draft.showWagerPopup = frame.popupCheck:GetChecked() and true or false
-    draft.showMinimapButton = frame.minimapCheck:GetChecked() and true or false
+    -- Only the gambler step shows this checkbox. A hidden or missing box
+    -- must not write false over a dealer's saved minimap choice.
+    if frame.minimapCheck and frame.minimapCheck:IsShown() then
+      draft.showMinimapButton = frame.minimapCheck:GetChecked() and true or false
+    end
   end
 end
 

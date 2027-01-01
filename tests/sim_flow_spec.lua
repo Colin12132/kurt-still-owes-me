@@ -261,7 +261,11 @@ local function runCase(view, bots)
   if view == "dealer" then
     ns.SimulateUI.PlayerJoin()
   end
-  advance(3)
+  local joinWait = 0.5 + bots * 0.35
+  if joinWait < 3 then
+    joinWait = 3
+  end
+  advance(joinWait)
   local names = ns.SimulateUI.Engine():GetEntrantNames()
   ok(view .. " sim with " .. bots .. " bots has the player", table.concat(names, ","):find("Rubymonk", 1, true) ~= nil)
   eq(view .. " sim with " .. bots .. " bots seats every bot", #names, bots + 1)
@@ -274,7 +278,7 @@ local function runCase(view, bots)
   eq(view .. " sim with " .. bots .. " bots closes entries", ns.SimulateUI.Engine():GetState(), "ROLLING")
   local rolled = ns.SimulateUI.PlayerRoll()
   ok(view .. " sim accepts the player dice", rolled == true)
-  advance(8)
+  advance(14)
   local engine = ns.SimulateUI.Engine()
   ok(view .. " sim with " .. bots .. " bots finished the round", ns.SimulateUI.IsActive() == false)
   local winner = _G.KSOMWinnerPopup
@@ -285,11 +289,39 @@ local function runCase(view, bots)
   end
 end
 
-runCase("gambler", 0)
-runCase("gambler", 3)
-runCase("gambler", 5)
+for bots = 0, 10 do
+  runCase("gambler", bots)
+end
 runCase("dealer", 0)
 runCase("dealer", 3)
+runCase("dealer", 10)
+
+do
+  timers = {}
+  now = 0
+  local ns = loadAll()
+  ns.SimulateUI.SetView("gambler")
+  ns.SimulateUI.SetBotCount(5)
+  ns.SimulateUI.Start()
+  advance(12)
+  eq("watchdog case closes entries", ns.SimulateUI.Engine():GetState(), "ROLLING")
+  ns.SimulateUI.PlayerRoll()
+  -- Drop the normal bot-roll chain and keep only the later watchdog.
+  local kept = {}
+  for i = 1, #timers do
+    if timers[i].at >= now + 2 then
+      kept[#kept + 1] = timers[i]
+    end
+  end
+  timers = kept
+  advance(8)
+  ok("watchdog finishes a 5-bot sim after the roll chain is dropped", ns.SimulateUI.IsActive() == false)
+  local winner = _G.KSOMWinnerPopup
+  ok("watchdog still shows the winner pop-up", winner and winner:IsShown() == true)
+  if winner then
+    winner:Hide()
+  end
+end
 
 io.stdout:write(string.format("\n%d passed, %d failed\n", passed, failed))
 if failed > 0 then

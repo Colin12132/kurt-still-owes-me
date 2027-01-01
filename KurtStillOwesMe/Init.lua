@@ -44,6 +44,9 @@ local function refresh()
   if ns.WagerPopup and ns.WagerPopup.Refresh then
     ns.WagerPopup.Refresh()
   end
+  if ns.LootRollPopup and ns.LootRollPopup.Refresh then
+    ns.LootRollPopup.Refresh()
+  end
 end
 
 local function ensureThrottle()
@@ -1112,7 +1115,21 @@ local function handleSlash(msg)
     end
     return
   end
-  if command == "minimap" then
+  if command == "minimap" or command == "minimapdebug" then
+    local action = command == "minimapdebug" and "debug" or string.lower(rest or "")
+    if action == "debug" then
+      if MinimapButton and MinimapButton.PrintDebug then
+        MinimapButton.PrintDebug()
+      end
+      return
+    end
+    if action == "reset" then
+      if MinimapButton and MinimapButton.Reset then
+        MinimapButton.Reset()
+        Compat.Print("Minimap button shown and moved back to the default position.")
+      end
+      return
+    end
     if MinimapButton and MinimapButton.Toggle then
       local shown = MinimapButton.Toggle()
       Compat.Print(shown and "Minimap button shown." or "Minimap button hidden.")
@@ -1141,6 +1158,13 @@ local function handleSlash(msg)
   if command == "stopsim" then
     if ns.SimulateUI and ns.SimulateUI.Stop then
       ns.SimulateUI.Stop()
+    end
+    return
+  end
+  if command == "testroll" then
+    if ns.LootRollPopup and ns.LootRollPopup.Preview then
+      ns.LootRollPopup.Preview()
+      Compat.Print("Playing the loot-style roll preview. Nothing was sent to chat.")
     end
     return
   end
@@ -1201,6 +1225,12 @@ eventFrame:SetScript("OnEvent", function(_, event, ...)
     end
     if MinimapButton and MinimapButton.Create then
       MinimapButton.Create()
+    end
+    if SettingsPanel and SettingsPanel.FinishLogin then
+      SettingsPanel.FinishLogin()
+    end
+    if MinimapButton and MinimapButton.LoginHint then
+      MinimapButton.LoginHint()
     end
     for chatEvent in pairs(CHAT_EVENTS) do
       eventFrame:RegisterEvent(chatEvent)
@@ -1268,6 +1298,9 @@ eventFrame:SetScript("OnEvent", function(_, event, ...)
   end
 
   if event == "CHAT_MSG_SYSTEM" then
+    if ns.LootRollPopup and ns.LootRollPopup.HandleSystem then
+      ns.LootRollPopup.HandleSystem(...)
+    end
     if GamblerUI and GamblerUI.HandleSystem then
       GamblerUI.HandleSystem(...)
     end

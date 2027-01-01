@@ -90,6 +90,7 @@ do
   local scaled = Minimap.ScaledRadius(80, 2)
   ok("larger UI scale keeps the button on the minimap edge", scaled < 80 and scaled >= 40)
   eq("normal UI scale keeps the default radius", Minimap.ScaledRadius(80, 1), 80)
+  eq("NaN angle uses the default", Minimap.NormalizeAngle(0 / 0), Minimap.DEFAULT_ANGLE)
 end
 
 io.stdout:write(string.format("\n%d passed, %d failed\n", passed, failed))

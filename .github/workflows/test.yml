@@ -36,6 +36,8 @@ jobs:
         run: lua5.1 tests/deathroll_spec.lua
       - name: Run minimap tests
         run: lua5.1 tests/minimap_spec.lua
+      - name: Run minimap load-cycle tests
+        run: lua5.1 tests/minimap_load_spec.lua
       - name: Run gambler tests
         run: lua5.1 tests/gambler_spec.lua
       - name: Run export tests
@@ -58,6 +60,8 @@ jobs:
         run: lua5.1 tests/sim_flow_spec.lua
       - name: Run real chat join tests
         run: lua5.1 tests/chatjoin_spec.lua
+      - name: Run loot roll tests
+        run: lua5.1 tests/loot_roll_spec.lua
       - name: Run settings persistence tests
         run: lua5.1 tests/persist_spec.lua
       - name: Syntax-check addon Lua

@@ -35,6 +35,7 @@ Core\Gambler.lua
 Core\WagerBoard.lua
 Core\PlayerRecord.lua
 Core\Simulate.lua
+Core\LootRoll.lua
 Core\ChatJoin.lua
 Core\Export.lua
 UI\Layout.lua
@@ -49,6 +50,7 @@ UI\MainFrame.lua
 UI\SettingsPanel.lua
 UI\MinimapButton.lua
 UI\DiceButton.lua
+UI\LootRollPopup.lua
 UI\Simulate.lua
 UI\GamblerFrame.lua
 UI\WagerPopup.lua

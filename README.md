@@ -31,7 +31,7 @@ Dedicated to Kurt, who never paid up and never once did a starsplinter right. RI
 1. The dealer opens the window with `/ksom` (or `/kurt`), enters a wager, picks a channel, and clicks **Open Entries**. The default wager is `1000000`, the highest `/roll` range. Retail gold can go to `9999999`, but `/roll` cannot.
 2. Kurt announces that the table is open. Players type `1` to enter or `-1` to leave. With **Auto-close entries** on, the open line includes the entry time, the status line counts down, and rolls start when the timer ends. The dealer can still start early or cancel.
 3. The dealer clicks **Start Rolls**. Kurt tells everyone to `/roll 10000`.
-4. Entrants can click **Roll** on the wager pop-up or the Gambler tab instead of typing `/roll`. The button stays off while entries are open, lights up for a locked-in entrant who still needs to roll, and uses the right range for High-Low, Deathroll, For Fun, and practice. The dealer gets the same button when they are in the round. After a valid roll is seen, the button turns off, and in Deathroll it comes back on that player's next turn.
+4. Entrants can click **Roll** on the wager pop-up, the Gambler tab, or the loot-style roll pop-up instead of typing `/roll`. The loot-style pop-up is on by default and can be turned off in settings. The button stays off while entries are open, lights up for a locked-in entrant who still needs to roll, and uses the right range for High-Low, Deathroll, For Fun, and practice. The dealer gets the same button when they are in the round. After a valid roll is seen, the button turns off, and in Deathroll it comes back on that player's next turn.
 5. The addon records each entrant's first valid `1-10000` roll.
 6. Highest roll wins, lowest roll loses. On a `10,000g` wager, a high roll of `9,000` and a low roll of `4,000` means the lowest roller owes the highest roller `5,000g`.
 7. If two or more players tie for highest or lowest, only those tied players `/roll` again until one winner and one loser remain. The gold amount still uses the original high and low rolls.
@@ -97,8 +97,11 @@ To enable CurseForge uploads, create the project, put its ID in the TOC as `## X
 | `/ksom debts` | List recorded debts |
 | `/ksom debt paid\|partial\|unpaid\|forgiven <id>` | Update a debt |
 | `/ksom minimap` | Show or hide the minimap button |
+| `/ksom minimap reset` | Show the minimap button and restore the default angle |
+| `/ksom minimapdebug` | Print minimap button setting, visibility, and position |
 | `/ksom stopsim` | Stop a running simulation |
 | `/ksom simdebug` | Print simulation state, timers, and entrants |
+| `/ksom testroll` | Preview the loot-style roll pop-up |
 | `/ksom config` | Open the settings panel |
 | `/ksom help` | Show command help |
 

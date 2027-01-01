@@ -48,6 +48,7 @@ local function refresh()
   run("UI", ns.UI and ns.UI.Refresh)
   run("Gambler", ns.GamblerUI and ns.GamblerUI.Refresh)
   run("Popup", ns.WagerPopup and ns.WagerPopup.Refresh)
+  run("LootRoll", ns.LootRollPopup and ns.LootRollPopup.Refresh)
 end
 
 local ending = false
@@ -71,6 +72,9 @@ function Runner.EndSimulation(reason)
   end
   if ns.WagerPopup and ns.WagerPopup.GetFrame and ns.WagerPopup.GetFrame() then
     ns.WagerPopup.GetFrame():Hide()
+  end
+  if ns.LootRollPopup and ns.LootRollPopup.Hide then
+    ns.LootRollPopup.Hide()
   end
   if reason ~= "finished" and _G.KSOMWinnerPopup then
     _G.KSOMWinnerPopup:Hide()
@@ -177,10 +181,10 @@ local function finishIfDone()
 end
 
 local function nextBotName(engine)
-  local pending = engine:GetPendingRollers()
+  local pending = Simulate.PendingBotNames and Simulate.PendingBotNames(engine, playerName()) or engine:GetPendingRollers()
   local me = playerName()
   for i = 1, #pending do
-    if pending[i] ~= me then
+    if pending[i] ~= me and not Simulate.IsOwnMessage(pending[i], me) then
       if engine.mode ~= Engine.MODE.DEATHROLL then
         return pending[i]
       end
@@ -191,6 +195,19 @@ local function nextBotName(engine)
     end
   end
   return nil
+end
+
+local function rollOneBot(engine, name)
+  local maxRoll = engine.wager
+  if engine.mode == Engine.MODE.DEATHROLL then
+    maxRoll = engine.currentMax or engine.wager
+  end
+  local preset = Simulate.BotPresetRoll and Simulate.BotPresetRoll(Simulate.BotIndex(name), maxRoll, sim.playerLoses)
+  local status = Simulate.ApplyRoll(engine, name, preset or Simulate.BotRoll(maxRoll))
+  if status ~= "recorded" and status ~= "duplicate" then
+    Simulate.ApplyRoll(engine, name, Simulate.BotRoll(maxRoll))
+  end
+  printSim(name .. " rolled locally.")
 end
 
 local function autoRollBots()
@@ -208,19 +225,46 @@ local function autoRollBots()
     refresh()
     return
   end
-  local maxRoll = engine.wager
-  if engine.mode == Engine.MODE.DEATHROLL then
-    maxRoll = engine.currentMax or engine.wager
-  end
-  local preset = Simulate.BotPresetRoll and Simulate.BotPresetRoll(Simulate.BotIndex(name), maxRoll, sim.playerLoses)
-  Simulate.ApplyRoll(engine, name, preset or Simulate.BotRoll(maxRoll))
-  printSim(name .. " rolled locally.")
+  rollOneBot(engine, name)
   if engine:GetState() == Engine.STATE.COMPLETE then
     finishIfDone()
     return
   end
   refresh()
-  later(0.7, generation, autoRollBots)
+  later(Simulate.BOT_ROLL_GAP or 0.7, generation, autoRollBots)
+end
+
+local function runWatchdog()
+  if not sim or not sim.engine then
+    return
+  end
+  local engine = sim.engine
+  local state = engine:GetState()
+  if state ~= Engine.STATE.ROLLING and state ~= Engine.STATE.TIEBREAKER then
+    finishIfDone()
+    return
+  end
+  local pending = Simulate.PendingBotNames(engine, playerName())
+  if #pending == 0 then
+    refresh()
+    return
+  end
+  printSim("Watchdog rolling " .. table.concat(pending, ", ") .. ".")
+  Simulate.ForcePendingBotRolls(engine, playerName(), sim.playerLoses)
+  if engine:GetState() == Engine.STATE.COMPLETE then
+    finishIfDone()
+    return
+  end
+  refresh()
+  -- A tie-break can leave bots waiting again. Give the normal chain a moment,
+  -- then force any leftover bot so the sim cannot hang.
+  later(Simulate.WATCHDOG_EXTRA or 2, generation, runWatchdog)
+end
+
+local function scheduleWatchdog(firstDelay)
+  local bots = sim and sim.bots or botCount
+  local delay = Simulate.WatchdogDelay and Simulate.WatchdogDelay(bots, firstDelay) or ((firstDelay or 0.6) + 2)
+  later(delay, generation, runWatchdog)
 end
 
 function Runner.PlayerRoll()
@@ -241,7 +285,8 @@ function Runner.PlayerRoll()
   printSim(string.format("Local roll %d. No /roll was sent.", roll))
   refresh()
   if engine:GetState() ~= Engine.STATE.COMPLETE then
-    later(0.6, generation, autoRollBots)
+    later(Simulate.FIRST_BOT_DELAY or 0.6, generation, autoRollBots)
+    scheduleWatchdog(Simulate.FIRST_BOT_DELAY or 0.6)
   end
   finishIfDone()
   return status == "recorded"
@@ -418,6 +463,7 @@ function Runner.Start()
       printSim("You did not join. The bots are rolling.")
       refresh()
       autoRollBots()
+      scheduleWatchdog(0)
     end
   end)
 

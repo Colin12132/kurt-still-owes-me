@@ -272,6 +272,13 @@ Settings.SCHEMA = {
     tooltip = "Show a live entrant list while a round is open. Rolls appear next to each name.",
   },
   {
+    key = "showLootRollPopup",
+    kind = "boolean",
+    default = true,
+    label = "Loot-style roll pop-up",
+    tooltip = "When rolls open, show a group-loot style dice pop-up for a locked-in entrant who still needs to roll. /ksom testroll previews the animation.",
+  },
+  {
     key = "announcePlug",
     kind = "boolean",
     default = true,
@@ -444,6 +451,13 @@ Settings.WINNER_DEFAULTS = {
   winnerSized = false,
 }
 
+Settings.LOOT_ROLL_DEFAULTS = {
+  lootRollPoint = "TOP",
+  lootRollRelativePoint = "TOP",
+  lootRollX = 0,
+  lootRollY = -140,
+}
+
 local function copyDefaults()
   local defaults = {}
   for i = 1, #Settings.SCHEMA do
@@ -457,6 +471,9 @@ local function copyDefaults()
     defaults[key] = value
   end
   for key, value in pairs(Settings.WINNER_DEFAULTS) do
+    defaults[key] = value
+  end
+  for key, value in pairs(Settings.LOOT_ROLL_DEFAULTS) do
     defaults[key] = value
   end
   defaults.settingsVersion = Settings.VERSION

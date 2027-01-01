@@ -50,6 +50,15 @@ do
   ok("a real rolling round blocks simulation", Simulate.RealRoundActive("ROLLING"))
   ok("an idle table allows simulation", not Simulate.RealRoundActive("IDLE"))
   ok("a finished round allows simulation", not Simulate.RealRoundActive("COMPLETE"))
+  eq("preset table covers all 10 bots", #Simulate.BOT_PRESET_ROLLS, 10)
+  for i = 1, 10 do
+    local roll = Simulate.BotPresetRoll(i, 100, false)
+    ok("bot " .. i .. " has a legal preset roll", roll >= 1 and roll <= 100 and roll ~= 67)
+    eq("bot " .. i .. " preset matches the table", roll, Simulate.BOT_PRESET_ROLLS[i])
+  end
+  eq("fifth bot preset is SimEve's 25", Simulate.BotPresetRoll(5, 100, false), 25)
+  eq("tenth bot preset stays in range", Simulate.BotPresetRoll(10, 100, false), 80)
+  ok("watchdog waits until after the last bot roll", Simulate.WatchdogDelay(5, 0.6) > 0.6 + 4 * 0.7)
 end
 
 do
@@ -215,6 +224,25 @@ do
     end
   end
   eq("dealer sim records a roll for every entrant", rolled, 11)
+end
+
+do
+  for bots = 1, 10 do
+    local engine = Engine.new({ simulation = true })
+    engine:OpenEntries(100, "RAID", true, { mode = "highlow" })
+    engine:HandleChat("Colin", "1")
+    for i = 1, bots do
+      engine:HandleChat(Simulate.BotName(i), "1")
+    end
+    engine:StartRolls()
+    Simulate.ApplyRoll(engine, "Colin", 67)
+    local pending = Simulate.PendingBotNames(engine, "Colin")
+    eq("gambler sim with " .. bots .. " bots waits on every bot", #pending, bots)
+    local forced = Simulate.ForcePendingBotRolls(engine, "Colin", false)
+    eq("watchdog rolls every waiting bot for " .. bots .. " bots", #forced, bots)
+    eq("watchdog finishes a " .. bots .. "-bot gambler sim", engine:GetState(), "COMPLETE")
+    ok("watchdog leaves the player roll at 67 for " .. bots .. " bots", engine.rolls[engine:_findEntrantKey("Colin")] == 67)
+  end
 end
 
 do

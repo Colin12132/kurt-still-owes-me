@@ -74,6 +74,8 @@ do
   eq("settings version is 4", Settings.DEFAULTS.settingsVersion, 4)
   eq("default role choice is dealer", Settings.DEFAULTS.role, "dealer")
   eq("wager pop-up defaults on", Settings.DEFAULTS.showWagerPopup, true)
+  eq("loot-style roll pop-up defaults on", Settings.DEFAULTS.showLootRollPopup, true)
+  eq("loot-style roll pop-up label is clear", Settings.GetOption("showLootRollPopup").label, "Loot-style roll pop-up")
   eq("UI scale defaults to 100 percent", Settings.DEFAULTS.uiScale, 1)
   eq("text size defaults to 100 percent", Settings.DEFAULTS.textSize, 1)
   eq("pop-up scale follows UI scale by default", Settings.DEFAULTS.popupScaleFollowUI, true)

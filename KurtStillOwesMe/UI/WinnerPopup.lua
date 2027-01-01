@@ -321,6 +321,9 @@ function WinnerPopup.ShowResult(result)
   if not result or not result.winner then
     return
   end
+  if ns.LootRollPopup and ns.LootRollPopup.OnRoundResult then
+    ns.LootRollPopup.OnRoundResult(result)
+  end
   if not result.simulation and (not enabled() or result.practice) then
     return
   end

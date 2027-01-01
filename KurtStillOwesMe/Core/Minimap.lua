@@ -12,6 +12,9 @@ Minimap.FULL_CROP = { 0, 1, 0, 1 }
 
 function Minimap.NormalizeAngle(angle)
   angle = tonumber(angle) or Minimap.DEFAULT_ANGLE
+  if angle ~= angle then
+    angle = Minimap.DEFAULT_ANGLE
+  end
   angle = angle % 360
   if angle < 0 then
     angle = angle + 360

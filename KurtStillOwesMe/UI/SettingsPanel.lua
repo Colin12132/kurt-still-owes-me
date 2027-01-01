@@ -16,6 +16,10 @@ local registeredSettings = {}
 local casinoCanvas
 local registering = false
 local syncingSetting = false
+-- Retail can fire setting callbacks after Register() returns. Those writes
+-- are not user edits. Keep ignoring them until login finishes restoring saves.
+local loginLocked = false
+local loginSnapshot = nil
 -- Plain table for the Retail Settings API. The live settings object is a
 -- metatable view, and the API can write schema defaults back onto whatever
 -- table it was given during registration.
@@ -66,6 +70,9 @@ local function refreshAfterSave(key)
   if key == "showWagerPopup" and ns.WagerPopup and ns.WagerPopup.Refresh then
     ns.WagerPopup.Refresh()
   end
+  if key == "showLootRollPopup" and ns.LootRollPopup and ns.LootRollPopup.Refresh then
+    ns.LootRollPopup.Refresh()
+  end
   if key == "uiScale" or key == "textSize" or key == "popupScale" or key == "popupScaleFollowUI" then
     if ns.Sizing and ns.Sizing.Apply then
       ns.Sizing.Apply()
@@ -84,6 +91,9 @@ local function applyChange(key, value, force)
   -- User-initiated casino saves pass force so a stuck registering flag
   -- cannot swallow OK / Enter / Reset.
   if registering and not force then
+    return
+  end
+  if loginLocked and not force then
     return
   end
   if syncingSetting and not force then
@@ -478,6 +488,8 @@ function Panel.Register()
   end
   local layout
   registering = true
+  loginLocked = true
+  loginSnapshot = snapshot
   local ok, err = pcall(function()
     category, layout = SettingsAPI.RegisterVerticalLayoutCategory("Kurt Owes Me Gold")
     SettingsAPI.RegisterAddOnCategory(category)
@@ -597,16 +609,32 @@ function Panel.Register()
   end)
   registering = false
   -- Registration must not replace saved values with schema defaults.
+  Panel.RestoreLoginSnapshot()
+  if not ok then
+    error(err)
+  end
+  return category
+end
+
+function Panel.RestoreLoginSnapshot()
+  local snapshot = loginSnapshot
+  if type(snapshot) ~= "table" then
+    return
+  end
   for key, value in pairs(snapshot) do
     if value ~= nil then
       Database.Settings()[key] = value
       settingsMirror[key] = value
     end
   end
-  if not ok then
-    error(err)
+end
+
+function Panel.FinishLogin()
+  Panel.RestoreLoginSnapshot()
+  loginLocked = false
+  if ns.MinimapButton and ns.MinimapButton.ApplyVisibility then
+    ns.MinimapButton.ApplyVisibility()
   end
-  return category
 end
 
 function Panel.Open()

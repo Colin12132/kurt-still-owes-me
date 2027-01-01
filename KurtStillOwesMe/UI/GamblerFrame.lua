@@ -483,6 +483,9 @@ function GamblerUI.Refresh()
     if ns.WagerPopup and ns.WagerPopup.Refresh then
       ns.WagerPopup.Refresh()
     end
+    if ns.LootRollPopup and ns.LootRollPopup.Refresh then
+      ns.LootRollPopup.Refresh()
+    end
     return
   end
   syncGamblerCountdown()
@@ -660,8 +663,14 @@ local function doRoll()
   end
   if ns.SimulateUI and ns.SimulateUI.IsActive and ns.SimulateUI.IsActive() then
     ns.SimulateUI.PlayerRoll()
+    if ns.LootRollPopup and ns.LootRollPopup.OnLocalRoll then
+      ns.LootRollPopup.OnLocalRoll(67)
+    end
     GamblerUI.Refresh()
     return
+  end
+  if ns.LootRollPopup and ns.LootRollPopup.OnRealRollStarted then
+    ns.LootRollPopup.OnRealRollStarted(range)
   end
   if RandomRoll then
     RandomRoll(1, range)
@@ -1173,6 +1182,9 @@ function refreshPanel()
   setButtonReady(panel.joinButton, buttons.join, "gamblerJoin")
   setButtonReady(panel.optOutButton, buttons.optOut, "gamblerOptOut")
   setRollReady(panel.rollButton, rollButtons.roll)
+  if ns.LootRollPopup and ns.LootRollPopup.Refresh then
+    ns.LootRollPopup.Refresh()
+  end
 end
 
 function GamblerUI.HandleSystem(message)

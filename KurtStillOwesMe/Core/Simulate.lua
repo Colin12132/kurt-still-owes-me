@@ -81,22 +81,28 @@ function Simulate.DealerRoll(maxRoll, deathroll)
   return roll
 end
 
--- Scripted bot rolls so the gambler UI always shows a mix above and below 67.
--- Odd bots roll under 67. Even bots roll over 67. The first bot rolls 90 when
--- the player should lose, otherwise 40.
+-- Scripted rolls for all 10 bots. Odd bots stay under 67, even bots roll over.
+-- The first bot rolls 90 when the player should lose.
+Simulate.BOT_PRESET_ROLLS = { 21, 72, 23, 74, 25, 76, 27, 78, 29, 80 }
+Simulate.FIRST_BOT_DELAY = 0.6
+Simulate.BOT_ROLL_GAP = 0.7
+Simulate.WATCHDOG_EXTRA = 2
+
 function Simulate.BotPresetRoll(botIndex, maxRoll, playerLoses)
   maxRoll = math.floor(tonumber(maxRoll) or 100)
   if maxRoll < 1 then
     maxRoll = 1
   end
   botIndex = math.floor(tonumber(botIndex) or 1)
+  if botIndex < 1 then
+    botIndex = 1
+  end
+  local slot = ((botIndex - 1) % Simulate.MAX_BOTS) + 1
   local roll
-  if playerLoses and botIndex == 1 then
+  if playerLoses and slot == 1 then
     roll = 90
-  elseif botIndex % 2 == 0 then
-    roll = 70 + botIndex
   else
-    roll = 20 + botIndex
+    roll = Simulate.BOT_PRESET_ROLLS[slot] or (20 + slot)
   end
   if roll > maxRoll then
     roll = maxRoll
@@ -108,6 +114,69 @@ function Simulate.BotPresetRoll(botIndex, maxRoll, playerLoses)
     roll = 1
   end
   return roll
+end
+
+function Simulate.WatchdogDelay(botCount, firstDelay)
+  botCount = Simulate.ClampBots(botCount)
+  firstDelay = tonumber(firstDelay) or Simulate.FIRST_BOT_DELAY
+  local last = firstDelay
+  if botCount > 1 then
+    last = firstDelay + (botCount - 1) * Simulate.BOT_ROLL_GAP
+  elseif botCount == 0 then
+    last = 0
+  end
+  return last + Simulate.WATCHDOG_EXTRA
+end
+
+function Simulate.PendingBotNames(engine, playerName)
+  local names = {}
+  if not engine or not engine.GetPendingRollers then
+    return names
+  end
+  local pending = engine:GetPendingRollers()
+  for i = 1, #pending do
+    local name = pending[i]
+    if name and name ~= playerName and not Simulate.IsOwnMessage(name, playerName) then
+      names[#names + 1] = name
+    end
+  end
+  return names
+end
+
+-- Used by the sim watchdog. Rolls every bot that is still waiting. The local
+-- player is never auto-rolled.
+function Simulate.ForcePendingBotRolls(engine, playerName, playerLoses)
+  local rolled = {}
+  if not engine or not engine.GetState then
+    return rolled
+  end
+  local guard = 0
+  while guard < 40 do
+    local state = engine:GetState()
+    if state ~= "ROLLING" and state ~= "TIEBREAKER" then
+      break
+    end
+    local bots = Simulate.PendingBotNames(engine, playerName)
+    if #bots == 0 then
+      break
+    end
+    local name = bots[1]
+    if engine.mode == "deathroll" then
+      local turn = engine.currentTurn and engine.entrants[engine.currentTurn]
+      if not turn or turn.name ~= name then
+        break
+      end
+    end
+    local maxRoll = engine.wager
+    if engine.mode == "deathroll" then
+      maxRoll = engine.currentMax or engine.startRoll or engine.wager
+    end
+    local preset = Simulate.BotPresetRoll(Simulate.BotIndex(name), maxRoll, playerLoses)
+    Simulate.ApplyRoll(engine, name, preset)
+    rolled[#rolled + 1] = name
+    guard = guard + 1
+  end
+  return rolled
 end
 
 function Simulate.BotIndex(name)

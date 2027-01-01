@@ -293,6 +293,108 @@ function MinimapButton.Toggle()
   return settings.showMinimapButton
 end
 
+local function liveButton()
+  local _, iconLib = libraries()
+  if iconLib and iconLib.GetMinimapButton then
+    local ldbButton = iconLib:GetMinimapButton(BUTTON_NAME)
+    if ldbButton then
+      return ldbButton
+    end
+  end
+  return fallbackButton or _G.KurtOwesMeGoldMinimapButton
+end
+
+function MinimapButton.Reset()
+  local settings = Database.Settings()
+  local account = Database.Get().settings
+  local charDb = Database.Char()
+  settings.showMinimapButton = true
+  account.showMinimapButton = true
+  if type(charDb) == "table" then
+    charDb.showMinimapButton = true
+  end
+  settings.minimapAngle = MinimapMath.DEFAULT_ANGLE
+  account.minimapAngle = MinimapMath.DEFAULT_ANGLE
+  local db = MinimapMath.EnsureDb(settings)
+  db.minimapPos = MinimapMath.DEFAULT_ANGLE
+  db.hide = false
+  if type(account.minimap) == "table" then
+    account.minimap.minimapPos = MinimapMath.DEFAULT_ANGLE
+    account.minimap.hide = false
+  end
+  MinimapButton.Create()
+  MinimapButton.ApplyVisibility()
+  if ns.SettingsPanel and ns.SettingsPanel.SyncSetting then
+    ns.SettingsPanel.SyncSetting("showMinimapButton")
+  end
+  return true
+end
+
+function MinimapButton.DebugStatus()
+  local account = Database.Get().settings or {}
+  local charDb = Database.Char() or {}
+  local live = Database.Settings()
+  local db = MinimapMath.EnsureDb(live)
+  local button = liveButton()
+  local parent = button and button.GetParent and button:GetParent()
+  local parentName = parent and parent.GetName and parent:GetName() or tostring(parent)
+  local points = {}
+  if button and button.GetNumPoints and button.GetPoint then
+    for i = 1, button:GetNumPoints() do
+      local point, relativeTo, relativePoint, x, y = button:GetPoint(i)
+      local relativeName = relativeTo and relativeTo.GetName and relativeTo:GetName() or tostring(relativeTo)
+      points[#points + 1] = string.format("%s %s %s %.1f %.1f", tostring(point), tostring(relativeName), tostring(relativePoint), tonumber(x) or 0, tonumber(y) or 0)
+    end
+  end
+  return {
+    accountShow = account.showMinimapButton,
+    charShow = charDb.showMinimapButton,
+    liveShow = live.showMinimapButton,
+    hide = db.hide,
+    shown = button and button.IsShown and button:IsShown() or false,
+    visible = button and button.IsVisible and button:IsVisible() or false,
+    parent = parentName,
+    points = points,
+    scale = button and button.GetScale and button:GetScale() or nil,
+    angle = db.minimapPos or live.minimapAngle,
+    strata = button and button.GetFrameStrata and button:GetFrameStrata() or nil,
+    level = button and button.GetFrameLevel and button:GetFrameLevel() or nil,
+  }
+end
+
+function MinimapButton.PrintDebug()
+  local status = MinimapButton.DebugStatus()
+  local printLine = Compat and Compat.Print or print
+  printLine("Minimap debug: account=" .. tostring(status.accountShow)
+    .. " char=" .. tostring(status.charShow)
+    .. " live=" .. tostring(status.liveShow)
+    .. " hide=" .. tostring(status.hide))
+  printLine("Minimap debug: shown=" .. tostring(status.shown)
+    .. " visible=" .. tostring(status.visible)
+    .. " parent=" .. tostring(status.parent)
+    .. " scale=" .. tostring(status.scale)
+    .. " angle=" .. tostring(status.angle)
+    .. " strata=" .. tostring(status.strata)
+    .. " level=" .. tostring(status.level))
+  printLine("Minimap debug: points=" .. (#status.points > 0 and table.concat(status.points, " | ") or "none"))
+end
+
+local hintPrinted = false
+
+function MinimapButton.LoginHint()
+  if hintPrinted then
+    return false
+  end
+  if MinimapMath.Shown(Database.Settings()) then
+    return false
+  end
+  hintPrinted = true
+  if Compat and Compat.Print then
+    Compat.Print("Minimap button is hidden. Type /ksom minimap to show it.")
+  end
+  return true
+end
+
 function KurtOwesMeGold_OnAddonCompartmentClick(_, mouseButton)
   handleClick(mouseButton)
 end

@@ -87,6 +87,7 @@ local KNOWN_FRAMES = {
   "KurtStillOwesMeFrame",
   "KSOMWagerPopup",
   "KSOMWinnerPopup",
+  "KSOMLootRollPopup",
   "KSOMSetupWizard",
   "KSOMFlavorEditor",
   "KSOMExportFrame",
@@ -123,7 +124,8 @@ function Sizing.Apply()
     local frame = roots[i]
     if frame and frame.SetScale then
       local winner = ns.WinnerPopup and _G.KSOMWinnerPopup
-      if frame == popup or frame == winner then
+      local loot = ns.LootRollPopup and ns.LootRollPopup.GetFrame and ns.LootRollPopup.GetFrame()
+      if frame == popup or frame == winner or frame == loot then
         frame:SetScale(popupScale)
       elseif frame == (ns.UI and ns.UI.GetFrame and ns.UI.GetFrame()) then
         local windowScale = tonumber(Database.Settings().windowScale) or 1
