@@ -36,15 +36,18 @@ end
 
 local function refresh()
   syncGambler()
-  if ns.UI and ns.UI.Refresh then
-    ns.UI.Refresh()
+  local function run(label, fn)
+    if not fn then
+      return
+    end
+    local ok, err = pcall(fn)
+    if not ok then
+      Runner.lastError = label .. ": " .. tostring(err)
+    end
   end
-  if ns.GamblerUI and ns.GamblerUI.Refresh then
-    ns.GamblerUI.Refresh()
-  end
-  if ns.WagerPopup and ns.WagerPopup.Refresh then
-    ns.WagerPopup.Refresh()
-  end
+  run("UI", ns.UI and ns.UI.Refresh)
+  run("Gambler", ns.GamblerUI and ns.GamblerUI.Refresh)
+  run("Popup", ns.WagerPopup and ns.WagerPopup.Refresh)
 end
 
 local ending = false
@@ -61,6 +64,8 @@ function Runner.EndSimulation(reason)
   end
   sim = nil
   entryLeft = nil
+  Runner.phase = "idle"
+  Runner.pendingTimers = 0
   if ns.gamblerSession and ns.gamblerSession.simulation then
     ns.gamblerSession = ns.Gambler and ns.Gambler.NewSession and ns.Gambler.NewSession() or { active = false, state = "idle" }
   end
@@ -137,11 +142,16 @@ function Runner.SetBotCount(count)
 end
 
 local function later(delay, token, fn)
+  Runner.pendingTimers = (Runner.pendingTimers or 0) + 1
   local function run()
+    Runner.pendingTimers = math.max(0, (Runner.pendingTimers or 1) - 1)
     if token ~= generation or not sim then
       return
     end
-    fn()
+    local ok, err = pcall(fn)
+    if not ok then
+      Runner.lastError = tostring(err)
+    end
   end
   if Compat and Compat.After then
     Compat.After(delay, run)
@@ -202,7 +212,8 @@ local function autoRollBots()
   if engine.mode == Engine.MODE.DEATHROLL then
     maxRoll = engine.currentMax or engine.wager
   end
-  Simulate.ApplyRoll(engine, name, Simulate.BotRoll(maxRoll))
+  local preset = Simulate.BotPresetRoll and Simulate.BotPresetRoll(Simulate.BotIndex(name), maxRoll, sim.playerLoses)
+  Simulate.ApplyRoll(engine, name, preset or Simulate.BotRoll(maxRoll))
   printSim(name .. " rolled locally.")
   if engine:GetState() == Engine.STATE.COMPLETE then
     finishIfDone()
@@ -333,24 +344,13 @@ function Runner.Start()
     return false
   end
   engine.simulation = true
-  sim = { engine = engine, bots = botCount }
+  sim = { engine = engine, bots = botCount, playerLoses = (botCount % 2 == 0) and botCount > 0 }
   entryLeft = Simulate.ENTRY_SECONDS
+  Runner.phase = "entries"
+  Runner.pendingTimers = 0
   printSim("Local round started as " .. (view == "dealer" and "Dealer" or "Gambler") .. ". No chat, stats, or debts will be saved.")
-  -- Sync the fake-dealer gambler session before any refresh. A refresh against
-  -- the idle chat session hides the wager pop-up, and that hide stops the sim.
-  Runner.suppressPopupEnd = true
-  syncGambler()
-  if view == "gambler" and ns.UI and ns.UI.SelectTab then
-    Runner.holdTabEnd = true
-    ns.UI.SelectTab("gambler")
-    Runner.holdTabEnd = false
-  end
-  if ns.WagerPopup and ns.WagerPopup.RoundOpened then
-    ns.WagerPopup.RoundOpened()
-  end
-  refresh()
-  Runner.suppressPopupEnd = false
-
+  -- Schedule the scripted round before any UI refresh. A pop-up error must not
+  -- leave the sim sitting in entries with no bots and no close timer.
   -- Gambler view still seats the player automatically so the preview can roll.
   -- Dealer view waits for the player's own "1", or the Join button.
   if view == "gambler" then
@@ -409,6 +409,7 @@ function Runner.Start()
       return
     end
     entryLeft = nil
+    Runner.phase = "rolling"
     if playerJoined(engine) then
       printSim("Entries closed. Click the dice to roll.")
       refresh()
@@ -419,7 +420,48 @@ function Runner.Start()
       autoRollBots()
     end
   end)
+
+  -- Sync the fake-dealer gambler session before any refresh. A refresh against
+  -- the idle chat session hides the wager pop-up, and that hide stops the sim.
+  Runner.suppressPopupEnd = true
+  syncGambler()
+  if view == "gambler" and ns.UI and ns.UI.SelectTab then
+    Runner.holdTabEnd = true
+    local ok, err = pcall(ns.UI.SelectTab, "gambler")
+    Runner.holdTabEnd = false
+    if not ok then
+      Runner.lastError = "SelectTab: " .. tostring(err)
+    end
+  end
+  if ns.WagerPopup and ns.WagerPopup.RoundOpened then
+    local ok, err = pcall(ns.WagerPopup.RoundOpened)
+    if not ok then
+      Runner.lastError = "Popup: " .. tostring(err)
+    end
+  end
+  refresh()
+  Runner.suppressPopupEnd = false
   return true
+end
+
+function Runner.DebugStatus()
+  local engine = sim and sim.engine
+  local names = {}
+  if engine and engine.GetEntrantNames then
+    names = engine:GetEntrantNames()
+  end
+  local session = sim and sim.gamblerSession
+  return {
+    active = Runner.IsActive(),
+    view = view,
+    phase = engine and engine.GetState and engine:GetState() or "IDLE",
+    bots = botCount,
+    entryLeft = entryLeft,
+    timers = Runner.pendingTimers or 0,
+    entrants = names,
+    gamblerEntrants = session and session.entrants or {},
+    lastError = Runner.lastError,
+  }
 end
 
 return Runner

@@ -189,6 +189,9 @@ local function setRollReady(button, enabled)
   end
   local current = GamblerUI.CurrentRollSession and GamblerUI.CurrentRollSession() or session()
   local rolling = current.state == "rolling" or current.state == "tie"
+  if current.simulation and current.active then
+    rolling = true
+  end
   local throttle = ns.throttle
   local cooling = throttle and not throttle:Ready("gamblerRoll")
   local ready = enabled and not cooling

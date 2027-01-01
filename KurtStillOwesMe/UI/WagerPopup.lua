@@ -443,6 +443,9 @@ function WagerPopup.Refresh()
     frame.optOutButton:SetEnabled(buttons.optOut and true or false)
   end
   local rolling = session.state == "rolling" or session.state == "tie"
+  if sim and session.simulation ~= false then
+    rolling = rolling or (session.state == "entries")
+  end
   local canRoll = buttons.roll == true
   local throttle = ns.throttle
   if throttle and not throttle:Ready("gamblerRoll") then
