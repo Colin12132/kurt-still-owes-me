@@ -15,6 +15,7 @@ local sim
 local botCount = 0
 local view = "gambler"
 local generation = 0
+local entryLeft
 local syncGambler
 
 local function playerName()
@@ -50,18 +51,16 @@ local ending = false
 Runner.holdTabEnd = false
 
 function Runner.EndSimulation(reason)
-  if ending then
-    return
-  end
-  if not sim and not (ns.gamblerSession and ns.gamblerSession.simulation) then
-    return
-  end
+  -- Always clear sim state. A stalled or half-started sim must still stop.
   ending = true
   generation = generation + 1
-  if sim and sim.engine then
+  Runner.suppressPopupEnd = true
+  Runner.holdTabEnd = false
+  if sim and sim.engine and sim.engine.Reset then
     sim.engine:Reset()
   end
   sim = nil
+  entryLeft = nil
   if ns.gamblerSession and ns.gamblerSession.simulation then
     ns.gamblerSession = ns.Gambler and ns.Gambler.NewSession and ns.Gambler.NewSession() or { active = false, state = "idle" }
   end
@@ -71,13 +70,16 @@ function Runner.EndSimulation(reason)
   if reason ~= "finished" and _G.KSOMWinnerPopup then
     _G.KSOMWinnerPopup:Hide()
   end
-  if reason ~= "quiet" then
-    printSim(reason == "finished" and "Finished. Dealer controls restored." or "Stopped.")
+  if reason ~= "quiet" and reason ~= "finished" then
+    printSim("Stopped.")
+  elseif reason == "finished" then
+    printSim("Finished. Dealer controls restored.")
   end
   refresh()
   if ns.UI and ns.UI.RefreshDealerControls then
     ns.UI.RefreshDealerControls()
   end
+  Runner.suppressPopupEnd = false
   ending = false
 end
 
@@ -87,6 +89,14 @@ end
 
 function Runner.Engine()
   return sim and sim.engine or nil
+end
+
+function Runner.GamblerSession()
+  if not sim or not sim.engine then
+    return nil
+  end
+  syncGambler()
+  return sim.gamblerSession
 end
 
 function Runner.BotCount()
@@ -106,24 +116,18 @@ syncGambler = function()
   if not sim or not sim.engine or view ~= "gambler" then
     return
   end
-  local Gambler = ns.Gambler
-  if not Gambler or not Gambler.SessionFromDealer then
+  if not Simulate.GamblerSessionFromEngine then
     return
   end
-  local snapshot = sim.engine:GetSnapshot()
-  local session = Gambler.SessionFromDealer(snapshot)
-  session.simulation = true
-  session.casinoName = Database.Settings().casinoName
-  session.dealerName = Database.Settings().dealerName
-  session.wager = snapshot.wager
-  session.range = snapshot.wager
-  session.result = snapshot.result
-  if snapshot.state == "COMPLETE" then
-    session.state = "complete"
-    session.active = false
-  elseif snapshot.state ~= "IDLE" then
-    session.active = true
-  end
+  local settings = Database.Settings()
+  local session = Simulate.GamblerSessionFromEngine(sim.engine, {
+    casinoName = settings.casinoName,
+    dealerName = settings.dealerName,
+    dealerTitle = settings.dealerTitle,
+    entryLeft = entryLeft,
+    entrySeconds = Simulate.ENTRY_SECONDS,
+  })
+  sim.gamblerSession = session
   ns.gamblerSession = session
 end
 
@@ -237,7 +241,68 @@ function Runner.DealerRoll()
 end
 
 function Runner.Stop()
+  ending = false
   Runner.EndSimulation("stopped")
+end
+
+function Runner.EntrySecondsLeft()
+  if not Runner.IsActive() then
+    return nil
+  end
+  return entryLeft
+end
+
+local function playerJoined(engine)
+  if not engine or not engine.GetEntrantNames then
+    return false
+  end
+  local me = playerName()
+  local names = engine:GetEntrantNames()
+  for i = 1, #names do
+    if Simulate.IsOwnMessage(names[i], me) then
+      return true
+    end
+  end
+  return false
+end
+
+function Runner.PlayerJoin()
+  if not Runner.IsActive() then
+    return false
+  end
+  local status = sim.engine:HandleChat(playerName(), "1")
+  if status == "entered" then
+    printSim("You joined.")
+  end
+  refresh()
+  return status == "entered" or status == "duplicate"
+end
+
+function Runner.PlayerLeave()
+  if not Runner.IsActive() then
+    return false
+  end
+  local status = sim.engine:HandleChat(playerName(), "-1")
+  if status == "left" or status == "forfeit" then
+    printSim("You left.")
+  end
+  refresh()
+  return status == "left" or status == "forfeit"
+end
+
+function Runner.HandlePlayerChat(event, message, sender)
+  if not Runner.IsActive() then
+    return "ignored"
+  end
+  local status = Simulate.HandlePlayerChat(sim.engine, event, message, sender, playerName())
+  if status == "entered" then
+    printSim("You joined.")
+    refresh()
+  elseif status == "left" or status == "forfeit" then
+    printSim("You left.")
+    refresh()
+  end
+  return status
 end
 
 function Runner.Start()
@@ -269,7 +334,12 @@ function Runner.Start()
   end
   engine.simulation = true
   sim = { engine = engine, bots = botCount }
+  entryLeft = Simulate.ENTRY_SECONDS
   printSim("Local round started as " .. (view == "dealer" and "Dealer" or "Gambler") .. ". No chat, stats, or debts will be saved.")
+  -- Sync the fake-dealer gambler session before any refresh. A refresh against
+  -- the idle chat session hides the wager pop-up, and that hide stops the sim.
+  Runner.suppressPopupEnd = true
+  syncGambler()
   if view == "gambler" and ns.UI and ns.UI.SelectTab then
     Runner.holdTabEnd = true
     ns.UI.SelectTab("gambler")
@@ -279,12 +349,19 @@ function Runner.Start()
     ns.WagerPopup.RoundOpened()
   end
   refresh()
+  Runner.suppressPopupEnd = false
 
-  later(0.4, token, function()
-    engine:HandleChat(playerName(), "1")
-    printSim("You joined.")
-    refresh()
-  end)
+  -- Gambler view still seats the player automatically so the preview can roll.
+  -- Dealer view waits for the player's own "1", or the Join button.
+  if view == "gambler" then
+    later(0.4, token, function()
+      engine:HandleChat(playerName(), "1")
+      printSim("You joined.")
+      refresh()
+    end)
+  else
+    printSim("Type 1 or click Join to enter. Other players' chat is ignored.")
+  end
 
   local bots = botCount
   if engine.mode == Engine.MODE.DEATHROLL and bots > 1 then
@@ -300,15 +377,47 @@ function Runner.Start()
     end)
   end
 
-  later(Simulate.ENTRY_SECONDS, token, function()
+  local closeAt = Simulate.ENTRY_SECONDS
+  local lastJoin = 0.4 + bots * 0.35
+  if lastJoin + 1 > closeAt then
+    closeAt = lastJoin + Simulate.ENTRY_SECONDS
+  end
+  entryLeft = math.ceil(closeAt)
+  local function tickCountdown(left)
+    if left <= 0 then
+      return
+    end
+    later(1, token, function()
+      entryLeft = left - 1
+      refresh()
+      tickCountdown(left - 1)
+    end)
+  end
+  tickCountdown(entryLeft)
+
+  later(closeAt, token, function()
+    local entrants = engine.GetEntrantNames and engine:GetEntrantNames() or {}
+    if #entrants == 0 then
+      printSim("Nobody joined. Simulation cancelled.")
+      Runner.EndSimulation("error")
+      return
+    end
     local started, startErr = engine:StartRolls()
     if not started then
       printSim(startErr or "Could not start rolls.")
       Runner.EndSimulation("error")
       return
     end
-    printSim("Entries closed. Click the dice to roll.")
-    refresh()
+    entryLeft = nil
+    if playerJoined(engine) then
+      printSim("Entries closed. Click the dice to roll.")
+      refresh()
+    else
+      -- The dealer stayed out, so the bots play the round without a player roll.
+      printSim("You did not join. The bots are rolling.")
+      refresh()
+      autoRollBots()
+    end
   end)
   return true
 end

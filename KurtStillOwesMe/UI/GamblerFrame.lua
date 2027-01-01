@@ -28,6 +28,12 @@ local function settings()
 end
 
 local function session()
+  if ns.SimulateUI and ns.SimulateUI.IsActive and ns.SimulateUI.IsActive() and ns.SimulateUI.View and ns.SimulateUI.View() == "gambler" and ns.SimulateUI.GamblerSession then
+    local simSession = ns.SimulateUI.GamblerSession()
+    if simSession then
+      return simSession
+    end
+  end
   ns.gamblerSession = ns.gamblerSession or Gambler.NewSession()
   return ns.gamblerSession
 end
@@ -205,6 +211,9 @@ local function tableLines()
   if not current.active and current.state ~= "complete" and current.state ~= "cancelled" then
     lines[#lines + 1] = "Waiting for a dealer to open a table."
     return lines
+  end
+  if current.simulation then
+    lines[#lines + 1] = "SIMULATION"
   end
   lines[#lines + 1] = "Game: " .. Gambler.ModeLabel(current)
   if current.forFun then
@@ -618,6 +627,9 @@ local function sendChannelMessage(text, key)
 end
 
 function GamblerUI.CurrentRollSession()
+  if ns.SimulateUI and ns.SimulateUI.IsActive and ns.SimulateUI.IsActive() and ns.SimulateUI.View and ns.SimulateUI.View() == "gambler" and ns.SimulateUI.GamblerSession then
+    return ns.SimulateUI.GamblerSession()
+  end
   if ns.SimulateUI and ns.SimulateUI.IsActive and ns.SimulateUI.IsActive() and ns.SimulateUI.Engine then
     return Gambler.SessionFromDealer(ns.SimulateUI.Engine():GetSnapshot())
   end
@@ -937,7 +949,7 @@ end
 
 local function maybeRecordStats()
   local current = session()
-  if current.state ~= "complete" or current.statsRecorded then
+  if current.simulation or current.state ~= "complete" or current.statsRecorded then
     return
   end
   local db = Database.Get()
@@ -976,6 +988,9 @@ local function maybeAutoOpen(event)
 end
 
 function GamblerUI.HandleChat(event, message, sender)
+  if ns.SimulateUI and ns.SimulateUI.IsActive and ns.SimulateUI.IsActive() then
+    return
+  end
   if settings().gamblerMode == false then
     return
   end
@@ -990,7 +1005,9 @@ function GamblerUI.HandleChat(event, message, sender)
   local parsed = Gambler.ParseAnnouncement(message)
   if parsed and parsed.kind == "open" then
     local me = playerName()
-    if me and name and Engine.ShortNameKey(me) == Engine.ShortNameKey(name) then
+    -- A real dealer who is also this player is ignored. A simulation uses a
+    -- fake dealer name, and a sim source flag skips this check if it is set.
+    if not (parsed.simulation) and me and name and Engine.ShortNameKey(me) == Engine.ShortNameKey(name) then
       return
     end
     ns.gamblerSession = Gambler.ApplyAnnouncement(session(), parsed, { sender = name, channel = channel })
@@ -1015,10 +1032,22 @@ function GamblerUI.HandleChat(event, message, sender)
 end
 
 function GamblerUI.Join()
+  if ns.SimulateUI and ns.SimulateUI.IsActive and ns.SimulateUI.IsActive() then
+    if ns.SimulateUI.PlayerJoin then
+      ns.SimulateUI.PlayerJoin()
+    end
+    return
+  end
   sendChannelMessage("1", "gamblerJoin")
 end
 
 function GamblerUI.OptOut()
+  if ns.SimulateUI and ns.SimulateUI.IsActive and ns.SimulateUI.IsActive() then
+    if ns.SimulateUI.PlayerLeave then
+      ns.SimulateUI.PlayerLeave()
+    end
+    return
+  end
   sendChannelMessage("-1", "gamblerOptOut")
 end
 

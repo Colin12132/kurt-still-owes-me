@@ -97,6 +97,15 @@ local function boardData()
       done = snapshot.state == "COMPLETE",
     }
   end
+  if sim and ns.SimulateUI.View() == "gambler" and ns.SimulateUI.GamblerSession then
+    local session = ns.SimulateUI.GamblerSession() or {}
+    return {
+      header = "SIMULATION · " .. WagerBoard.Header(session),
+      rows = WagerBoard.FromGambler(session),
+      open = session.active or session.state == "complete" or session.state == "cancelled",
+      done = session.state == "complete" or session.state == "cancelled",
+    }
+  end
   local engine = ns.engine
   if Gambler and Gambler.IsDealing and Gambler.IsDealing(engine) then
     local snapshot = engine:GetSnapshot()
@@ -249,8 +258,17 @@ function WagerPopup.Create()
   if frame.TitleText then
     frame.TitleText:SetText("Wager")
   end
+  local creating = true
   frame:SetScript("OnHide", function()
+    -- Create() hides the frame once before it is ever shown. That hide must
+    -- not cancel a simulation that just started.
+    if creating then
+      return
+    end
     closedForRound = true
+    if ns.SimulateUI and ns.SimulateUI.suppressPopupEnd then
+      return
+    end
     if ns.SimulateUI and ns.SimulateUI.IsActive and ns.SimulateUI.IsActive() and ns.SimulateUI.EndSimulation then
       ns.SimulateUI.EndSimulation("quiet")
     end
@@ -361,11 +379,13 @@ function WagerPopup.Create()
     ns.Sizing.Register(frame)
   end
   frame:Hide()
+  creating = false
   return frame
 end
 
 function WagerPopup.Refresh()
-  if not enabled() then
+  local simActive = ns.SimulateUI and ns.SimulateUI.IsActive and ns.SimulateUI.IsActive()
+  if not enabled() and not simActive then
     if frame then
       frame:Hide()
     end
@@ -394,9 +414,12 @@ function WagerPopup.Refresh()
   end
   ns.wagerPopupWasOpen = true
   local sim = simEngine()
-  local dealing = (sim and ns.SimulateUI.View() == "dealer") or (Gambler and Gambler.IsDealing and Gambler.IsDealing(ns.engine))
+  -- During a simulation the Join button stays visible in both views.
+  local dealing = (not sim) and Gambler and Gambler.IsDealing and Gambler.IsDealing(ns.engine)
   local session = ns.gamblerSession or {}
-  if sim then
+  if sim and ns.SimulateUI.View() == "gambler" and ns.SimulateUI.GamblerSession then
+    session = ns.SimulateUI.GamblerSession() or session
+  elseif sim then
     session = Gambler.SessionFromDealer(sim:GetSnapshot())
   elseif dealing and Gambler.SessionFromDealer and ns.engine and ns.engine.GetSnapshot then
     session = Gambler.SessionFromDealer(ns.engine:GetSnapshot())

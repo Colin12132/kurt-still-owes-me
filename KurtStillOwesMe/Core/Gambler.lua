@@ -715,7 +715,7 @@ function Gambler.ApplyPersonalResult(stats, session, playerName)
   stats = Gambler.MigrateStats(stats)
   session = session or {}
   local result = session.result
-  if not result or session.statsRecorded then
+  if session.simulation or not result or session.statsRecorded then
     return stats, false
   end
   local key = Gambler.StatsKey(session)

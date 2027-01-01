@@ -40,13 +40,17 @@ local function eq(name, actual, expected)
   end
 end
 
--- Default window must fit the status line and both button rows.
+-- Default window must fit the status line and the button rows.
 do
   ok("default height leaves room for status and buttons", Layout.HasRoomForStatusAndButtons(Layout.DEFAULT_HEIGHT))
   ok("minimum height leaves room for status and buttons", Layout.HasRoomForStatusAndButtons(Layout.MIN_HEIGHT))
   ok("default list is taller than the minimum list", Layout.EstimatedListHeight(Layout.DEFAULT_HEIGHT) > Layout.MinListHeight())
   ok("default window is taller than the old overlapping 520px layout", Layout.DEFAULT_HEIGHT > 520)
-  ok("minimum height leaves room for the in-frame tab row", Layout.MIN_HEIGHT == 470)
+  ok("minimum height leaves room for the in-frame tab row", Layout.MIN_HEIGHT == 490)
+  ok("sim controls fit on one row at the default width", Layout.SimRowFits(Layout.DEFAULT_WIDTH, 1))
+  ok("sim controls fit on one row at the minimum width", Layout.SimRowFits(Layout.MIN_WIDTH, 1))
+  ok("sim controls fit at the largest text size", Layout.SimRowFits(Layout.DEFAULT_WIDTH, 1.5))
+  ok("sim controls fit at the smallest UI scale width", Layout.SimRowFits(Layout.MIN_WIDTH, 1.5))
   ok("tabs sit just under the title bar", Layout.TAB_TITLE_GAP >= 4 and Layout.TAB_TITLE_GAP <= 6)
   ok("fallback tab offset follows the title bar", Layout.TAB_TOP == Layout.TITLE_BAR_HEIGHT + Layout.TAB_TITLE_GAP)
   ok("settings button sits inside the title bar", Layout.TITLE_BUTTON_SIZE >= 16 and Layout.TITLE_BUTTON_SIZE <= 18)

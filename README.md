@@ -97,6 +97,7 @@ To enable CurseForge uploads, create the project, put its ID in the TOC as `## X
 | `/ksom debts` | List recorded debts |
 | `/ksom debt paid\|partial\|unpaid\|forgiven <id>` | Update a debt |
 | `/ksom minimap` | Show or hide the minimap button |
+| `/ksom stopsim` | Stop a running simulation |
 | `/ksom config` | Open the settings panel |
 | `/ksom help` | Show command help |
 
@@ -201,10 +202,12 @@ In-game checks for the Roll button and winner pop-up:
 - If the dealer rolled in the round, Stats shows **My rolls** separately from the house ledger.
 
 In-game checks for Simulate and the dice button:
-- On the Dealer tab, **Simulate** is blocked while a real round is open. **As Gambler** is the default view. The bot count goes from 0 to 10.
+- On the Dealer tab, **Simulate** is blocked while a real round is open. **As Gambler** is the default view. **Bots:** sets the fake player count from 0 to 10. Hover the label or the - / + buttons for the tooltip.
+- While a sim is running, **Simulate** becomes **Stop sim**. `/ksom stopsim` also stops it.
 - Simulate as Gambler opens the Gambler tab and wager pop-up. Entries open, you join, entries close, and the dice lights up. Clicking it records a local 67 with no `/roll` and no chat. Bots then fill in about 0.7 seconds apart. The winner pop-up shows **SIMULATION**.
 - With 0 bots, you are the only entrant and you win. Stats, history, tabs, and the ban list do not change.
-- Simulate as Dealer runs the same flow on the dealer windows. **Stop sim** closes the pop-ups.
+- Simulate as Dealer shows **Join** on the wager pop-up. Type `1` in say, party, raid, or guild, or click **Join**. Only your own message counts. If you stay out, the bots play the round. If nobody joined, the sim cancels.
+- **Stop sim** closes the pop-ups.
 - After Stop, natural finish, closing a sim pop-up, switching tabs, or closing the main window, dealer buttons return to idle: **Open Entries** enabled, **Start Rolls**, **Remind**, **Finish**, and **Cancel** disabled, channel and mode buttons enabled. The Gambler dice button is no longer highlighted.
 - In a real round, the dice button uses the group-loot dice art, shows **Roll** under it, and the tooltip says `Roll 1-<max>`.
 
