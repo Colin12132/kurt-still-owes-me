@@ -98,6 +98,7 @@ To enable CurseForge uploads, create the project, put its ID in the TOC as `## X
 | `/ksom debt paid\|partial\|unpaid\|forgiven <id>` | Update a debt |
 | `/ksom minimap` | Show or hide the minimap button |
 | `/ksom stopsim` | Stop a running simulation |
+| `/ksom simdebug` | Print simulation state, timers, and entrants |
 | `/ksom config` | Open the settings panel |
 | `/ksom help` | Show command help |
 
@@ -163,6 +164,8 @@ lua5.1 tests/persona_spec.lua
 lua5.1 tests/winner_spec.lua
 lua5.1 tests/chart_spec.lua
 lua5.1 tests/simulate_spec.lua
+lua5.1 tests/sim_flow_spec.lua
+lua5.1 tests/chatjoin_spec.lua
 find KurtStillOwesMe -name '*.lua' -exec luac5.1 -p {} \;
 ```
 

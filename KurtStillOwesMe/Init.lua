@@ -872,9 +872,14 @@ function Controller.HandleChatEvent(event, message, sender)
     return
   end
 
-  local name = Compat.NormalizePlayerName(sender)
+  local ChatJoin = ns.ChatJoin
+  local name = ChatJoin and ChatJoin.SenderName and ChatJoin.SenderName(sender) or Compat.NormalizePlayerName(sender)
   if not name then
     return
+  end
+  -- Ambiguate can shorten a name, but the raw sender keeps Name and Name-Realm joins working.
+  if type(sender) == "string" and sender ~= "" then
+    name = sender
   end
   if state == Engine.STATE.ACCEPTING_ENTRIES and Controller.BlockKurtListEntry(name, message) then
     refresh()
@@ -1120,6 +1125,19 @@ local function handleSlash(msg)
     end
     return
   end
+  if command == "simdebug" then
+    local status = ns.SimulateUI and ns.SimulateUI.DebugStatus and ns.SimulateUI.DebugStatus() or {}
+    local entrants = status.entrants or {}
+    Compat.Print("Sim debug: active=" .. tostring(status.active)
+      .. " view=" .. tostring(status.view)
+      .. " phase=" .. tostring(status.phase)
+      .. " bots=" .. tostring(status.bots)
+      .. " entryLeft=" .. tostring(status.entryLeft)
+      .. " timers=" .. tostring(status.timers)
+      .. " entrants=" .. (#entrants > 0 and table.concat(entrants, ", ") or "none")
+      .. " error=" .. tostring(status.lastError or "none"))
+    return
+  end
   if command == "stopsim" then
     if ns.SimulateUI and ns.SimulateUI.Stop then
       ns.SimulateUI.Stop()
@@ -1274,12 +1292,23 @@ eventFrame:SetScript("OnEvent", function(_, event, ...)
   end
 
   if CHAT_EVENTS[event] then
-    if ns.SimulateUI and ns.SimulateUI.IsActive and ns.SimulateUI.IsActive() and ns.SimulateUI.HandlePlayerChat then
+    local simActive = ns.SimulateUI and ns.SimulateUI.IsActive and ns.SimulateUI.IsActive()
+    local realState = ns.engine and ns.engine.GetState and ns.engine:GetState()
+    local ChatJoin = ns.ChatJoin
+    local useSim = ChatJoin and ChatJoin.ShouldUseSim and ChatJoin.ShouldUseSim(simActive, realState)
+    if simActive and not useSim and ns.SimulateUI.EndSimulation then
+      -- A real round is open. A leftover sim flag must not swallow the dealer's "1".
+      ns.SimulateUI.EndSimulation("quiet")
+    end
+    if useSim and ns.SimulateUI.HandlePlayerChat then
       ns.SimulateUI.HandlePlayerChat(event, ...)
       return
     end
     if GamblerUI and GamblerUI.HandleChat then
-      GamblerUI.HandleChat(event, ...)
+      local ok, err = pcall(GamblerUI.HandleChat, event, ...)
+      if not ok and Compat.Print then
+        Compat.Print("Gambler chat handler failed: " .. tostring(err))
+      end
     end
     Controller.HandleChatEvent(event, ...)
   end

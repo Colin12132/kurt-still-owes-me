@@ -5,7 +5,7 @@ local Simulate = {}
 
 Simulate.DEALER_ROLL = 67
 Simulate.MAX_BOTS = 10
-Simulate.ENTRY_SECONDS = 3
+Simulate.ENTRY_SECONDS = 5
 Simulate.FAKE_DEALER = "SimDealer"
 
 local BOT_NAMES = {
@@ -79,6 +79,44 @@ function Simulate.DealerRoll(maxRoll, deathroll)
     roll = 1
   end
   return roll
+end
+
+-- Scripted bot rolls so the gambler UI always shows a mix above and below 67.
+-- Odd bots roll under 67. Even bots roll over 67. The first bot rolls 90 when
+-- the player should lose, otherwise 40.
+function Simulate.BotPresetRoll(botIndex, maxRoll, playerLoses)
+  maxRoll = math.floor(tonumber(maxRoll) or 100)
+  if maxRoll < 1 then
+    maxRoll = 1
+  end
+  botIndex = math.floor(tonumber(botIndex) or 1)
+  local roll
+  if playerLoses and botIndex == 1 then
+    roll = 90
+  elseif botIndex % 2 == 0 then
+    roll = 70 + botIndex
+  else
+    roll = 20 + botIndex
+  end
+  if roll > maxRoll then
+    roll = maxRoll
+  end
+  if roll == Simulate.DEALER_ROLL and roll > 1 then
+    roll = roll - 1
+  end
+  if roll < 1 then
+    roll = 1
+  end
+  return roll
+end
+
+function Simulate.BotIndex(name)
+  for i = 1, #BOT_NAMES do
+    if BOT_NAMES[i] == name then
+      return i
+    end
+  end
+  return 1
 end
 
 function Simulate.BotRoll(maxRoll, random)

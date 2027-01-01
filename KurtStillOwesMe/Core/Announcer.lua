@@ -713,6 +713,7 @@ function Announcer.Help()
     "/ksom debt paid|partial|unpaid|forgiven <id> — update a debt",
     "/ksom minimap — show or hide the minimap button",
     "/ksom stopsim — stop a running simulation",
+    "/ksom simdebug — print simulation state",
     "/ksom setup — run this character's setup wizard",
     "/ksom config — open the settings panel",
     "/ksom help — show this list",
